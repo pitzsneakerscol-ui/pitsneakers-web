@@ -95,7 +95,8 @@ export const siteConfig = {
       title: "Cyber Monday",
       subtitle: "Las últimas 24 horas de Black Friday: lo que queda, al mismo precio de la oferta y con envío gratis.",
       startsAt: "2026-11-30T00:00:00-05:00",
-      endsAt: "2026-12-01T00:00:00-05:00",
+      // Iba hasta la medianoche; se cerró el lunes 30 al mediodía por decisión del dueño.
+      endsAt: "2026-11-30T12:00:00-05:00",
       prices: true,
       freeShipping: true,
       markup: 24000,
