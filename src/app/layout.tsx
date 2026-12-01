@@ -14,6 +14,7 @@ import ChromeGate from "@/components/ChromeGate";
 import ScrollProgress from "@/components/ScrollProgress";
 import NativeBridge from "@/components/NativeBridge";
 import MetaPixel from "@/components/MetaPixel";
+import Attribution from "@/components/Attribution";
 import FavSync from "@/components/cuenta/FavSync";
 import { siteConfig } from "@/config/site";
 import { isDbConfigured } from "@/lib/db";
@@ -104,6 +105,7 @@ export default async function RootLayout({
         <main className="flex-1">{children}</main>
         <NativeBridge />
         <MetaPixel />
+        <Attribution />
         <FavSync />
         <ChromeGate locked={locked}>
         <Footer />

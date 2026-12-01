@@ -6,6 +6,7 @@ import { shippingLine } from "@/lib/shipping-shared";
 import { DIRECT_CARRIER } from "@/lib/fulfillment-shared";
 import { pickupAddress, pickupNameOf } from "@/lib/delivery-shared";
 import { stepsFor } from "@/lib/order-steps";
+import { sourceLabel } from "@/lib/attribution-shared";
 
 /** Página pública donde el comprador ve en qué va su pedido (solo con la referencia, sin cuenta). */
 export const trackingUrl = (o: CatalogOrder) => `${siteConfig.siteUrl.replace(/\/$/, "")}/pedido/${o.reference}`;
@@ -123,6 +124,7 @@ export function teamPaidEmail(o: CatalogOrder, test: boolean): { subject: string
             ]
           : []),
       `> **Medio:** ${o.paymentMethod || "—"}`,
+      ...(o.source ? [`> **Llegó por:** ${sourceLabel(o.source)}`] : []),
       ...(o.discount > 0 ? [`> **Crédito de trivia aplicado:** ${formatPrice(o.discount)} (${o.creditCode})`] : []),
       "",
       "Confirma que el par sigue disponible. Si no hay stock, devuelve el pago desde el panel de Wompi.",

@@ -620,6 +620,8 @@ const ADDED_COLUMNS: Record<string, [string, string][]> = {
     ["seller_confirmed_at", "INTEGER"],
     // Cuándo el revendedor avisó desde su panel que ya dejó el par en el punto de verificación. NULL = todavía no.
     ["seller_dropped_at", "INTEGER"],
+    // De dónde llegó el comprador ("fuente|campaña|pieza", por las etiquetas utm_* del enlace con el que entró). '' = no se sabe.
+    ["source", "TEXT NOT NULL DEFAULT ''"],
   ],
   users: [
     ["email", "TEXT NOT NULL DEFAULT ''"],

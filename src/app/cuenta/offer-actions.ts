@@ -18,6 +18,7 @@ import { rejectOffer } from "@/lib/buyer-offers";
 import { getPerks } from "@/lib/perks";
 import { feeAfterPerk } from "@/lib/leagues";
 import { parseDelivery } from "@/lib/delivery-shared";
+import { readSource } from "@/lib/attribution";
 
 export type OfferState = { error?: string; ok?: boolean; message?: string } | undefined;
 
@@ -138,6 +139,7 @@ export async function payOffer(_prev: OfferState, fd: FormData): Promise<OfferSt
       shipDocument: dlv.ship.document,
       shipNotes: dlv.ship.notes,
       shipPostal: dlv.ship.postal,
+      source: await readSource(),
     });
     await attachOrder(offer.id, order.reference);
     // Si recoge en Bogotá, la ciudad del perfil no cambia (la ciudad del pedido es la del punto de verificación).

@@ -110,6 +110,11 @@ export default function SaleForm({ products }: { products: SaleProduct[] }) {
               ) : null}
             </>
           ) : null}
+          <div className="sm:col-span-2">
+            <label className={labelCls} htmlFor="adref">¿Llegó por un anuncio? (opcional)</label>
+            <input id="adref" name="adref" autoComplete="off" maxLength={60} placeholder="Ej: regalo abuela" className={inputCls} />
+            <p className="mt-1 text-[11px] text-muted">Si su primer mensaje de WhatsApp traía “(Ref. anuncio: …)”, escribe aquí lo que dice después de los dos puntos. Así la venta cuenta para ese anuncio en la lista de pedidos.</p>
+          </div>
         </div>
       </section>
 

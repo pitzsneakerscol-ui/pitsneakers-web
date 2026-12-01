@@ -14,6 +14,7 @@ import { isEmailConfigured, sendEmail } from "@/lib/email";
 import { isMessageType, type SaleState } from "@/lib/sale-shared";
 import { after } from "next/server";
 import { pushOrderStep, type OrderPushStep } from "@/lib/push-events";
+import { manualSource } from "@/lib/attribution-shared";
 
 const clean = (fd: FormData, key: string, max: number) => String(fd.get(key) ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 
@@ -79,6 +80,8 @@ export async function registerSale(_prev: SaleState, fd: FormData): Promise<Sale
     shipDocument: ship?.data.document ?? "",
     shipNotes: ship?.data.notes ?? "",
     shipPostal: ship?.data.postal ?? "",
+    // Venta por WhatsApp: el anuncio lo escribe el equipo, según la "Ref. anuncio" del mensaje del cliente.
+    source: manualSource(clean(fd, "adref", 60)),
   });
 
   // Deja el pedido en el paso del mensaje, para que el seguimiento y el correo muestren lo mismo.

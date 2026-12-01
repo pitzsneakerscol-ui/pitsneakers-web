@@ -13,6 +13,7 @@ import { processingFee } from "@/lib/fees";
 import { getBuyer } from "@/lib/buyers";
 import { getPerks } from "@/lib/perks";
 import { feeAfterPerk } from "@/lib/leagues";
+import { readSource } from "@/lib/attribution";
 
 export type CheckoutState = { error?: string } | undefined;
 
@@ -91,6 +92,8 @@ export async function startCheckout(_prev: CheckoutState, fd: FormData): Promise
       shipDocument: dlv.ship.document,
       shipNotes: dlv.ship.notes,
       shipPostal: dlv.ship.postal,
+      // Anuncio o campaña por la que llegó (cookie que deja la página al entrar con un enlace etiquetado).
+      source: await readSource(),
     });
     if (creditCode) await reserveCredit(creditCode, order.reference);
     url = buildCheckoutUrl({ reference: order.reference, amountCop: order.amount, email, name, phone });

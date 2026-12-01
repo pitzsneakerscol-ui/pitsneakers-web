@@ -18,6 +18,7 @@ import { CARRIER_LABEL, getCredits, isSkydropxConfigured } from "@/lib/skydropx"
 import { cancelOrderGuide, deleteArchivedOrders, deleteOrder, generateGuide, refreshGuide, removePhoto, saveFulfillment, savePayoutStatus, confirmSellerOrder, verifyOrder } from "./actions";
 import PhotoPicker from "@/components/admin/PhotoPicker";
 import { MAX_PHOTOS, REQUIRED_CHECKS, VERIF_CHECKS, VERIF_RESULTS, isVerified } from "@/lib/verification-shared";
+import { sourceKey, sourceLabel } from "@/lib/attribution-shared";
 
 export const metadata: Metadata = { title: "Pedidos web" };
 
@@ -87,6 +88,15 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
   const incidents = paid.filter((o) => o.fulfillment === "incidencia").length;
   const configured = isWompiConfigured();
   const base = siteConfig.siteUrl.replace(/\/$/, "");
+  // Ventas pagadas agrupadas por el anuncio o la campaña que trajo al comprador (solo las que traen origen).
+  const sourceTotals = new Map<string, { n: number; total: number }>();
+  for (const o of paid) {
+    const key = sourceKey(o.source);
+    if (!key) continue;
+    const t = sourceTotals.get(key) ?? { n: 0, total: 0 };
+    sourceTotals.set(key, { n: t.n + 1, total: t.total + o.amount });
+  }
+  const bySource = [...sourceTotals].map(([src, t]) => ({ src, ...t })).sort((a, b) => b.n - a.n || b.total - a.total);
 
   return (
     <div className="space-y-6">
@@ -168,6 +178,23 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
         </div>
       </div>
 
+      {bySource.length > 0 ? (
+        <section className={`${cardCls} p-4 text-sm sm:p-5`}>
+          <p className="font-semibold">Ventas pagadas por anuncio o campaña</p>
+          <p className="mt-1 text-xs text-muted">Cuenta a quien entró por un enlace etiquetado (anuncios de Meta, correos) y pagó en la página en los 30 días siguientes. Las ventas cerradas por WhatsApp entran si, al registrarlas en “Avisar a un cliente de WhatsApp”, escribes la “Ref. anuncio” que traía su mensaje.</p>
+          <ul className="mt-3 space-y-1.5">
+            {bySource.map((r) => (
+              <li key={r.src} className="flex flex-wrap items-baseline justify-between gap-2 border-t border-line pt-1.5 first:border-t-0 first:pt-0">
+                <span>{sourceLabel(r.src)}</span>
+                <span className="tabular-nums text-muted">
+                  <strong className="text-ink">{r.n}</strong> {r.n === 1 ? "venta" : "ventas"} · {formatPrice(r.total)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       <nav aria-label="Filtrar" className="flex flex-wrap gap-2 text-xs font-semibold uppercase tracking-wide">
         {FILTERS.map(([k, label]) => (
           <Link key={k} href={k === "todos" ? "/admin/pedidos" : `/admin/pedidos?f=${k}`} className={`rounded-full px-4 py-2 ${filter === k ? "bg-ink text-white" : "border border-line hover:border-ink"}`}>
@@ -223,6 +250,11 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                   {o.fee > 0 ? <span className="text-muted"> · incluye {formatPrice(o.fee)} de costo de pago</span> : null}
                   {o.discount > 0 ? <span className="text-muted"> · crédito {formatPrice(o.discount)} ({o.creditCode})</span> : null}
                 </p>
+                {o.source ? (
+                  <p className="mt-1.5 text-xs">
+                    <span className="rounded-full bg-sky-100 px-2.5 py-1 font-semibold text-sky-900">Llegó por: {sourceLabel(o.source)}</span>
+                  </p>
+                ) : null}
                 {o.delivery === "recogida" ? (
                   <p className="mt-1.5 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
                     <span className="text-[11px] font-semibold uppercase tracking-wider">Entrega </span>
