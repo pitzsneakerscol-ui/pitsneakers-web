@@ -11,6 +11,8 @@ import type { Product } from "@/types/product";
 export interface LiveOverlay {
   live: Product[];
   hidden: Set<string>;
+  /** Tallas ocultas de un par que sigue publicado con las demás (SKU -> tallas, ya normalizadas). */
+  hiddenSizes: Map<string, Set<string>>;
   /** Ajustes manuales del admin por SKU (precio, precio anterior, oculto). */
   overrides: Map<string, PriceOverride>;
   /** Variantes agregadas a mano a una silueta (otra talla a otro precio). */
@@ -44,12 +46,15 @@ function parseSizes(v: unknown): string[] | null {
   }
 }
 
-const EMPTY = (): LiveOverlay => ({ live: [], hidden: new Set<string>(), overrides: new Map(), extras: [], featured: { pinned: [], out: new Set() }, bf: new Map() });
+/** Tallas en minúscula y con punto decimal, para compararlas sin importar cómo se escribieron. */
+export const normSizeKey = (v: string) => v.trim().toLowerCase().replace(",", ".");
+
+const EMPTY = (): LiveOverlay => ({ live: [], hidden: new Set<string>(), hiddenSizes: new Map(), overrides: new Map(), extras: [], featured: { pinned: [], out: new Set() }, bf: new Map() });
 
 async function query(db: Client): Promise<LiveOverlay> {
   const [live, hidden, overrides, extras, featured, bf] = await Promise.all([
     db.execute("SELECT payload FROM live_listings ORDER BY updated_at DESC, id"),
-    db.execute("SELECT sku FROM catalog_hidden"),
+    db.execute("SELECT sku, sizes FROM catalog_hidden"),
     db.execute("SELECT sku, price, price_before, hidden, sizes FROM catalog_overrides"),
     db.execute("SELECT payload FROM catalog_extras ORDER BY created_at, id"),
     db.execute("SELECT slug, pinned FROM catalog_featured ORDER BY updated_at DESC"),
@@ -57,7 +62,14 @@ async function query(db: Client): Promise<LiveOverlay> {
   ]);
   return {
     live: live.rows.map((r) => JSON.parse(String(r.payload)) as Product),
-    hidden: new Set(hidden.rows.map((r) => String(r.sku))),
+    // Una fila sin tallas oculta el par completo; con tallas, solo esas.
+    hidden: new Set(hidden.rows.filter((r) => !parseSizes(r.sizes)?.length).map((r) => String(r.sku))),
+    hiddenSizes: new Map(
+      hidden.rows.flatMap((r) => {
+        const sizes = parseSizes(r.sizes);
+        return sizes?.length ? [[String(r.sku), new Set(sizes.map(normSizeKey))] as [string, Set<string>]] : [];
+      }),
+    ),
     extras: extras.rows.map((r) => JSON.parse(String(r.payload)) as Product),
     featured: {
       pinned: featured.rows.filter((r) => Number(r.pinned) === 1).map((r) => String(r.slug)),

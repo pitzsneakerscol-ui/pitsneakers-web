@@ -486,6 +486,15 @@ const SCHEMA = [
     reason TEXT NOT NULL DEFAULT '',
     updated_at INTEGER NOT NULL
   )`,
+  // Pares del catálogo del archivo que su revendedor borró de su inventario: no se le vuelven a cargar solos y la web deja de mostrarlos.
+  `CREATE TABLE IF NOT EXISTS removed_pairs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    slug TEXT NOT NULL,
+    size TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_removed_pairs_user ON removed_pairs(user_id)`,
   `CREATE TABLE IF NOT EXISTS catalog_sync (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     updated_at INTEGER NOT NULL,
@@ -553,6 +562,12 @@ const SCHEMA = [
 const ADDED_COLUMNS: Record<string, [string, string][]> = {
   // Tallas que el admin dejó a mano para un par (lista JSON; NULL = las del archivo / del stock del revendedor).
   catalog_overrides: [["sizes", "TEXT"]],
+  catalog_hidden: [
+    // Tallas que se ocultan de ese par (lista JSON); "" = se oculta el par completo.
+    ["sizes", "TEXT NOT NULL DEFAULT ''"],
+    // Revendedor dueño del par (0 = fila anterior a este dato).
+    ["seller_id", "INTEGER NOT NULL DEFAULT 0"],
+  ],
   // Código secreto de cada contacto para su enlace personal de baja ("" = todavía no se le generó).
   marketing_contacts: [["token", "TEXT NOT NULL DEFAULT ''"]],
   reviews: [

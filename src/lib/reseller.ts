@@ -2,6 +2,7 @@ import "server-only";
 import type { InValue, Row } from "@libsql/client";
 import { getDb } from "@/lib/db";
 import { sellerBreakdown } from "@/lib/payout";
+import { recordRemoved } from "@/lib/removed-pairs";
 import {
   STALE_DAYS,
   daysBetween,
@@ -202,10 +203,14 @@ export async function deleteItem(userId: number, id: number): Promise<boolean> {
   const db = await getDb();
   const res = await db.execute({
     // Un par con compra confirmada ya está pactado con Pitsneakers: el vendedor no puede borrarlo.
-    sql: "DELETE FROM items WHERE id=? AND user_id=? AND purchase_confirmed_at IS NULL",
+    sql: "DELETE FROM items WHERE id=? AND user_id=? AND purchase_confirmed_at IS NULL RETURNING catalog_slug, size",
     args: [id, userId],
   });
-  return res.rowsAffected > 0;
+  const gone = res.rows[0];
+  if (!gone) return false;
+  // Si era un par que el catálogo publica a su nombre, queda anotado como retirado: no se le vuelve a cargar solo.
+  await recordRemoved(userId, String(gone.catalog_slug ?? ""), String(gone.size ?? ""));
+  return true;
 }
 
 /* ---------- Estadísticas ---------- */

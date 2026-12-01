@@ -7,6 +7,7 @@ import { createNotification } from "@/lib/notifications";
 import { isEmailConfigured, sendEmail } from "@/lib/email";
 import { siteConfig } from "@/config/site";
 import { insertItems } from "@/lib/reseller";
+import { pruneRemoved, removedByUser } from "@/lib/removed-pairs";
 import { kindsPhrase, todayBogota, type ItemKind } from "@/lib/reseller-shared";
 import { catalogIndex } from "@/lib/catalog-index";
 import { fullTitle } from "@/lib/catalog-match";
@@ -138,6 +139,16 @@ async function reconcile(userId: number, list: SellerAssignment[], apply: boolea
       used.add(similar[0].id);
       if (similar.length === 1) await link(slot, similar[0].id);
       else have.set(slot.key, (have.get(slot.key) ?? 0) + 1); // varios candidatos: ocupa el cupo sin enlazar; el dueño confirma el modelo en "Por completar"
+    }
+  }
+
+  // 5. Lo que el vendedor borró de su inventario no se le vuelve a cargar: ocupa el cupo que no llenó ningún par suyo.
+  const removed = await removedByUser(userId);
+  if (removed.size > 0) {
+    for (const key of new Set(slots.map((s) => s.key))) {
+      const slot = slots.find((s) => s.key === key);
+      const n = slot ? Math.min(Math.max(0, left(slot)), removed.get(key) ?? 0) : 0;
+      if (n > 0) have.set(key, (have.get(key) ?? 0) + n);
     }
   }
   return have;
@@ -365,6 +376,9 @@ export async function sellerSkus(userId: number, username: string): Promise<stri
  */
 export async function syncUser(userId: number, username: string): Promise<number> {
   const keys = await sellerKeysFor(userId, username);
+  // Los retiros de pares que el catálogo ya no trae a su nombre se olvidan: si el par vuelve al catálogo, se carga como nuevo.
+  const current = assignments.filter((a) => keys.has(a.seller)).flatMap((a) => (a.sizes.length ? a.sizes : [""]).map((size) => `${a.slug}|${normSize(size)}`));
+  await pruneRemoved(userId, new Set(current));
   await notifyCheaper(userId, [...keys]).catch(() => 0);
   const items = await loadFor(userId, [...keys]);
   if (items.length > 0) {

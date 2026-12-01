@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { computeCatalogPlan, getCatalogState } from "@/lib/catalog-sync";
+import { computeCatalogPlan, getCatalogState, hiddenSizesKey } from "@/lib/catalog-sync";
 import { catalogIndex } from "@/lib/catalog-index";
 import { fullTitle } from "@/lib/catalog-match";
 import { getSyncProducts } from "@/lib/catalog-models";
@@ -47,8 +47,8 @@ export default async function CatalogSyncPage({ searchParams }: { searchParams: 
 
   const toAdd = plan.live.filter((l) => !state.live.has(l.product.id));
   const toRemoveLive = [...state.live].filter(([id]) => !plan.live.some((l) => l.product.id === id));
-  const toHide = plan.hidden.filter((h) => !state.hidden.has(h.sku));
-  const toShow = [...state.hidden].filter((sku) => !plan.hidden.some((h) => h.sku === sku));
+  const toHide = plan.hidden.filter((h) => state.hidden.get(h.sku) !== hiddenSizesKey(h.sizes));
+  const toShow = [...state.hidden.keys()].filter((sku) => !plan.hidden.some((h) => h.sku === sku));
   const changes = toAdd.length + toRemoveLive.length + toHide.length + toShow.length;
   const [a, h, p] = (listo ?? "").split("-").map(Number);
 
@@ -116,7 +116,7 @@ export default async function CatalogSyncPage({ searchParams }: { searchParams: 
               {toRemoveLive.length + toHide.length === 0 ? <p className="text-sm text-muted">Ninguno.</p> : (
                 <ul className="space-y-1 text-sm">
                   {toHide.map((x) => (
-                    <li key={x.sku} className="truncate">{x.name} · {x.size} <span className="text-muted">({x.sellerName}, ya sin stock)</span></li>
+                    <li key={x.sku} className="truncate">{x.name} · {x.size} <span className="text-muted">({x.sellerName}, {x.sizes.length > 0 ? "ya sin esa talla" : "ya sin stock"})</span></li>
                   ))}
                   {toRemoveLive.map(([id, x]) => (
                     <li key={id} className="truncate">{x.name} · {x.size} <span className="text-muted">({coveredLive.has(id) ? "estaba dos veces: sigue publicado con su revendedor" : "ya no está en stock"})</span></li>

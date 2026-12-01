@@ -39,6 +39,7 @@ import {
 } from "@/lib/reseller-shared";
 import { money, parseSizes, readItem, text } from "@/lib/item-form";
 import { cleanUsername, usernameError } from "@/lib/username";
+import { syncSellerRemovals } from "@/lib/catalog-sync";
 import { safeNext } from "@/lib/safe-next";
 
 const MIN = 60 * 1000;
@@ -48,6 +49,18 @@ const PANEL = "/revendedores/panel";
 
 function refresh() {
   revalidatePath("/revendedores", "layout");
+}
+
+/**
+ * Tras borrar, reservar, liberar o vender un par: la página pública deja de mostrar al instante lo que el revendedor ya no tiene,
+ * sin esperar a "Actualizar catálogo". Si falla no se pierde nada: el cambio sale con la siguiente actualización del catálogo.
+ */
+async function unpublishGone(userId: number): Promise<void> {
+  try {
+    if (await syncSellerRemovals(userId, Date.now())) revalidatePath("/", "layout");
+  } catch (e) {
+    console.error("[catalogo] no se pudo quitar de la web lo que el revendedor ya no tiene:", e);
+  }
 }
 
 /* ---------- Cuenta ---------- */
@@ -256,6 +269,7 @@ export async function deleteAccount(_prev: ActionState, fd: FormData): Promise<A
     [
       "DELETE FROM sessions WHERE user_id = ?",
       "DELETE FROM items WHERE user_id = ?",
+      "DELETE FROM removed_pairs WHERE user_id = ?",
       "DELETE FROM notifications WHERE user_id = ?",
       "DELETE FROM market_questions WHERE user_id = ?",
       "DELETE FROM password_resets WHERE user_id = ?",
@@ -339,6 +353,7 @@ export async function sellItem(
     buyer: text(fd, "buyer", 80),
   });
   if (!ok) return { error: "No pudimos registrar la venta (¿ya estaba vendido?)." };
+  await unpublishGone(user.id);
   refresh();
   return { ok: true, message: "Venta registrada." };
 }
@@ -348,7 +363,7 @@ export async function setStatus(fd: FormData): Promise<void> {
   const id = Number(fd.get("id"));
   const status = fd.get("status");
   if (!Number.isInteger(id) || (status !== "stock" && status !== "reservado")) return;
-  await setItemStatus(user.id, id, status);
+  if (await setItemStatus(user.id, id, status)) await unpublishGone(user.id);
   refresh();
 }
 
@@ -356,7 +371,7 @@ export async function deleteItem(fd: FormData): Promise<void> {
   const user = await requireUser();
   const id = Number(fd.get("id"));
   if (!Number.isInteger(id)) return;
-  await dbDeleteItem(user.id, id);
+  if (await dbDeleteItem(user.id, id)) await unpublishGone(user.id);
   refresh();
 }
 

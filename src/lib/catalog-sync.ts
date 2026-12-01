@@ -6,6 +6,7 @@ import { resetLiveOverlay } from "@/lib/catalog-live";
 import { catalogIndex } from "@/lib/catalog-index";
 import { fullTitle, linkedByBaseNameOnly, looseKey } from "@/lib/catalog-match";
 import { getSyncProducts } from "@/lib/catalog-models";
+import { removedAll } from "@/lib/removed-pairs";
 import { usedPhotoIds } from "@/lib/used-pairs";
 import { usedNoteSummary } from "@/lib/used-shared";
 import type { SellerAssignment } from "@/lib/sheet-source";
@@ -36,9 +37,16 @@ export interface LiveRow {
 export interface HiddenRow {
   sku: string;
   name: string;
+  /** Tallas que salen de la web, para mostrar ("8, 9"). */
   size: string;
+  /** Las mismas tallas una por una; vacío = sale el par completo (ya no queda ninguna). */
+  sizes: string[];
+  sellerId: number;
   sellerName: string;
 }
+
+/** Cómo se guardan las tallas ocultas de un par: "" = el par completo. */
+export const hiddenSizesKey = (sizes: string[]): string => (sizes.length ? JSON.stringify(sizes) : "");
 
 /** Un modelo del catálogo que se parece a lo que escribió el revendedor: lo confirma el dueño con un clic. */
 export interface PendingSuggestion {
@@ -248,15 +256,18 @@ export async function computeCatalogPlan(now: number): Promise<CatalogPlan> {
     return true;
   };
 
-  // Ocultar: el revendedor cargó el par y ya no le queda ninguna unidad en stock.
+  // Ocultar: el revendedor cargó el par y ya no le queda ninguna unidad en stock de esa talla (la vendió, la reservó o la borró
+  // de su inventario). Si se le acabaron todas las tallas sale el par completo; si no, solo las tallas que ya no tiene.
+  const removed = await removedAll();
   const hidden: HiddenRow[] = [];
   for (const { a, userId } of byUserAssignments) {
     const sizes = a.sizes.length ? [...new Set(a.sizes)] : [""];
-    const allGone = sizes.every((size) => {
+    const gone = sizes.filter((size) => {
       const mine = items.filter((i) => i.userId === userId && i.slug === a.slug && normSize(i.size) === normSize(size));
-      return mine.length > 0 && mine.every((i) => i.status !== "stock");
+      return mine.length + (removed.get(`${userId}|${a.slug}|${normSize(size)}`) ?? 0) > 0 && mine.every((i) => i.status !== "stock");
     });
-    if (allGone) hidden.push({ sku: a.sku, name: a.name, size: sizes.join(", "), sellerName: users.get(userId)?.name ?? a.seller });
+    if (gone.length === 0) continue;
+    hidden.push({ sku: a.sku, name: a.name, size: gone.join(", "), sizes: gone.length === sizes.length ? [] : gone, sellerId: userId, sellerName: users.get(userId)?.name ?? a.seller });
   }
 
   // Pares que cuentan para la web: en stock y, si son usados, ya aprobados por el dueño (los demás los revisa en Pares usados).
@@ -436,7 +447,8 @@ export async function computeCatalogPlan(now: number): Promise<CatalogPlan> {
 
 export interface CatalogState {
   live: Map<string, { name: string; size: string; price: number }>;
-  hidden: Set<string>;
+  /** SKU oculto -> sus tallas ocultas tal como se guardan ("" = el par completo). */
+  hidden: Map<string, string>;
   updatedAt: number | null;
 }
 
@@ -445,7 +457,7 @@ export async function getCatalogState(): Promise<CatalogState> {
   const db = await getDb();
   const [live, hidden, meta] = await Promise.all([
     db.execute("SELECT id, payload FROM live_listings"),
-    db.execute("SELECT sku FROM catalog_hidden"),
+    db.execute("SELECT sku, sizes FROM catalog_hidden"),
     db.execute("SELECT updated_at FROM catalog_sync WHERE id = 1"),
   ]);
   return {
@@ -455,10 +467,15 @@ export async function getCatalogState(): Promise<CatalogState> {
         return [String(r.id), { name: p.name, size: p.sizes.join(", "), price: p.price }];
       })
     ),
-    hidden: new Set(hidden.rows.map((r) => String(r.sku))),
+    hidden: new Map(hidden.rows.map((r) => [String(r.sku), String(r.sizes ?? "")])),
     updatedAt: meta.rows[0] ? Number(meta.rows[0].updated_at) : null,
   };
 }
+
+const hideStatement = (h: HiddenRow, now: number) => ({
+  sql: "INSERT OR REPLACE INTO catalog_hidden (sku, reason, sizes, seller_id, updated_at) VALUES (?, ?, ?, ?, ?)",
+  args: [h.sku, `${h.name} · ${h.sellerName}`, hiddenSizesKey(h.sizes), h.sellerId, now],
+});
 
 /** Guarda el plan: desde este momento la web muestra estos pares y oculta esos SKU. */
 export async function applyCatalogPlan(plan: CatalogPlan, now: number): Promise<void> {
@@ -470,10 +487,7 @@ export async function applyCatalogPlan(plan: CatalogPlan, now: number): Promise<
       args: [l.product.id, l.sellerId, JSON.stringify(l.product), now],
     })),
     { sql: "DELETE FROM catalog_hidden", args: [] },
-    ...plan.hidden.map((h) => ({
-      sql: "INSERT OR REPLACE INTO catalog_hidden (sku, reason, updated_at) VALUES (?, ?, ?)",
-      args: [h.sku, `${h.name} · ${h.sellerName}`, now],
-    })),
+    ...plan.hidden.map((h) => hideStatement(h, now)),
     {
       sql: `INSERT INTO catalog_sync (id, updated_at, live, hidden, pending) VALUES (1, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET updated_at = excluded.updated_at, live = excluded.live, hidden = excluded.hidden, pending = excluded.pending`,
@@ -481,4 +495,50 @@ export async function applyCatalogPlan(plan: CatalogPlan, now: number): Promise<
     },
   ]);
   resetLiveOverlay();
+}
+
+/** Lo que identifica una publicación en vivo sin importar de qué registro del inventario salió: modelo, talla, precio y estado. */
+const liveSignature = (p: Product) => `${p.slug.replace(/-live-\d+$/, "")}|${normSize(p.sizes[0] ?? "")}|${p.price}|${p.condition}`;
+
+/**
+ * Cuando un revendedor borra, reserva, libera o vende un par, la web deja de mostrar al instante lo que ya no tiene, sin esperar
+ * a "Actualizar catálogo":
+ *  - sus publicaciones en vivo que ya no tienen respaldo en su stock salen (si le queda otra unidad igual, la publicación sigue);
+ *  - sus pares del catálogo del archivo se ocultan, completos o por talla, y vuelven a mostrarse si los tiene otra vez en stock.
+ * No publica pares nuevos: eso sigue pasando por el dueño. Devuelve true si la web cambió.
+ */
+export async function syncSellerRemovals(sellerId: number, now: number): Promise<boolean> {
+  const db = await getDb();
+  const plan = await computeCatalogPlan(now);
+  const [liveRes, hiddenRes] = await Promise.all([
+    db.execute({ sql: "SELECT id, payload FROM live_listings WHERE seller_id = ?", args: [sellerId] }),
+    db.execute("SELECT sku, sizes, seller_id FROM catalog_hidden"),
+  ]);
+  const statements: { sql: string; args: (string | number)[] }[] = [];
+
+  const mine = plan.live.filter((l) => l.sellerId === sellerId);
+  const planned = new Set(mine.map((l) => l.product.id));
+  const published = new Set(liveRes.rows.map((r) => String(r.id)));
+  const taken = new Set<string>();
+  for (const r of liveRes.rows) {
+    const id = String(r.id);
+    if (planned.has(id)) continue;
+    statements.push({ sql: "DELETE FROM live_listings WHERE id = ?", args: [id] });
+    // El registro que daba nombre a la publicación ya no está, pero al revendedor le queda otra unidad igual: sigue publicada con ese registro.
+    const old = JSON.parse(String(r.payload)) as Product;
+    const next = old.photos?.length ? undefined : mine.find((l) => !published.has(l.product.id) && !taken.has(l.product.id) && !l.product.photos?.length && liveSignature(l.product) === liveSignature(old));
+    if (!next) continue;
+    taken.add(next.product.id);
+    statements.push({ sql: "INSERT OR REPLACE INTO live_listings (id, seller_id, payload, updated_at) VALUES (?, ?, ?, ?)", args: [next.product.id, sellerId, JSON.stringify(next.product), now] });
+  }
+
+  const wanted = new Map(plan.hidden.filter((h) => h.sellerId === sellerId).map((h) => [h.sku, h]));
+  const current = new Map(hiddenRes.rows.map((r) => [String(r.sku), { sizes: String(r.sizes ?? ""), sellerId: Number(r.seller_id ?? 0) }]));
+  for (const h of wanted.values()) if (current.get(h.sku)?.sizes !== hiddenSizesKey(h.sizes)) statements.push(hideStatement(h, now));
+  for (const [sku, row] of current) if (row.sellerId === sellerId && !wanted.has(sku)) statements.push({ sql: "DELETE FROM catalog_hidden WHERE sku = ?", args: [sku] });
+
+  if (statements.length === 0) return false;
+  await db.batch(statements, "write");
+  resetLiveOverlay();
+  return true;
 }
