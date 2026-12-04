@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getAllTestimonials } from "@/lib/testimonials";
-import RowHeading from "@/components/RowHeading";
+import SectionHeading from "@/components/SectionHeading";
 import TestimonialsCarousel from "@/components/TestimonialsCarousel";
 
 export default async function Testimonials({ limit }: { limit?: number }) {
@@ -13,9 +13,9 @@ export default async function Testimonials({ limit }: { limit?: number }) {
   const withPhoto = items.filter((t) => t.photo).length;
 
   return (
-    <section className="bg-paper pt-12 sm:pt-16">
+    <section className="bg-paper py-20 sm:py-28">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <RowHeading title="Lo que dice la comunidad" />
+        <SectionHeading eyebrow="Reputación" title="Lo que dice la comunidad" />
 
         <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
           <div className="flex items-center gap-3">

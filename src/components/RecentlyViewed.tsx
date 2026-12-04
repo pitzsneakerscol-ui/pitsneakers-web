@@ -3,8 +3,7 @@
 import { useEffect, useState } from "react";
 import type { CardGroup } from "@/types/product";
 import { pushRecent, readRecent } from "@/lib/recent";
-import { MiniRow } from "@/components/MiniCard";
-import RowHeading from "@/components/RowHeading";
+import ProductCard from "@/components/ProductCard";
 
 /**
  * "Vistos hace poco": una fila con los pares que la persona abrió antes en este mismo celular o computador, para que
@@ -34,8 +33,15 @@ export default function RecentlyViewed({ track, title = "Vistos hace poco", clas
 
   return (
     <section aria-label={title} className={className}>
-      <RowHeading title={title} />
-      <MiniRow groups={cards} />
+      <p className="text-xs font-semibold uppercase tracking-[0.3em] text-muted">Retoma donde ibas</p>
+      <h2 className="mt-3 font-display text-3xl tracking-wide sm:text-4xl">{title}</h2>
+      <ul className="recent-row -mx-4 mt-8 flex snap-x scroll-pl-4 gap-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:scroll-pl-0 sm:px-0">
+        {cards.map((g) => (
+          <li key={g.groupSlug} className="w-[44vw] max-w-[220px] shrink-0 snap-start sm:w-[220px]">
+            <ProductCard group={g} />
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

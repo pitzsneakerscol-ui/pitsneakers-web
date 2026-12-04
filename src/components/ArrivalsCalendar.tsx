@@ -4,7 +4,6 @@ import type { ProductGroup } from "@/types/product";
 import { groupPriceRange } from "@/lib/grouping";
 import { formatPrice } from "@/lib/format";
 import FavoriteButton from "@/components/FavoriteButton";
-import RowHeading from "@/components/RowHeading";
 
 const SERIF = { fontFamily: "var(--font-serif), Georgia, 'Times New Roman', serif" } as const;
 
@@ -31,8 +30,14 @@ export default function ArrivalsCalendar({ groups }: { groups: ProductGroup[] })
   if (list.length < 3) return null;
 
   return (
-    <section aria-label="Recién llegados" className="mx-auto max-w-7xl px-4 pt-10 sm:px-6 sm:pt-14 lg:px-8">
-      <RowHeading title="Recién llegados" href="/lanzamientos" />
+    <section aria-label="Calendario de llegadas" className="mx-auto max-w-7xl px-4 pt-10 sm:px-6 sm:pt-14 lg:px-8">
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">Calendario de llegadas</h2>
+        <Link href="/lanzamientos" className="group inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-accent">
+          Ver todo
+          <span aria-hidden="true" className="transition group-hover:translate-x-1">→</span>
+        </Link>
+      </div>
 
       <ul className="no-scrollbar scroll-pl-4 sm:scroll-pl-0 -mx-4 mt-5 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:gap-4 sm:px-0">
         {list.map((g) => {
