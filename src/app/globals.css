@@ -1876,3 +1876,5 @@ html.site-dark .bg-ink\/60:not(.theme-dark *) { background-color: rgba(0, 0, 0, 
   .btn-buy, .btn-buy::after, .buy-arrow, .buy-pop, .price-tick, .buybar-in, .size-on, .sizes-nudge > button, .checkout-in { animation: none; }
   .btn-buy, .buy-arrow { transition: none; }
 }
+/* Modo noche: la talla (o pestaña) elegida pasa a fondo claro; su texto secundario, que era blanco, se vuelve oscuro para que se lea. */
+html.site-dark button.bg-ink:not(.theme-dark *) .text-white\/70 { color: rgba(10, 10, 10, 0.62); }

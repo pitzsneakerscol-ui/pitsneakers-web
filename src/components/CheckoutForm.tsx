@@ -83,8 +83,11 @@ export default function CheckoutForm({ productId, size, name, price, test, image
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           {image ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={image} alt="" className="h-14 w-14 shrink-0 rounded-xl bg-[#ebe8e2] object-contain p-1 mix-blend-multiply" />
+            // El fondo claro va en el marco y no en la foto: así el par se ve igual de día y en modo noche.
+            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-[#ebe8e2] p-1">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={image} alt="" className="h-full w-full object-contain mix-blend-multiply" />
+            </span>
           ) : null}
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold">{name}</p>
