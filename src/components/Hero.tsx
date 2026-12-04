@@ -33,7 +33,7 @@ export default function Hero({ slides = [] }: { slides?: ShowcaseSlide[] }) {
           >
             {siteConfig.city} · Compra, vende e intercambia
           </p>
-          <h1 className={`mt-3 max-w-3xl font-display leading-[0.95] tracking-wide text-balance sm:mt-6 sm:text-7xl lg:text-8xl ${showcase ? "text-4xl" : "text-5xl"}`}>
+          <h1 className="mt-3 max-w-3xl font-display text-5xl leading-[0.95] tracking-wide text-balance sm:mt-6 sm:text-7xl lg:text-8xl">
             {HEADLINE.map((word, i) => (
               <span key={i}>
                 <span
