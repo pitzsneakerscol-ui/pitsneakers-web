@@ -1793,7 +1793,8 @@ html.site-dark .bg-ink\/85:not(.theme-dark *) { background-color: rgba(5, 5, 7, 
 html.site-dark .bg-ink\/60:not(.theme-dark *) { background-color: rgba(0, 0, 0, 0.7); }
 
 /* ---------- Compra: botón, barra fija, tallas y formulario ---------- */
-/* "Comprar ahora": una luz cálida cruza el botón despacio, como la de una vitrina, y la sombra respira con ella. */
+/* "Comprar ahora": la luz cálida recorre el botón sin pausas (una franja tras otra, como un reflejo que fluye), la sombra respira
+   de forma pareja y la flecha va y viene despacio. Todo en ciclos continuos, sin tiempos muertos. */
 .btn-buy {
   position: relative;
   overflow: hidden;
@@ -1801,40 +1802,42 @@ html.site-dark .bg-ink\/60:not(.theme-dark *) { background-color: rgba(0, 0, 0, 
   background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 55%);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 12px 22px -14px rgba(200, 64, 40, 0.9);
   transition: transform 0.18s cubic-bezier(0.2, 1.3, 0.3, 1), filter 0.2s ease;
-  animation: buy-breathe 5.4s ease-in-out infinite;
+  animation: buy-breathe 2.6s ease-in-out infinite alternate;
 }
 .btn-buy::after {
   content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(105deg, transparent 36%, rgba(255, 232, 196, 0.5) 50%, transparent 64%);
-  transform: translateX(-140%);
-  animation: buy-sheen 5.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  /* El degradado se repite: al desplazarlo justo el ancho de una repetición, el movimiento empalma sin corte. */
+  background-image: linear-gradient(105deg, transparent 10%, rgba(255, 232, 196, 0.34) 50%, transparent 90%);
+  background-size: 160% 100%;
+  background-repeat: repeat-x;
+  animation: buy-flow 3.2s linear infinite;
 }
-@keyframes buy-sheen {
-  0%, 58% { transform: translateX(-140%); }
-  86%, 100% { transform: translateX(140%); }
+@keyframes buy-flow {
+  /* Con el degradado al 160 % del botón, 266,667 % equivale a correrlo exactamente una repetición. */
+  from { background-position: 266.667% 0; }
+  to { background-position: 0% 0; }
 }
 @keyframes buy-breathe {
-  0%, 55%, 100% { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 12px 22px -14px rgba(200, 64, 40, 0.9), 0 0 0 0 rgba(200, 64, 40, 0); }
-  74% { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 14px 30px -10px rgba(200, 64, 40, 0.95), 0 0 0 5px rgba(200, 64, 40, 0.13); }
+  from { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 12px 22px -14px rgba(200, 64, 40, 0.9), 0 0 0 0 rgba(200, 64, 40, 0); }
+  to { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 14px 28px -10px rgba(200, 64, 40, 0.95), 0 0 0 4px rgba(200, 64, 40, 0.12); }
 }
 .btn-buy:hover { transform: translateY(-1px); filter: brightness(1.07); }
 .btn-buy:active { transform: scale(0.97); }
 .btn-buy:disabled, .btn-buy:disabled::after { animation: none; }
 .buy-arrow {
   transition: transform 0.25s cubic-bezier(0.2, 1.3, 0.3, 1);
-  animation: buy-nudge 5.4s ease-in-out infinite;
+  animation: buy-nudge 1.3s ease-in-out infinite alternate;
 }
 @keyframes buy-nudge {
-  0%, 66%, 100% { transform: translateX(0); }
-  76% { transform: translateX(5px); }
-  86% { transform: translateX(0); }
+  from { transform: translateX(0); }
+  to { transform: translateX(4px); }
 }
 .btn-buy:hover .buy-arrow { transform: translateX(5px); animation: none; }
 /* Al elegir talla, el botón marca un solo "listo". */
-.buy-pop { animation: buy-pop 0.55s cubic-bezier(0.2, 1.5, 0.3, 1), buy-breathe 5.4s ease-in-out infinite; }
+.buy-pop { animation: buy-pop 0.55s cubic-bezier(0.2, 1.5, 0.3, 1), buy-breathe 2.6s ease-in-out infinite alternate; }
 @keyframes buy-pop {
   0% { transform: scale(0.94); }
   60% { transform: scale(1.035); }
