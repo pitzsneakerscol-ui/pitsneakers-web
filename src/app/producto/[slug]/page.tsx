@@ -18,6 +18,7 @@ import { isDbConfigured } from "@/lib/db";
 import { isWompiConfigured, isWompiTest } from "@/lib/wompi";
 import { loadLiveOverlay } from "@/lib/catalog-live";
 import AdminProductEditor from "@/components/admin/AdminProductEditor";
+import RecentlyViewed from "@/components/RecentlyViewed";
 import { siteConfig } from "@/config/site";
 import { absoluteUrl, breadcrumbJsonLd, jsonLdString, productDescription, productJsonLd, productUrl } from "@/lib/seo";
 
@@ -112,6 +113,9 @@ export default async function ProductPage({
           </div>
         </section>
       )}
+
+      {/* Anota este par como visto y muestra los que la persona abrió antes. */}
+      <RecentlyViewed track={group.groupSlug} className="mt-24" />
     </div>
   );
 }

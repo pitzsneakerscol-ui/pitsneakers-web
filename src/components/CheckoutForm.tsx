@@ -12,7 +12,19 @@ import { shipFeeFor, type Delivery } from "@/lib/delivery-shared";
 import { feedItemId, trackMeta } from "@/lib/meta-client";
 
 /** "Comprar ahora": pide los datos y manda a pagar en Wompi (PSE, Nequi, tarjeta). El envío a todo el país se suma al total; en Bogotá se puede recoger gratis. */
-export default function CheckoutForm({ productId, size, name, price, test }: { productId: string; size: string; name: string; price: number; test: boolean }) {
+/** Los tres pasos reales de la compra en línea. */
+const STEPS = ["Tus datos", "Pago en Wompi", "Verificamos y enviamos"];
+
+function LockIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="5" y="11" width="14" height="9" rx="2" />
+      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+    </svg>
+  );
+}
+
+export default function CheckoutForm({ productId, size, name, price, test, image }: { productId: string; size: string; name: string; price: number; test: boolean; /** Foto del par, para tenerlo a la vista mientras se llenan los datos. */ image?: string }) {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<Delivery>("envio");
   const [state, action, pending] = useActionState(startCheckout, undefined);
@@ -24,6 +36,13 @@ export default function CheckoutForm({ productId, size, name, price, test }: { p
     window.addEventListener("pit:open-checkout", abrir);
     return () => window.removeEventListener("pit:open-checkout", abrir);
   }, []);
+  // La ficha del par esconde su barra fija de compra mientras este formulario está abierto: aquí el único botón es el de pagar.
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent("pit:checkout-state", { detail: open }));
+    return () => {
+      if (open) window.dispatchEvent(new CustomEvent("pit:checkout-state", { detail: false }));
+    };
+  }, [open]);
   // Píxel de Meta: abrió el formulario de pago.
   useEffect(() => {
     if (!open) return;
@@ -49,23 +68,39 @@ export default function CheckoutForm({ productId, size, name, price, test }: { p
 
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} aria-label={`Comprar ahora por ${formatPrice(price)}`} className={`${btnAccent} w-full whitespace-nowrap !px-3 !py-4 !text-sm`}>
+      <button type="button" onClick={() => setOpen(true)} aria-label={`Comprar ahora por ${formatPrice(price)}`} className={`${btnAccent} btn-buy buy-pop w-full whitespace-nowrap !px-3 !py-4 !text-sm`}>
         Comprar ahora
+        {/* En celulares angostos el botón va a media tarjeta: la flecha solo sale cuando cabe. */}
+        <span className="buy-arrow hidden min-[430px]:inline" aria-hidden="true">→</span>
       </button>
     );
   }
 
   return (
-    <form onSubmit={submitWith(action)} className="space-y-3 rounded-2xl border border-ink/20 bg-paper-raised p-4 sm:p-5">
+    <form onSubmit={submitWith(action)} className="checkout-in space-y-3 rounded-2xl border border-ink/20 bg-paper-raised p-4 sm:p-5">
       <input type="hidden" name="productId" value={productId} />
       <input type="hidden" name="size" value={size} />
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="truncate text-sm font-semibold">{name}</p>
-          <p className="text-xs text-muted">{size && size !== "Única" ? `Talla ${size} · ` : ""}{formatPrice(price)}</p>
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          {image ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={image} alt="" className="h-14 w-14 shrink-0 rounded-xl bg-[#ebe8e2] object-contain p-1 mix-blend-multiply" />
+          ) : null}
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold">{name}</p>
+            <p className="text-xs text-muted">{size && size !== "Única" ? `Talla ${size} · ` : ""}{formatPrice(price)}</p>
+          </div>
         </div>
         <button type="button" onClick={() => setOpen(false)} className="shrink-0 text-xs font-semibold uppercase tracking-wide text-muted hover:text-ink">Cerrar</button>
       </div>
+      <ol className="flex items-start gap-2 border-y border-line py-3 text-[11px] leading-tight" aria-label="Pasos de la compra">
+        {STEPS.map((s, i) => (
+          <li key={s} className={`flex min-w-0 flex-1 items-start gap-1.5 ${i === 0 ? "font-semibold text-ink" : "text-muted"}`} aria-current={i === 0 ? "step" : undefined}>
+            <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${i === 0 ? "bg-accent text-white" : "border border-line"}`}>{i + 1}</span>
+            <span>{s}</span>
+          </li>
+        ))}
+      </ol>
       {test && <p className="rounded-lg bg-amber-100 px-3 py-2 text-xs text-amber-900">Modo de pruebas: no se cobra dinero real.</p>}
       <div>
         <label htmlFor="co-name" className={labelCls}>Nombre y apellido</label>
@@ -100,7 +135,8 @@ export default function CheckoutForm({ productId, size, name, price, test }: { p
       </dl>
       <p className="text-[11px] text-muted">Es lo que cobra la pasarela por procesar PSE, Nequi o tarjeta. Si prefieres no pagarlo, escríbenos por WhatsApp y acordamos otro medio de pago. Si usas un código de crédito, el costo se recalcula sobre el valor ya descontado.</p>
       {state?.error && <p role="alert" className="rounded-lg bg-accent/10 px-3 py-2 text-sm text-accent">{state.error}</p>}
-      <button type="submit" disabled={pending} className={`${btnAccent} w-full !py-3.5 !text-sm`}>
+      <button type="submit" disabled={pending} className={`${btnAccent} btn-buy w-full !py-3.5 !text-sm`}>
+        <LockIcon />
         {pending ? "Llevándote a Wompi…" : `Pagar ${formatPrice(total)} con Wompi`}
       </button>
       <p className="text-center text-[11px] text-muted">

@@ -45,6 +45,28 @@ function InfoRow({ title, aside, children }: { title: string; aside?: string; ch
   );
 }
 
+/** Lo que la persona necesita saber justo antes de pagar, a la vista y sin abrir nada (el detalle sigue en los desplegables). */
+function BuyAssurance({ payEnabled }: { payEnabled: boolean }) {
+  const items: { text: string; icon: React.ReactNode }[] = [
+    { text: "Verificado a mano por Pitsneakers", icon: <path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3zM9 12l2 2 4-4" /> },
+    { text: "Envío a todo el país o recoges en Bogotá", icon: <path d="M3 7h11v9H3zM14 10h4l3 3v3h-7M7.5 19a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM17.5 19a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z" /> },
+    { text: "5 días hábiles para devolverlo", icon: <path d="M4 12a8 8 0 1 0 2.3-5.6M4 5v4h4" /> },
+  ];
+  return (
+    <div className="mt-4 border-t border-line pt-3">
+      <ul className="space-y-1.5 text-xs text-muted">
+        {items.map((it) => (
+          <li key={it.text} className="flex items-center gap-2">
+            <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-ink" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{it.icon}</svg>
+            {it.text}
+          </li>
+        ))}
+      </ul>
+      {payEnabled && <p className="mt-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted">PSE · Nequi · Tarjeta — pago seguro en Wompi</p>}
+    </div>
+  );
+}
+
 function onSale(variant: Product): boolean {
   return Boolean(variant.promo && variant.priceBefore && variant.priceBefore > variant.price);
 }
@@ -127,6 +149,19 @@ export default function ProductPurchasePanel({
     options.length === 1 ? options[0].key : undefined
   );
   const selected = options.find((o) => o.key === selectedKey);
+  // Con el formulario de pago abierto, la barra fija se esconde: no tapa los campos y el único botón es el de pagar.
+  const [paying, setPaying] = useState(false);
+  useEffect(() => {
+    const on = (e: Event) => setPaying((e as CustomEvent<boolean>).detail === true);
+    window.addEventListener("pit:checkout-state", on);
+    return () => window.removeEventListener("pit:checkout-state", on);
+  }, []);
+  // "Elige talla": lleva a las tallas y las hace saludar en ola, para que se vea dónde tocar.
+  const [nudge, setNudge] = useState(0);
+  const askSize = () => {
+    document.getElementById("tallas")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    setNudge((n) => n + 1);
+  };
   /** Talla en numeración colombiana/europea (39, 40, 42,5…); null si no aplica (ropa, Crocs, talla única). */
   const euFor = (size: string) => euOf(size, group);
   const selectedEu = selected ? euFor(selected.size) : null;
@@ -156,9 +191,14 @@ export default function ProductPurchasePanel({
     trackMeta("AddToCart", productParams({ slug: group.groupSlug, name: `${group.brand} ${group.name}`, value: selectedPrice, category: group.category }));
   }, [selectedSlot, selectedPrice, hasChoice, group.groupSlug, group.brand, group.name, group.category]);
   const showWhatsApp = (selected?.condition ?? options[0]?.condition) === "usado" || !payEnabled;
+  // Miniatura del par para el formulario de compra (las fotos del catálogo tienen versión pequeña en /products/t/).
+  const cover = group.images[0] ?? "";
+  const thumbMatch = /^\/products\/([^/]+)\.(?:webp|png|jpe?g)$/i.exec(cover);
+  const thumb = thumbMatch ? `/products/t/${thumbMatch[1]}.webp` : cover || undefined;
 
   return (
-    <div>
+    // min-w-0: sin esto, un nombre largo dentro del formulario de pago ensanchaba toda la columna y la página se salía de la pantalla en celular.
+    <div className="min-w-0">
       <p className="text-xs font-semibold uppercase tracking-[0.3em] text-muted">
         {group.brand}
       </p>
@@ -226,17 +266,19 @@ export default function ProductPurchasePanel({
           </p>
         )}
         <SizeHelp brand={group.brand} name={group.name} sizes={options.map((o) => o.size)} />
-        <div className="mt-3 flex flex-wrap gap-2">
-          {options.map((o) => (
+        <div id="tallas" key={nudge} className={`mt-3 flex scroll-mt-28 flex-wrap gap-2 ${nudge > 0 ? "sizes-nudge" : ""}`}>
+          {options.map((o, i) => (
             <button
               key={o.key}
               type="button"
+              aria-pressed={selectedKey === o.key}
+              style={{ "--i": i } as React.CSSProperties}
               onClick={() =>
                 setSelectedKey((current) => (current === o.key ? undefined : o.key))
               }
               className={`rounded-md border px-3 py-2.5 text-sm font-medium transition ${
                 o.sale ? "size-sale " : ""
-              }${
+              }${selectedKey === o.key && hasChoice ? "size-on " : ""}${
                 selectedKey === o.key
                   ? "border-ink bg-ink text-white"
                   : o.sale
@@ -328,7 +370,7 @@ export default function ProductPurchasePanel({
               {formatPrice(activePromo.priceBefore!)}
             </p>
           )}
-          <p className={`text-3xl font-semibold ${activePromo ? "text-accent" : ""}`}>
+          <p key={selected?.key ?? "base"} className={`price-tick text-3xl font-semibold tabular-nums ${activePromo ? "text-accent" : ""}`}>
             {selected
               ? formatPrice(selected.price)
               : multiVariant
@@ -374,6 +416,7 @@ export default function ProductPurchasePanel({
                     name={`${group.brand} ${group.name}`}
                     price={selected ? selected.price : options[0].price}
                     test={payTest}
+                    image={thumb}
                   />
                 </div>
               )}
@@ -396,10 +439,11 @@ export default function ProductPurchasePanel({
             )}
           </>
         ) : (
-          <div className="mt-4 rounded-full border border-dashed border-line px-8 py-4 text-center text-sm text-muted">
-            Selecciona una talla y estado para continuar
-          </div>
+          <button type="button" onClick={askSize} className="mt-4 w-full rounded-full border border-dashed border-ink/30 px-8 py-4 text-center text-sm font-medium text-muted transition hover:border-ink hover:text-ink">
+            Elige tu talla para continuar
+          </button>
         )}
+        <BuyAssurance payEnabled={payEnabled} />
       </div>
 
       {/* Desplegables como en StockX, con lo que dicen nuestras políticas. */}
@@ -425,9 +469,9 @@ export default function ProductPurchasePanel({
         </p>
       </div>
 
-      {sticky && (
+      {sticky && !paying && (
         <div
-          className="fixed inset-x-0 z-40 border-t border-line bg-paper/95 px-4 py-3 backdrop-blur lg:hidden"
+          className="buybar-in fixed inset-x-0 z-40 border-t border-line bg-paper/95 px-4 py-3 shadow-[0_-10px_30px_-18px_rgba(0,0,0,0.35)] backdrop-blur lg:hidden"
           style={{ bottom: "calc(4rem + env(safe-area-inset-bottom))" }}
         >
           <div className="mx-auto flex max-w-lg items-center gap-3">
@@ -435,7 +479,7 @@ export default function ProductPurchasePanel({
               <p className="text-[10px] font-semibold uppercase tracking-wider text-muted">
                 {selected ? `Talla ${selected.size}${selectedEu ? ` · EU ${selectedEu}` : ""}` : "Precio"}
               </p>
-              <p className={`text-lg font-semibold ${activePromo ? "text-accent" : ""}`}>{priceLabel}</p>
+              <p key={selected?.key ?? "base"} className={`price-tick text-lg font-semibold tabular-nums ${activePromo ? "text-accent" : ""}`}>{priceLabel}</p>
             </div>
             {ready && payEnabled ? (
               <button
@@ -444,9 +488,11 @@ export default function ProductPurchasePanel({
                   window.dispatchEvent(new Event("pit:open-checkout"));
                   setTimeout(() => document.getElementById("comprar-ahora")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
                 }}
-                className={`${btnAccent} min-w-0 flex-1 !px-4 !py-3 !text-sm`}
+                key={selected?.key ?? "unico"}
+                className={`${btnAccent} btn-buy buy-pop min-w-0 flex-1 !px-4 !py-3 !text-sm`}
               >
                 Comprar ahora
+                <span className="buy-arrow" aria-hidden="true">→</span>
               </button>
             ) : ready ? (
               <WhatsAppButtonLarge
@@ -455,9 +501,9 @@ export default function ProductPurchasePanel({
                 className="!px-4 !py-3 !text-sm"
               />
             ) : (
-              <div className="flex-1 rounded-full border border-dashed border-ink/30 px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-muted">
-                Elige talla para continuar
-              </div>
+              <button type="button" onClick={askSize} className="flex-1 rounded-full border border-dashed border-ink/40 px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-ink transition active:scale-[0.98]">
+                Elige tu talla ↑
+              </button>
             )}
           </div>
         </div>

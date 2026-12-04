@@ -3,6 +3,7 @@ import SectionHeading from "@/components/SectionHeading";
 import ProductGrid from "@/components/ProductGrid";
 import PromoSection from "@/components/PromoSection";
 import GenderShowcase from "@/components/GenderShowcase";
+import RecentlyViewed from "@/components/RecentlyViewed";
 import TrustSteps from "@/components/TrustSteps";
 import CategoryBanners from "@/components/CategoryBanners";
 import VipCallout from "@/components/VipCallout";
@@ -58,6 +59,8 @@ export default async function Home() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(websiteJsonLd()) }} />
       <Hero />
       <TrendingCarousel slides={slides} />
+      {/* Solo para quien ya estuvo mirando pares: retoma donde iba. */}
+      <RecentlyViewed className="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8" />
       <PromoSection />
       <GenderShowcase />
       <ArrivalsCalendar groups={arrivals} />

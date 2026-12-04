@@ -10,13 +10,14 @@ import { isNativeApp } from "@/lib/native";
  * - Android: botón "Instalar" si el navegador lo permite; si no, los pasos del menú.
  * En los navegadores que no pueden instalar (Chrome en iPhone y los que abren Instagram, Facebook, WhatsApp, TikTok…) no sale nada:
  * ahí llega la gente de los anuncios y la hoja "Ábrela en Safari" solo les tapaba la página.
- * No sale en la app instalada, ni dentro de la app nativa, ni al pagar o seguir un pedido. Al cerrarla no vuelve a salir por unos días.
+ * No sale en la app instalada, ni dentro de la app nativa, ni en la ficha de un par, ni al pagar o seguir un pedido. Al cerrarla no vuelve a salir por unos días.
  */
 
 const SNOOZE_KEY = "pits_install_snooze";
 const DONE_KEY = "pits_install_done";
 const SNOOZE_MS = 3 * 24 * 60 * 60 * 1000;
-const SKIP = /^\/(pago|comprar|pedido|politicas|baja|resena)(\/|$)/;
+// En la ficha de un par tampoco: ahí la persona está decidiendo la compra y la hoja le tapaba el botón de comprar.
+const SKIP = /^\/(producto|pago|comprar|pedido|politicas|baja|resena)(\/|$)/;
 
 type Mode = "ios-safari" | "android-native" | "android-steps";
 
@@ -157,7 +158,8 @@ export default function InstallPrompt() {
     setOpen(false);
   }
 
-  if (!open || !mode) return null;
+  // Si la hoja quedó abierta y la persona pasó a una página donde no debe salir (la ficha de un par, el pago), se quita.
+  if (!open || !mode || SKIP.test(pathname)) return null;
 
   return (
     <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/55" onClick={close}>
