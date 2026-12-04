@@ -13,7 +13,7 @@ export default async function Testimonials({ limit }: { limit?: number }) {
   const withPhoto = items.filter((t) => t.photo).length;
 
   return (
-    <section className="bg-paper pb-14 pt-10 sm:pb-20 sm:pt-14">
+    <section className="bg-paper pt-12 sm:pt-16">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <RowHeading title="Lo que dice la comunidad" />
 

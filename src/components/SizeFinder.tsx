@@ -27,7 +27,7 @@ export default async function SizeFinder({ sub = false }: { /** Va dentro de la 
   if (sizes.length < 4) return null;
 
   return (
-    <section aria-labelledby="talla-titulo" className={sub ? "" : "mx-auto max-w-7xl px-4 pt-10 sm:px-6 sm:pt-14 lg:px-8"}>
+    <section aria-labelledby="talla-titulo" className={sub ? "" : "mx-auto max-w-7xl px-4 pt-12 sm:px-6 sm:pt-16 lg:px-8"}>
       <div>
         {sub ? (
           <h3 id="talla-titulo" className="text-[11px] font-semibold uppercase tracking-[0.25em] text-muted">Por talla</h3>
@@ -48,7 +48,6 @@ export default async function SizeFinder({ sub = false }: { /** Va dentro de la 
                   <span className="text-[10px] font-bold uppercase tracking-wider">US</span>
                 </span>
                 <span className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-muted">EU {fmtSize(EU[s.men])}</span>
-                <span className="mt-1 text-[10px] text-muted group-hover:text-accent">{s.n} {s.n === 1 ? "par" : "pares"}</span>
               </Link>
             </li>
           ))}

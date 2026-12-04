@@ -29,7 +29,7 @@ export default async function GenderBanners() {
   if (rows.length === 0) return null;
 
   return (
-    <section aria-label="Pares para mujer y para hombre" className="mx-auto max-w-7xl px-4 pt-10 sm:px-6 sm:pt-14 lg:px-8">
+    <section aria-label="Pares para mujer y para hombre" className="mx-auto max-w-7xl px-4 pt-12 sm:px-6 sm:pt-16 lg:px-8">
       <div className="grid gap-4 sm:grid-cols-2">
         {rows.map((r) => (
           <Link

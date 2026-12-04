@@ -34,7 +34,7 @@ export default async function CategoryBanners({ sub = false }: { /** Va dentro d
   ].filter((t) => t.cover);
 
   return (
-    <section aria-label="Explora por categoría" className={sub ? "" : "mx-auto max-w-7xl px-4 pt-10 sm:px-6 sm:pt-14 lg:px-8"}>
+    <section aria-label="Explora por categoría" className={sub ? "" : "mx-auto max-w-7xl px-4 pt-12 sm:px-6 sm:pt-16 lg:px-8"}>
       {sub ? <h3 className="text-[11px] font-semibold uppercase tracking-[0.25em] text-muted">Por categoría</h3> : <RowHeading title="Explora por categoría" href="/sneakers" linkLabel="Ver catálogo" />}
       <ul className={`no-scrollbar scroll-pl-4 sm:scroll-pl-0 -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:gap-4 sm:px-0 ${sub ? "mt-3" : "mt-5"}`}>
         {tiles.map((t) => (
