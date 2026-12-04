@@ -63,7 +63,7 @@ export default function MobileTabBar({ sellEnabled = false }: { sellEnabled?: bo
 
   const tabs: { key: string; label: string; href?: string; icon: React.ReactNode; external?: boolean; match: (p: string) => boolean }[] = [
     { key: "home", label: "Inicio", href: "/", icon: <HomeIcon className="h-6 w-6" />, match: (p) => p === "/" },
-    { key: "sneakers", label: "Sneakers", href: "/sneakers", icon: <ShoeIcon className="h-6 w-6" />, match: (p) => p.startsWith("/sneakers") },
+    { key: "sneakers", label: "Sneakers", href: "/sneakers", icon: <ShoeIcon className="h-6 w-6" />, match: (p) => p.startsWith("/sneakers") || p === "/mujer" || p === "/hombre" },
     { key: "streetwear", label: "Ropa", href: "/streetwear", icon: <ShirtIcon className="h-6 w-6" />, match: (p) => p.startsWith("/streetwear") },
     sellEnabled
       ? {

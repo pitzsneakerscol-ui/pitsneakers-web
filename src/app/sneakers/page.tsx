@@ -5,6 +5,7 @@ import { applyCatalogFilters, CatalogSearchParams } from "@/lib/filters";
 import ProductGrid from "@/components/ProductGrid";
 import CatalogFilters from "@/components/CatalogFilters";
 import CommunityNotice from "@/components/CommunityNotice";
+import GenderTabs from "@/components/GenderTabs";
 
 export const metadata: Metadata = {
   title: "Sneakers",
@@ -39,6 +40,8 @@ export default async function SneakersPage({
           publicarse. Nuevo y usado, disponibles en consignación.
         </p>
       </div>
+
+      <GenderTabs current="todos" />
 
       <Suspense>
         <CatalogFilters brands={brands} sizes={sizes} euSizes />

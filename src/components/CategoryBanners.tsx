@@ -3,6 +3,7 @@ import Image from "next/image";
 import { getAllGroups, getPromoGroups, isCollectible } from "@/lib/products";
 import { groupPriceRange } from "@/lib/grouping";
 import type { ProductGroup } from "@/types/product";
+import { groupsForGender } from "@/lib/gender";
 
 /** La foto de portada de cada categoría: la pieza más valiosa con foto. */
 function pickCover(groups: ProductGroup[]): ProductGroup | undefined {
@@ -15,8 +16,15 @@ function pickCover(groups: ProductGroup[]): ProductGroup | undefined {
 export default async function CategoryBanners() {
   const [all, promos] = await Promise.all([getAllGroups(), getPromoGroups()]);
   const collectibles = all.filter(isCollectible);
+  // Mujer y Hombre: portadas distintas entre sí y de la de Calzado (si no, las tres mostrarían el mismo par).
+  const shoeCover = pickCover(all.filter((g) => g.category === "sneakers"));
+  const women = groupsForGender(all, "mujer").filter((g) => g.groupSlug !== shoeCover?.groupSlug);
+  const womenCover = pickCover(women);
+  const men = groupsForGender(all, "hombre").filter((g) => g.groupSlug !== shoeCover?.groupSlug && g.groupSlug !== womenCover?.groupSlug);
   const tiles = [
     { href: "/sneakers", label: "Calzado", cover: pickCover(all.filter((g) => g.category === "sneakers")) },
+    { href: "/mujer", label: "Mujer", cover: pickCover(women) },
+    { href: "/hombre", label: "Hombre", cover: pickCover(men) },
     { href: "/streetwear?tipo=ropa", label: "Ropa", cover: pickCover(all.filter((g) => g.subcategory === "ropa")) },
     { href: "/streetwear?tipo=accesorio", label: "Accesorios", cover: pickCover(all.filter((g) => g.subcategory === "accesorio")) },
     { href: "/coleccionables", label: "Coleccionables", cover: pickCover(collectibles) },

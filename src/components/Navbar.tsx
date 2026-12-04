@@ -54,6 +54,8 @@ function Chevron() {
 
 const baseLinks: NavLink[] = [
   { href: "/sneakers", label: "Sneakers", glow: "#ff5a3c" },
+  { href: "/mujer", label: "Mujer", glow: "#ff6b9d" },
+  { href: "/hombre", label: "Hombre", glow: "#4cc9f0" },
   { href: "/streetwear", label: "Streetwear", glow: "#ffd23f" },
   { href: "/lanzamientos", label: "Lanzamientos", glow: "#ff8a3d" },
   { href: "/encargos", label: "Encargos", glow: "#ff6b9d" },
