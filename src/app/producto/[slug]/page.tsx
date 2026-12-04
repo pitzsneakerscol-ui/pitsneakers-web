@@ -96,7 +96,7 @@ export default async function ProductPage({
       </div>
 
       {/* La historia del modelo y la ficha técnica (solo con datos comprobados). */}
-      <ModelStory group={group} className="mt-12 sm:mt-16" />
+      <ModelStory group={group} className="mt-10 sm:mt-14" />
 
       <AdminProductEditor
         slug={group.groupSlug}
@@ -126,8 +126,8 @@ export default async function ProductPage({
         </section>
       )}
 
-      {/* Anota este par como visto y muestra los que la persona abrió antes. */}
-      <RecentlyViewed track={group.groupSlug} className="mt-24" />
+      {/* Anota este par como visto; la fila "Vistos hace poco" se muestra en el inicio. */}
+      <RecentlyViewed track={group.groupSlug} silent />
     </div>
   );
 }

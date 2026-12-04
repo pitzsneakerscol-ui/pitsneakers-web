@@ -2,8 +2,8 @@ import type { ProductGroup } from "@/types/product";
 import { modelStoryOf, styleCodeOf } from "@/lib/model-stories";
 
 /**
- * "La historia de este modelo" en la ficha del par: el año en grande, quién lo diseñó, un dato comprobado y la ficha técnica
- * (marca, modelo, código de estilo). Es lo mismo que se cuenta cada mañana en la comunidad, pero aquí queda para siempre.
+ * "La historia de este modelo" en la ficha del par, en una franja corta: el año, el nombre del modelo, un dato comprobado y,
+ * en letra pequeña, quién lo diseñó y el código de estilo. Es lo mismo que se cuenta cada mañana en la comunidad.
  * Si del modelo no hay historia ni código de estilo, no sale nada.
  */
 export default function ModelStory({ group, className = "" }: { group: ProductGroup; className?: string }) {
@@ -12,35 +12,19 @@ export default function ModelStory({ group, className = "" }: { group: ProductGr
   const hasStory = Boolean(story && (story.since || story.fact));
   if (!hasStory && !code) return null;
 
-  // El modelo y el año ya salen en grande a la izquierda: en la tabla van solo los datos que faltan.
-  const rows: [string, string][] = [
-    ["Marca", group.brand],
-    ...(story?.designer ? ([["Diseñado por", story.designer]] as [string, string][]) : []),
-    ...(code ? ([["Código de estilo", code]] as [string, string][]) : []),
-  ];
+  const meta = [story?.designer ? `Diseñado por ${story.designer}` : "", code ? `Código ${code}` : ""].filter(Boolean).join(" · ");
 
   return (
-    <section aria-labelledby="historia-modelo" className={`rounded-2xl border border-line bg-paper-raised ${className}`}>
-      <div className="grid gap-6 p-5 sm:p-8 lg:grid-cols-[auto_1fr_1fr] lg:items-center lg:gap-10">
-        {hasStory && story?.since ? (
-          <p className="font-display leading-none tracking-wide text-accent">
-            <span className="block text-[11px] font-sans font-semibold uppercase tracking-[0.3em] text-muted">Desde</span>
-            <span className="mt-1 block text-6xl sm:text-7xl">{story.since}</span>
-          </p>
-        ) : null}
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.3em] text-muted">{hasStory ? "La historia de este modelo" : "Ficha del par"}</p>
-          <h2 id="historia-modelo" className="mt-2 font-display text-2xl tracking-wide sm:text-3xl">{story?.name ?? `${group.brand} ${group.name}`}</h2>
-          {story?.fact ? <p className="mt-2 max-w-md text-sm leading-relaxed text-muted sm:text-base">{story.fact}</p> : null}
-        </div>
-        <dl className="divide-y divide-line border-y border-line text-sm lg:border-y-0 lg:border-l lg:pl-10">
-          {rows.map(([k, v]) => (
-            <div key={k} className="flex items-baseline justify-between gap-4 py-2.5">
-              <dt className="text-muted">{k}</dt>
-              <dd className="text-right font-semibold">{v}</dd>
-            </div>
-          ))}
-        </dl>
+    <section aria-labelledby="historia-modelo" className={`flex items-center gap-4 border-y border-line py-5 sm:gap-6 ${className}`}>
+      {hasStory && story?.since ? (
+        <p className="shrink-0 font-display text-4xl leading-none tracking-wide text-accent sm:text-5xl">{story.since}</p>
+      ) : null}
+      <div className="min-w-0">
+        <h2 id="historia-modelo" className="text-xs font-semibold uppercase tracking-[0.2em] text-muted">
+          {hasStory ? `La historia del ${story!.name}` : "Ficha del par"}
+        </h2>
+        {story?.fact ? <p className="mt-1 max-w-2xl text-sm leading-snug text-ink">{story.fact}</p> : null}
+        {meta ? <p className="mt-1 text-xs text-muted">{meta}</p> : null}
       </div>
     </section>
   );

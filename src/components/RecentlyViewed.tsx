@@ -9,14 +9,14 @@ import ProductCard from "@/components/ProductCard";
  * "Vistos hace poco": una fila con los pares que la persona abrió antes en este mismo celular o computador, para que
  * retome donde iba. Con `track` (en la ficha de un par) además anota ese par como visto. No sale si no hay nada que mostrar.
  */
-export default function RecentlyViewed({ track, title = "Vistos hace poco", className = "" }: { track?: string; title?: string; className?: string }) {
+export default function RecentlyViewed({ track, title = "Vistos hace poco", className = "", silent = false }: { track?: string; title?: string; className?: string; /** Solo anota el par como visto, sin mostrar la fila. */ silent?: boolean }) {
   const [cards, setCards] = useState<CardGroup[]>([]);
 
   useEffect(() => {
     // Primero se lee lo que había (sin el par actual) y después se anota el actual.
     const slugs = readRecent().filter((s) => s !== track).slice(0, 8);
     if (track) pushRecent(track);
-    if (slugs.length === 0) return;
+    if (slugs.length === 0 || silent) return;
     let live = true;
     fetch(`/api/vistos?s=${encodeURIComponent(slugs.join(","))}`)
       .then((r) => (r.ok ? r.json() : []))
@@ -27,9 +27,9 @@ export default function RecentlyViewed({ track, title = "Vistos hace poco", clas
     return () => {
       live = false;
     };
-  }, [track]);
+  }, [track, silent]);
 
-  if (cards.length === 0) return null;
+  if (silent || cards.length === 0) return null;
 
   return (
     <section aria-label={title} className={className}>

@@ -45,25 +45,12 @@ function InfoRow({ title, aside, children }: { title: string; aside?: string; ch
   );
 }
 
-/** Lo que la persona necesita saber justo antes de pagar, a la vista y sin abrir nada (el detalle sigue en los desplegables). */
-function BuyAssurance({ payEnabled }: { payEnabled: boolean }) {
-  const items: { text: string; icon: React.ReactNode }[] = [
-    { text: "Verificado a mano por Pitsneakers", icon: <path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3zM9 12l2 2 4-4" /> },
-    { text: "Envío a todo el país o recoges en Bogotá", icon: <path d="M3 7h11v9H3zM14 10h4l3 3v3h-7M7.5 19a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM17.5 19a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z" /> },
-    { text: "5 días hábiles para devolverlo", icon: <path d="M4 12a8 8 0 1 0 2.3-5.6M4 5v4h4" /> },
-  ];
+/** Lo esencial antes de pagar, en una sola línea (el detalle está en los desplegables de abajo). */
+function BuyAssurance() {
   return (
-    <div className="mt-4 border-t border-line pt-3">
-      <ul className="space-y-1.5 text-xs text-muted">
-        {items.map((it) => (
-          <li key={it.text} className="flex items-center gap-2">
-            <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-ink" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{it.icon}</svg>
-            {it.text}
-          </li>
-        ))}
-      </ul>
-      {payEnabled && <p className="mt-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted">PSE · Nequi · Tarjeta — pago seguro en Wompi</p>}
-    </div>
+    <p className="mt-3 text-center text-[11px] leading-relaxed text-muted">
+      Verificado a mano · Envío a todo el país · 5 días para devolverlo
+    </p>
   );
 }
 
@@ -452,7 +439,7 @@ export default function ProductPurchasePanel({
             Elige tu talla para continuar
           </button>
         )}
-        <BuyAssurance payEnabled={payEnabled} />
+        <BuyAssurance />
       </div>
 
       {/* Desplegables como en StockX, con lo que dicen nuestras políticas. */}
@@ -469,13 +456,6 @@ export default function ProductPurchasePanel({
         </InfoRow>
       </div>
 
-      {sellEnabled && group.category === "sneakers" && (
-        <p className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl bg-paper px-4 py-3 text-sm">
-          <span className="text-muted">¿Tienes este par y lo quieres vender?</span>
-          <Link href="/revendedores" className="font-semibold underline underline-offset-4 hover:text-accent">Véndelo con nosotros →</Link>
-        </p>
-      )}
-
       <div className="mt-8 border-t border-line pt-6">
         <h2 className="text-sm font-semibold uppercase tracking-wide">
           Descripción
@@ -483,6 +463,11 @@ export default function ProductPurchasePanel({
         <p className="mt-2 text-sm leading-relaxed text-muted">
           {group.description}
         </p>
+        {sellEnabled && group.category === "sneakers" && (
+          <p className="mt-3 text-xs text-muted">
+            ¿Tienes este par? <Link href="/revendedores" className="font-semibold text-ink underline underline-offset-4 hover:text-accent">Véndelo con nosotros</Link>
+          </p>
+        )}
       </div>
 
       {sticky && !paying && (
