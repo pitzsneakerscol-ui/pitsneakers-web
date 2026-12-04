@@ -10,7 +10,9 @@ const HOME_LIMIT = 8;
 
 export default async function PromoSection() {
   const promo = currentPromo();
-  if (!promo) return null;
+  // En el inicio solo salen las campañas con fecha (Black Friday, etc.). El sale de apertura ya no va aquí: su lugar lo tomaron
+  // las secciones de mujer y hombre. Las ofertas siguen en /sale.
+  if (!promo || promo.id === "sale") return null;
 
   // Mayor descuento primero (igual que /sale): en el inicio solo caben HOME_LIMIT y deben ser las mejores ofertas.
   const groups = [...(await getPromoGroups())].sort(

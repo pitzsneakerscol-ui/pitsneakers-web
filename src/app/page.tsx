@@ -2,6 +2,7 @@ import Hero from "@/components/Hero";
 import SectionHeading from "@/components/SectionHeading";
 import ProductGrid from "@/components/ProductGrid";
 import PromoSection from "@/components/PromoSection";
+import GenderShowcase from "@/components/GenderShowcase";
 import TrustSteps from "@/components/TrustSteps";
 import CategoryBanners from "@/components/CategoryBanners";
 import VipCallout from "@/components/VipCallout";
@@ -58,6 +59,7 @@ export default async function Home() {
       <Hero />
       <TrendingCarousel slides={slides} />
       <PromoSection />
+      <GenderShowcase />
       <ArrivalsCalendar groups={arrivals} />
       <PopularBrands groups={allGroups} />
 
