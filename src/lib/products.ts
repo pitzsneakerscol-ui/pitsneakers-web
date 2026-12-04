@@ -7,6 +7,7 @@ import { groupPriceRange, groupProducts, groupPromo } from "@/lib/grouping";
 import { loadLiveOverlay, normSizeKey, type PriceOverride } from "@/lib/catalog-live";
 import { bfPricesLive, campaignMarkup } from "@/lib/sale";
 import { applyCampaignMarkup } from "@/lib/campaign-pricing";
+import { modelStoryOf } from "@/lib/model-stories";
 
 /**
  * Fecha real de llegada de pares del CSV (SKU → fecha ISO). Los del CSV traen una fecha de relleno (1970) y por eso quedan
@@ -203,9 +204,13 @@ export async function getRelatedGroups(
   limit = 4
 ): Promise<ProductGroup[]> {
   const groups = await getAllGroups();
-  return groups
-    .filter((g) => g.groupSlug !== group.groupSlug && g.category === group.category)
-    .slice(0, limit);
+  const pool = photosFirst(groups.filter((g) => g.groupSlug !== group.groupSlug && g.category === group.category));
+  // Primero los otros colores del mismo modelo (Jordan 4 con Jordan 4), después la misma marca y al final lo demás.
+  const model = modelStoryOf(group)?.key;
+  const same = model ? pool.filter((g) => modelStoryOf(g)?.key === model) : [];
+  const brand = pool.filter((g) => !same.includes(g) && g.brand === group.brand);
+  const rest = pool.filter((g) => !same.includes(g) && !brand.includes(g));
+  return [...same, ...brand, ...rest].slice(0, limit);
 }
 
 export async function getBrands(category?: ProductCategory): Promise<string[]> {

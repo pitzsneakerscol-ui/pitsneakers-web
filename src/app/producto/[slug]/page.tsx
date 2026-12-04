@@ -19,6 +19,8 @@ import { isWompiConfigured, isWompiTest } from "@/lib/wompi";
 import { loadLiveOverlay } from "@/lib/catalog-live";
 import AdminProductEditor from "@/components/admin/AdminProductEditor";
 import RecentlyViewed from "@/components/RecentlyViewed";
+import ModelStory from "@/components/ModelStory";
+import { modelStoryOf } from "@/lib/model-stories";
 import { siteConfig } from "@/config/site";
 import { absoluteUrl, breadcrumbJsonLd, jsonLdString, productDescription, productJsonLd, productUrl } from "@/lib/seo";
 
@@ -73,6 +75,9 @@ export default async function ProductPage({
   }
 
   const related = await getRelatedGroups(group);
+  // Si entre los relacionados hay al menos dos del mismo modelo, la sección se llama "Otros colores de este modelo".
+  const model = modelStoryOf(group);
+  const sameModel = model ? related.filter((g) => modelStoryOf(g)?.key === model.key).length : 0;
   const { overrides, extras } = await loadLiveOverlay();
   const extraIds = new Set(extras.map((p) => p.id));
   // Destacados solo muestra sneakers con foto; si esta silueta no cumple, el editor avisa en vez de ofrecer el interruptor.
@@ -87,8 +92,11 @@ export default async function ProductPage({
       <MetaTrack event="ViewContent" params={productParams({ slug: group.groupSlug, name: `${group.brand} ${group.name}`, value: groupPriceRange(group).min, category: group.category })} />
       <div className="grid gap-10 lg:grid-cols-2 lg:gap-16">
         <ProductGallery group={group} spinCount={(spins as Record<string, number>)[group.groupSlug] ?? 0} />
-        <ProductPurchasePanel group={group} sticky payEnabled={isDbConfigured() && isWompiConfigured()} payTest={isWompiTest()} />
+        <ProductPurchasePanel group={group} sticky payEnabled={isDbConfigured() && isWompiConfigured()} payTest={isWompiTest()} sellEnabled={isDbConfigured()} />
       </div>
+
+      {/* La historia del modelo y la ficha técnica (solo con datos comprobados). */}
+      <ModelStory group={group} className="mt-12 sm:mt-16" />
 
       <AdminProductEditor
         slug={group.groupSlug}
@@ -107,7 +115,11 @@ export default async function ProductPage({
 
       {related.length > 0 && (
         <section className="mt-24">
-          <SectionHeading eyebrow="También te puede interesar" title="Similares" />
+          {sameModel >= 2 ? (
+            <SectionHeading eyebrow={model?.name ?? "Mismo modelo"} title="Otros colores de este modelo" />
+          ) : (
+            <SectionHeading eyebrow="También te puede interesar" title="Similares" />
+          )}
           <div className="mt-10">
             <ProductGrid groups={related} />
           </div>

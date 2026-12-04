@@ -113,6 +113,7 @@ export default function ProductPurchasePanel({
   sticky = false,
   payEnabled: payEnabledProp = false,
   payTest: payTestProp = false,
+  sellEnabled = false,
 }: {
   group: ProductGroup;
   /** En celular, fija el botón de WhatsApp al borde inferior (página de producto). */
@@ -120,6 +121,8 @@ export default function ProductPurchasePanel({
   /** Pago en línea (Wompi) disponible: se muestra "Comprar ahora". */
   payEnabled?: boolean;
   payTest?: boolean;
+  /** El panel de revendedores está activo: se invita a vender este mismo par. */
+  sellEnabled?: boolean;
 }) {
   // El estado del pago se pregunta al abrir la página: no depende de cuándo se construyó el sitio.
   const [pay, setPay] = useState({ enabled: payEnabledProp, test: payTestProp });
@@ -310,6 +313,12 @@ export default function ProductPurchasePanel({
                   >
                     {o.condition} · {formatPrice(o.price)}
                   </span>
+                  {/* La opción más barata, marcada (solo si de verdad hay precios distintos). */}
+                  {max !== min && o.price === min && (
+                    <span className={`mt-0.5 text-[9px] font-bold uppercase tracking-wider ${selectedKey === o.key ? "text-white/70" : "text-emerald-600"}`}>
+                      ★ Mejor precio
+                    </span>
+                  )}
                 </span>
               ) : (
                 <span className="flex items-center gap-1.5">
@@ -459,6 +468,13 @@ export default function ProductPurchasePanel({
           <p>Cada par o prenda pasa por revisión física y autenticación antes de publicarse, y queda bajo nuestra intermediación hasta que la venta se cierra con el comprador. <Link href="/verificacion" className="font-semibold underline underline-offset-4">Cómo verificamos</Link></p>
         </InfoRow>
       </div>
+
+      {sellEnabled && group.category === "sneakers" && (
+        <p className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl bg-paper px-4 py-3 text-sm">
+          <span className="text-muted">¿Tienes este par y lo quieres vender?</span>
+          <Link href="/revendedores" className="font-semibold underline underline-offset-4 hover:text-accent">Véndelo con nosotros →</Link>
+        </p>
+      )}
 
       <div className="mt-8 border-t border-line pt-6">
         <h2 className="text-sm font-semibold uppercase tracking-wide">
