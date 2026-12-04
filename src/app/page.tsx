@@ -104,8 +104,10 @@ export default async function Home() {
       <GenderShowcase />
       <Reveal><Testimonials /></Reveal>
 
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-24 lg:px-8">
-        <Reveal className="grid gap-6 lg:grid-cols-2">
+      {/* Encargos y venta: con su título, para que no queden sueltos después de las reseñas. */}
+      <section className="mx-auto max-w-7xl px-4 pb-16 sm:px-6 sm:pb-24 lg:px-8">
+        <SectionHeading eyebrow="Servicios Pitsneakers" title="Pide un par o vende los tuyos" />
+        <Reveal className="mt-10 grid gap-6 lg:grid-cols-2">
           <VipCallout />
           <ResellerSection />
         </Reveal>
