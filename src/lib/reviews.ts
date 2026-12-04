@@ -122,7 +122,7 @@ export async function approvedTestimonials(): Promise<Testimonial[]> {
   if (!isDbConfigured()) return [];
   try {
     const db = await getDb();
-    const r = await db.execute(`SELECT ${COLS} FROM reviews WHERE status = 'approved' ORDER BY created_at DESC LIMIT 60`);
+    const r = await db.execute(`SELECT ${COLS} FROM reviews WHERE status = 'approved' ORDER BY vip DESC, created_at DESC LIMIT 60`);
     return r.rows.map((x) => {
       const row = toRow(x as unknown as Record<string, unknown>);
       return {
