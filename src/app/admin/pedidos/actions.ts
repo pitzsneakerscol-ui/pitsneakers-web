@@ -11,7 +11,7 @@ import { verificationNotice } from "@/lib/verification-notice";
 import { CARRIER_LABEL, cancelGuide, createGuide, getGuide, isSkydropxConfigured } from "@/lib/skydropx";
 import { isFulfillment, type Fulfillment } from "@/lib/fulfillment-shared";
 import { buyerDeliveredEmail, buyerOnTheWayEmail, buyerReceivedEmail, buyerShippedEmail, buyerVerifiedEmail } from "@/lib/order-emails";
-import { sendEmail } from "@/lib/email";
+import { sendOrderEmail, type OrderMailKind } from "@/lib/order-mail-log";
 import { after } from "next/server";
 import { notifySellerPayout, pushOrderStep, type OrderPushStep } from "@/lib/push-events";
 import { isPayoutStatus, type PayoutStatus } from "@/lib/payout-shared";
@@ -110,7 +110,7 @@ export async function verifyOrder(fd: FormData): Promise<void> {
   if (fd.get("notify") === "on" && isVerified(checks) && !isVerified(o.verifChecks)) {
     const fresh = (await getOrderById(o.id)) ?? o;
     const mail = buyerVerifiedEmail(fresh, await orderPhotoIds(o.id));
-    const sent = await sendEmail({ to: fresh.buyerEmail, subject: mail.subject, body: mail.body }).catch(() => ({ ok: false as const }));
+    const sent = await sendOrderEmail(fresh, "verificado", mail);
     emailed = sent.ok ? "1" : "0";
     after(() => pushOrderStep(fresh, "verificado"));
   }
@@ -243,18 +243,18 @@ export async function saveFulfillment(fd: FormData): Promise<void> {
   let emailed = "";
   if (fd.get("notify") === "on") {
     const o = res.order;
-    const mail =
+    const notice: [OrderMailKind, { subject: string; body: string }] | null =
       o.fulfillment === "despachado" && (res.justShipped || res.shipmentChanged)
-        ? buyerShippedEmail(o, await orderPhotoIds(o.id))
+        ? ["despachado", buyerShippedEmail(o, await orderPhotoIds(o.id))]
         : o.fulfillment === "entregado" && res.justDelivered
-          ? buyerDeliveredEmail(o)
+          ? ["entregado", buyerDeliveredEmail(o)]
           : o.fulfillment === "hacia_verificacion" && res.before !== "hacia_verificacion"
-            ? buyerOnTheWayEmail(o)
+            ? ["en_camino", buyerOnTheWayEmail(o)]
             : o.fulfillment === "preparando" && res.before !== "preparando"
-              ? buyerReceivedEmail(o)
+              ? ["recibido", buyerReceivedEmail(o)]
               : null;
-    if (mail) {
-      const sent = await sendEmail({ to: o.buyerEmail, subject: mail.subject, body: mail.body }).catch(() => ({ ok: false as const }));
+    if (notice) {
+      const sent = await sendOrderEmail(o, notice[0], notice[1]);
       emailed = sent.ok ? "1" : "0";
       // El mismo aviso, como notificación en la app (si el comprador la tiene instalada).
       const pushStep: OrderPushStep = o.fulfillment === "despachado" ? "despachado" : o.fulfillment === "entregado" ? "entregado" : o.fulfillment === "hacia_verificacion" ? "en_camino" : "recibido";

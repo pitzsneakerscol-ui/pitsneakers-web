@@ -1,6 +1,7 @@
 import { applyTransaction, markEmailed } from "@/lib/catalog-orders";
 import { isDbConfigured } from "@/lib/db";
 import { isEmailConfigured, sendEmail } from "@/lib/email";
+import { sendOrderEmail } from "@/lib/order-mail-log";
 import { pushOrderStep } from "@/lib/push-events";
 import { buyerPaidEmail, teamPaidEmail } from "@/lib/order-emails";
 import { siteConfig } from "@/config/site";
@@ -31,7 +32,7 @@ export async function POST(request: Request) {
     const buyer = buyerPaidEmail(res.order);
     const team = teamPaidEmail(res.order, isWompiTest());
     await Promise.allSettled([
-      sendEmail({ to: res.order.buyerEmail, subject: buyer.subject, body: buyer.body }),
+      sendOrderEmail(res.order, "confirmacion", buyer),
       sendEmail({ to: siteConfig.contactEmail, subject: team.subject, body: team.body, replyTo: res.order.buyerEmail }),
     ]);
   }

@@ -1,0 +1,61 @@
+import "server-only";
+import { getDb } from "@/lib/db";
+import { sendEmail, type SendResult } from "@/lib/email";
+import type { CatalogOrder } from "@/lib/catalog-orders";
+
+/** Avisos por correo que recibe el comprador a lo largo de un pedido. */
+export type OrderMailKind = "confirmacion" | "en_camino" | "recibido" | "verificado" | "despachado" | "reparto" | "intento" | "entregado";
+
+export const ORDER_MAIL_LABEL: Record<OrderMailKind, string> = {
+  confirmacion: "Confirmación",
+  en_camino: "En camino a verificación",
+  recibido: "Par recibido",
+  verificado: "Verificado",
+  despachado: "Despachado",
+  reparto: "Sale a reparto",
+  intento: "Intento de entrega",
+  entregado: "Entregado",
+};
+
+export interface OrderMail {
+  kind: string;
+  recipient: string;
+  ok: boolean;
+  error: string;
+  createdAt: number;
+}
+
+/**
+ * Manda un aviso al comprador de un pedido y deja anotado en el pedido qué se mandó, cuándo y si el servicio de correo lo aceptó.
+ * Nunca lanza error: si el registro falla, el correo igual sale.
+ */
+export async function sendOrderEmail(o: Pick<CatalogOrder, "id" | "buyerEmail">, kind: OrderMailKind, mail: { subject: string; body: string }): Promise<SendResult> {
+  const sent: SendResult = await sendEmail({ to: o.buyerEmail, subject: mail.subject, body: mail.body }).catch((e) => ({ ok: false as const, error: e instanceof Error ? e.message.slice(0, 200) : "Fallo de red." }));
+  try {
+    const db = await getDb();
+    await db.execute({
+      sql: "INSERT INTO order_mails (order_id, kind, recipient, ok, error, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+      args: [o.id, kind, o.buyerEmail.slice(0, 120), sent.ok ? 1 : 0, sent.ok ? "" : sent.error.slice(0, 200), Date.now()],
+    });
+  } catch {
+    /* el registro es informativo: no frena el aviso */
+  }
+  return sent;
+}
+
+/** Correos mandados por pedido, del más viejo al más nuevo (vacío si la base falla: el panel se muestra igual). */
+export async function listOrderMails(orderIds: number[]): Promise<Map<number, OrderMail[]>> {
+  const map = new Map<number, OrderMail[]>();
+  if (orderIds.length === 0) return map;
+  try {
+    const db = await getDb();
+    const r = await db.execute({ sql: `SELECT order_id, kind, recipient, ok, error, created_at FROM order_mails WHERE order_id IN (${orderIds.map(() => "?").join(",")}) ORDER BY id`, args: orderIds });
+    for (const row of r.rows) {
+      const k = Number(row.order_id);
+      map.set(k, [...(map.get(k) ?? []), { kind: String(row.kind), recipient: String(row.recipient), ok: Number(row.ok) === 1, error: String(row.error), createdAt: Number(row.created_at) }]);
+    }
+  } catch {
+    /* sin registro: se muestra vacío */
+  }
+  return map;
+}

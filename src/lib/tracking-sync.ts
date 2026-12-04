@@ -2,6 +2,7 @@ import "server-only";
 import { advanceFulfillment, getOrderById, listTrackable, orderPhotoIds, markSkyStatus, setSkyStatus, type CatalogOrder } from "@/lib/catalog-orders";
 import { buyerDeliveredEmail, buyerDeliveryAttemptEmail, buyerOutForDeliveryEmail, buyerShippedEmail, teamShipmentIssueEmail } from "@/lib/order-emails";
 import { sendEmail, isEmailConfigured } from "@/lib/email";
+import { sendOrderEmail, type OrderMailKind } from "@/lib/order-mail-log";
 import { pushOrderStep } from "@/lib/push-events";
 import { getGuide, isSkydropxConfigured } from "@/lib/skydropx";
 import { siteConfig } from "@/config/site";
@@ -61,6 +62,12 @@ async function mail(to: string, m: { subject: string; body: string }): Promise<v
   await sendEmail({ to, subject: m.subject, body: m.body }).catch(() => undefined);
 }
 
+/** Aviso al comprador: sale y queda anotado en el pedido (se ve en el panel de pedidos). */
+async function buyerMail(o: CatalogOrder, kind: OrderMailKind, m: { subject: string; body: string }): Promise<void> {
+  if (!isEmailConfigured()) return;
+  await sendOrderEmail(o, kind, m);
+}
+
 /**
  * Aplica un estado de recorrido a un pedido: lo guarda y, si corresponde, cambia el paso y manda los correos (una sola vez).
  * Devuelve el paso nuevo, o null si no hubo cambio.
@@ -72,7 +79,7 @@ export async function applyTracking(order: CatalogOrder, skyStatus: string, trac
   // Alertas al comprador mientras el paquete viaja: salió a reparto o la transportadora no pudo entregar (una vez por cambio).
   if (changed && (status === "last_mile" || status === "delivery_attempt") && order.fulfillment !== "entregado" && order.delivery !== "recogida") {
     const fresh = (await getOrderById(order.id)) ?? order;
-    await mail(fresh.buyerEmail, status === "last_mile" ? buyerOutForDeliveryEmail(fresh) : buyerDeliveryAttemptEmail(fresh));
+    await buyerMail(fresh, status === "last_mile" ? "reparto" : "intento", status === "last_mile" ? buyerOutForDeliveryEmail(fresh) : buyerDeliveryAttemptEmail(fresh));
   }
   const to = TARGET[status];
   if (!to || !allowed(order.fulfillment, to)) return null;
@@ -81,10 +88,10 @@ export async function applyTracking(order: CatalogOrder, skyStatus: string, trac
   if (!res) return null; // otro aviso ya lo cambió: no se repiten los correos
 
   if (to === "despachado" && res.firstShip) {
-    await mail(res.order.buyerEmail, buyerShippedEmail(res.order, await orderPhotoIds(res.order.id)));
+    await buyerMail(res.order, "despachado", buyerShippedEmail(res.order, await orderPhotoIds(res.order.id)));
     await pushOrderStep(res.order, "despachado");
   } else if (to === "entregado") {
-    await mail(res.order.buyerEmail, buyerDeliveredEmail(res.order));
+    await buyerMail(res.order, "entregado", buyerDeliveredEmail(res.order));
     await pushOrderStep(res.order, "entregado");
   }
   else if (to === "incidencia") await mail(siteConfig.contactEmail, teamShipmentIssueEmail(res.order, skyStatusLabel(status)));

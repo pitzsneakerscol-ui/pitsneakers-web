@@ -10,7 +10,8 @@ import { parseShipping } from "@/lib/shipping-shared";
 import { CARRIERS, DIRECT_CARRIER } from "@/lib/fulfillment-shared";
 import { VERIF_CHECKS } from "@/lib/verification-shared";
 import { buyerDeliveredEmail, buyerOnTheWayEmail, buyerPaidEmail, buyerReceivedEmail, buyerShippedEmail, buyerVerifiedEmail } from "@/lib/order-emails";
-import { isEmailConfigured, sendEmail } from "@/lib/email";
+import { isEmailConfigured } from "@/lib/email";
+import { sendOrderEmail, type OrderMailKind } from "@/lib/order-mail-log";
 import { isMessageType, type SaleState } from "@/lib/sale-shared";
 import { after } from "next/server";
 import { pushOrderStep, type OrderPushStep } from "@/lib/push-events";
@@ -103,7 +104,8 @@ export async function registerSale(_prev: SaleState, fd: FormData): Promise<Sale
     : type === "despachado" ? buyerShippedEmail(order)
     : buyerDeliveredEmail(order);
   if (type === "confirmada") await markEmailed(order.id);
-  const sent = await sendEmail({ to: order.buyerEmail, subject: mail.subject, body: mail.body }).catch(() => ({ ok: false as const }));
+  const kind: OrderMailKind = type === "confirmada" ? "confirmacion" : type;
+  const sent = await sendOrderEmail(order, kind, mail);
   const pushStep: OrderPushStep = type === "en_camino" || type === "recibido" || type === "verificado" || type === "despachado" || type === "entregado" ? type : "confirmada";
   after(() => pushOrderStep(order, pushStep));
 

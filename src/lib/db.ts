@@ -51,6 +51,17 @@ const SCHEMA = [
     created_at INTEGER NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS idx_order_photos ON order_photos(order_id)`,
+  // Registro de los correos que se le mandaron al comprador de un pedido: qué aviso, cuándo y si el servicio de correo lo aceptó.
+  `CREATE TABLE IF NOT EXISTS order_mails (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    recipient TEXT NOT NULL DEFAULT '',
+    ok INTEGER NOT NULL DEFAULT 0,
+    error TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_order_mails ON order_mails(order_id)`,
   // Fotos de la verificación de un par de inventario con compra confirmada (las toma el equipo y las ve el vendedor).
   `CREATE TABLE IF NOT EXISTS item_photos (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

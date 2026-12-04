@@ -3,6 +3,7 @@ import Link from "next/link";
 import { after } from "next/server";
 import { syncTracking, skyStatusLabel } from "@/lib/tracking-sync";
 import { backfillSellers, listOrderPhotos, listOrders, type OrderStatus } from "@/lib/catalog-orders";
+import { ORDER_MAIL_LABEL, listOrderMails, type OrderMailKind } from "@/lib/order-mail-log";
 import { getPayoutInfos, sellerNames } from "@/lib/seller-payout";
 import { verificationPointLines } from "@/lib/seller-confirm-shared";
 import { PAYOUT_CLS, PAYOUT_LABEL, PAYOUT_STATUSES, PAYOUT_WINDOW, payoutDestination } from "@/lib/payout-shared";
@@ -80,6 +81,8 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
   const sellerIds = [...new Set(rows.map((o) => o.sellerId).filter((id): id is number => Boolean(id)))];
   const [names, payInfos] = await Promise.all([sellerNames(sellerIds), getPayoutInfos(sellerIds)]);
   const photos = await listOrderPhotos(rows.filter((o) => o.status === "pagado").map((o) => o.id));
+  const mails = await listOrderMails(rows.filter((o) => o.status === "pagado").map((o) => o.id));
+  const mailWhen = (ms: number) => new Date(ms).toLocaleString("es-CO", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "America/Bogota" });
   const paid = all.filter((o) => o.status === "pagado");
   const total = paid.reduce((s, o) => s + o.amount, 0);
   const toShip = paid.filter((o) => isToShip(o.fulfillment));
@@ -502,6 +505,26 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                       {o.shippedAt ? <span> · salió {ago(o.shippedAt)}</span> : null}
                     </p>
                   </form>
+                ) : null}
+
+                {isPaid ? (
+                  <div className="mt-3 rounded-lg border border-line p-3 text-sm">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">Correos enviados al cliente</span>
+                    {(mails.get(o.id) ?? []).length > 0 ? (
+                      <ul className="mt-1.5 space-y-1">
+                        {(mails.get(o.id) ?? []).map((m, i) => (
+                          <li key={i} className="flex flex-wrap items-baseline gap-x-2">
+                            <span className={m.ok ? "font-semibold text-emerald-700" : "font-semibold text-accent"}>{m.ok ? "✓" : "✕"} {ORDER_MAIL_LABEL[m.kind as OrderMailKind] ?? m.kind}</span>
+                            <span className="text-xs text-muted">{mailWhen(m.createdAt)} · {m.recipient}</span>
+                            {m.ok ? null : <span className="basis-full text-xs text-accent">No salió: {m.error || "error desconocido"}. Avísale por WhatsApp.</span>}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="mt-1 text-xs text-muted">Todavía no hay correos anotados en este pedido. El registro empezó el 4 de diciembre de 2026: los avisos anteriores no aparecen aquí.</p>
+                    )}
+                    <p className="mt-1.5 text-xs text-muted">✓ significa que el servicio de correo lo recibió para entregarlo; no confirma que el cliente lo haya abierto ni que no cayera en spam.</p>
+                  </div>
                 ) : null}
 
                 <details className="mt-3 rounded-lg border border-line">

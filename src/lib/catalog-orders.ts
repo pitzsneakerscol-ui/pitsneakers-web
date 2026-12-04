@@ -422,6 +422,7 @@ export async function deleteOrders(ids: number[]): Promise<number> {
   const db = await getDb();
   const marks = list.map(() => "?").join(",");
   await db.execute({ sql: `DELETE FROM order_photos WHERE order_id IN (${marks})`, args: list });
+  await db.execute({ sql: `DELETE FROM order_mails WHERE order_id IN (${marks})`, args: list });
   const r = await db.execute({ sql: `DELETE FROM catalog_orders WHERE id IN (${marks})`, args: list });
   return r.rowsAffected;
 }
