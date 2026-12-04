@@ -1,14 +1,15 @@
-import Hero from "@/components/Hero";
+import HomeBanners, { type BannerPair } from "@/components/HomeBanners";
 import PromoSection from "@/components/PromoSection";
-import GenderShowcase from "@/components/GenderShowcase";
 import RecentlyViewed from "@/components/RecentlyViewed";
 import TrustSteps from "@/components/TrustSteps";
 import VipCallout from "@/components/VipCallout";
 import ResellerSection from "@/components/ResellerSection";
 import Testimonials from "@/components/Testimonials";
 import CTASection from "@/components/CTASection";
-import type { ShowcaseSlide } from "@/components/HeroShowcase";
-import FindYourPair from "@/components/FindYourPair";
+import CategoryBanners from "@/components/CategoryBanners";
+import SizeFinder from "@/components/SizeFinder";
+import PopularBrands from "@/components/PopularBrands";
+import GenderBanners from "@/components/GenderBanners";
 import { groupScarcity } from "@/lib/scarcity";
 import ArrivalsCalendar from "@/components/ArrivalsCalendar";
 import Reveal from "@/components/Reveal";
@@ -44,8 +45,8 @@ export default async function Home() {
     };
   });
 
-  // Vitrina de la portada: los tres primeros pares de Destacados que tienen foto, con su precio y su aviso real de inventario.
-  const slides: ShowcaseSlide[] = featured
+  // Banners de entrada: los primeros pares de Destacados que tienen foto, con su precio y su aviso real de inventario.
+  const slides: BannerPair[] = featured
     .filter((g) => g.images.length > 0)
     .slice(0, 3)
     .map((g) => {
@@ -66,29 +67,33 @@ export default async function Home() {
     <>
       {/* Nombre del sitio para Google (aparece arriba del resultado en vez de la dirección). */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(websiteJsonLd()) }} />
-      {/* 1. Qué somos y un par de verdad. */}
-      <Hero slides={slides} />
+      {/* Entrada: banners de un solo mensaje (qué es Pitsneakers y dos pares destacados). */}
+      <HomeBanners pairs={slides.slice(0, 2)} />
 
-      {/* 2. Las tres formas de buscar, juntas: categoría, talla y marca. */}
-      <FindYourPair groups={allGroups} />
-
-      {/* Solo para quien ya estuvo mirando pares: retoma donde iba. */}
-      <RecentlyViewed className="mx-auto max-w-7xl px-4 pt-14 sm:px-6 sm:pt-20 lg:px-8" />
+      {/* Fila: por dónde entrar. */}
+      <CategoryBanners />
 
       {/* Campaña con fecha (Black Friday, etc.), solo mientras corre. */}
       <PromoSection />
 
-      {/* 3. Lo nuevo. */}
+      {/* Fila: lo nuevo. */}
       <ArrivalsCalendar groups={arrivals} />
 
-      {/* 4. Para mujer / para hombre, en una sola sección con botones. */}
-      <GenderShowcase />
+      {/* Banners: para mujer y para hombre. */}
+      <GenderBanners />
 
-      {/* 5. Por qué confiar: cómo verificamos y lo que dice la gente. */}
+      {/* Filas: por talla y por marca. */}
+      <SizeFinder />
+      <PopularBrands groups={allGroups} />
+
+      {/* Fila solo para quien ya estuvo mirando pares. */}
+      <RecentlyViewed className="mx-auto max-w-7xl px-4 pt-10 sm:px-6 sm:pt-14 lg:px-8" />
+
+      {/* Confianza: cómo verificamos y lo que dice la gente. */}
       <Reveal><TrustSteps /></Reveal>
       <Reveal><Testimonials /></Reveal>
 
-      {/* 6. Los dos servicios: encargos y vender con nosotros. */}
+      {/* Los dos servicios: encargos y vender con nosotros. */}
       <section className="mx-auto max-w-7xl px-4 pb-14 sm:px-6 sm:pb-20 lg:px-8">
         <Reveal className="grid gap-6 lg:grid-cols-2">
           <VipCallout />
@@ -96,7 +101,7 @@ export default async function Home() {
         </Reveal>
       </section>
 
-      {/* 7. La comunidad. */}
+      {/* La comunidad. */}
       <Reveal><CTASection pairs={chatPairs} /></Reveal>
     </>
   );

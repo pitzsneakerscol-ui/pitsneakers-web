@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getGroupsByCategory } from "@/lib/products";
 import { groupSizes } from "@/lib/grouping";
 import { EU, fmtSize, toMen } from "@/lib/sizes";
+import RowHeading from "@/components/RowHeading";
 
 /**
  * "¿Qué talla eres?": una fila con las tallas que hoy tienen pares: la talla US en grande (así se publican los pares), su
@@ -26,17 +27,14 @@ export default async function SizeFinder({ sub = false }: { /** Va dentro de la 
   if (sizes.length < 4) return null;
 
   return (
-    <section aria-labelledby="talla-titulo" className={sub ? "" : "border-b border-line bg-paper-raised"}>
-      <div className={sub ? "" : "mx-auto max-w-7xl px-4 py-7 sm:px-6 sm:py-9 lg:px-8"}>
+    <section aria-labelledby="talla-titulo" className={sub ? "" : "mx-auto max-w-7xl px-4 pt-10 sm:px-6 sm:pt-14 lg:px-8"}>
+      <div>
         {sub ? (
           <h3 id="talla-titulo" className="text-[11px] font-semibold uppercase tracking-[0.25em] text-muted">Por talla</h3>
         ) : (
-          <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
-            <h2 id="talla-titulo" className="font-display text-2xl tracking-wide sm:text-3xl">¿Qué talla eres?</h2>
-            <p className="text-xs text-muted sm:text-sm">Toca tu talla y mira solo los pares que hay para ti.</p>
-          </div>
+          <RowHeading id="talla-titulo" title="Busca por tu talla" />
         )}
-        <ul className="no-scrollbar -mx-4 mt-3 flex snap-x scroll-pl-4 gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:scroll-pl-0 sm:overflow-visible sm:px-0">
+        <ul className="no-scrollbar -mx-4 mt-5 flex snap-x scroll-pl-4 gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:scroll-pl-0 sm:overflow-visible sm:px-0">
           {sizes.map((s) => (
             <li key={s.us} className="shrink-0 snap-start">
               <Link

@@ -1,4 +1,4 @@
-import SectionHeading from "@/components/SectionHeading";
+import RowHeading from "@/components/RowHeading";
 
 const steps = [
   {
@@ -21,10 +21,10 @@ const steps = [
 /** Cómo verificamos cada par: tres pasos en texto, sin adornos. */
 export default function TrustSteps() {
   return (
-    <section aria-label="Cómo verificamos cada par" className="mx-auto max-w-7xl px-4 pt-14 sm:px-6 sm:pt-20 lg:px-8">
-      <SectionHeading eyebrow="Confianza" title="Cómo verificamos cada par" href="/verificacion" linkLabel="Ver el proceso" />
+    <section aria-label="Cómo verificamos cada par" className="mx-auto max-w-7xl px-4 pt-10 sm:px-6 sm:pt-14 lg:px-8">
+      <RowHeading title="Cómo verificamos cada par" href="/verificacion" linkLabel="Ver el proceso" />
 
-      <ol className="mt-8 grid gap-5 border-t border-line pt-5 sm:grid-cols-3 sm:gap-8">
+      <ol className="mt-5 grid gap-5 border-t border-line pt-5 sm:grid-cols-3 sm:gap-8">
         {steps.map((s) => (
           <li key={s.number} className="flex gap-2">
             <span className="w-8 shrink-0 font-display text-2xl leading-none text-accent">{s.number}</span>
