@@ -7,9 +7,9 @@ import { EU, fmtSize, toMen } from "@/lib/sizes";
  */
 export type Gender = "mujer" | "hombre";
 
-/** Mujer: hasta esta talla US de hombre (7 US = 40 EU), más las tallas marcadas de mujer (W) y de niño grande (Y). */
-export const WOMEN_MAX_US = 7;
-/** Hombre: desde esta talla US (6.5 US = 39 EU). Las tallas 39 y 40 salen en las dos secciones. */
+/** Mujer: hasta esta talla US de hombre (8 US = 41 EU), más las tallas marcadas de mujer (W) y de niño grande (Y). */
+export const WOMEN_MAX_US = 8;
+/** Hombre: desde esta talla US (6.5 US = 39 EU). Las tallas 39 a 41 salen en las dos secciones. */
 export const MEN_MIN_US = 6.5;
 
 export const GENDER_LABEL: Record<Gender, string> = { mujer: "Mujer", hombre: "Hombre" };
