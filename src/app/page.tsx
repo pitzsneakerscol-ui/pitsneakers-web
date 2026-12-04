@@ -1,21 +1,16 @@
 import Hero from "@/components/Hero";
-import SectionHeading from "@/components/SectionHeading";
-import ProductGrid from "@/components/ProductGrid";
 import PromoSection from "@/components/PromoSection";
 import GenderShowcase from "@/components/GenderShowcase";
 import RecentlyViewed from "@/components/RecentlyViewed";
 import TrustSteps from "@/components/TrustSteps";
-import CategoryBanners from "@/components/CategoryBanners";
 import VipCallout from "@/components/VipCallout";
 import ResellerSection from "@/components/ResellerSection";
 import Testimonials from "@/components/Testimonials";
-import CommunityStats from "@/components/CommunityStats";
 import CTASection from "@/components/CTASection";
 import type { ShowcaseSlide } from "@/components/HeroShowcase";
-import SizeFinder from "@/components/SizeFinder";
+import FindYourPair from "@/components/FindYourPair";
 import { groupScarcity } from "@/lib/scarcity";
 import ArrivalsCalendar from "@/components/ArrivalsCalendar";
-import PopularBrands from "@/components/PopularBrands";
 import Reveal from "@/components/Reveal";
 import { getAllGroups, getFeaturedGroups, getNewArrivalGroups } from "@/lib/products";
 import { groupPriceRange } from "@/lib/grouping";
@@ -71,39 +66,37 @@ export default async function Home() {
     <>
       {/* Nombre del sitio para Google (aparece arriba del resultado en vez de la dirección). */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(websiteJsonLd()) }} />
+      {/* 1. Qué somos y un par de verdad. */}
       <Hero slides={slides} />
-      <SizeFinder />
+
+      {/* 2. Las tres formas de buscar, juntas: categoría, talla y marca. */}
+      <FindYourPair groups={allGroups} />
+
       {/* Solo para quien ya estuvo mirando pares: retoma donde iba. */}
-      <RecentlyViewed className="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8" />
+      <RecentlyViewed className="mx-auto max-w-7xl px-4 pt-14 sm:px-6 sm:pt-20 lg:px-8" />
+
+      {/* Campaña con fecha (Black Friday, etc.), solo mientras corre. */}
       <PromoSection />
-      <GenderShowcase />
+
+      {/* 3. Lo nuevo. */}
       <ArrivalsCalendar groups={arrivals} />
-      <PopularBrands groups={allGroups} />
 
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-24 lg:px-8">
-        <SectionHeading
-          eyebrow="Selección Pitsneakers"
-          title="Destacados"
-          href="/lanzamientos"
-          linkLabel="Ver lanzamientos"
-        />
-        <div className="mt-10">
-          <ProductGrid groups={featured} />
-        </div>
-      </section>
+      {/* 4. Para mujer / para hombre, en una sola sección con botones. */}
+      <GenderShowcase />
 
+      {/* 5. Por qué confiar: cómo verificamos y lo que dice la gente. */}
       <Reveal><TrustSteps /></Reveal>
-      <CategoryBanners />
       <Reveal><Testimonials /></Reveal>
 
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-24 lg:px-8">
+      {/* 6. Los dos servicios: encargos y vender con nosotros. */}
+      <section className="mx-auto max-w-7xl px-4 pb-14 sm:px-6 sm:pb-20 lg:px-8">
         <Reveal className="grid gap-6 lg:grid-cols-2">
           <VipCallout />
           <ResellerSection />
         </Reveal>
       </section>
 
-      <Reveal><CommunityStats /></Reveal>
+      {/* 7. La comunidad. */}
       <Reveal><CTASection pairs={chatPairs} /></Reveal>
     </>
   );
