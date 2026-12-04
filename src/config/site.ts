@@ -11,8 +11,8 @@ export const siteConfig = {
   // si la dejas vacía, los botones "Ver el catálogo" apuntan a tu WhatsApp.
   siteUrl: "https://pitsneakers.com",
   whatsappCommunityUrl: "https://wa.me/message/LOOSS56K4XY6M1",
-  instagramHandle: "@pitsneakers",
-  instagramUrl: "https://instagram.com/pitsneakers",
+  instagramHandle: "@pitsneakerscol",
+  instagramUrl: "https://instagram.com/pitsneakerscol",
   city: "Bogotá, Colombia",
   // Datos de la empresa (se muestran en el pie de página y en las políticas).
   legalName: "Pitsneakers SAS",
