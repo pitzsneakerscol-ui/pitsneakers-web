@@ -107,16 +107,25 @@ export default async function PedidoPage({ params }: { params: Promise<{ ref: st
 
       {tracked ? (
         <ol className="mt-5">
+          {/* Los pasos cumplidos se marcan uno tras otro y la línea avanza hasta el paso en curso (--i da el turno de cada uno). */}
           {steps.map((s, i) => (
-            <li key={s.title} className="flex gap-4">
+            <li key={s.title} className="flex gap-4" style={{ "--i": i } as React.CSSProperties}>
               <div className="flex flex-col items-center">
                 <span
                   aria-hidden="true"
-                  className={`flex h-7 w-7 flex-none items-center justify-center rounded-full text-sm font-bold ${s.done ? "bg-emerald-600 text-white" : "border-2 border-line bg-paper"} ${i === currentIdx && !incident ? "ring-4 ring-emerald-600/15" : ""}`}
+                  className={`flex h-7 w-7 flex-none items-center justify-center rounded-full text-sm font-bold ${s.done ? "track-dot bg-emerald-600 text-white" : "border-2 border-line bg-paper"} ${i === currentIdx && !incident ? "track-now ring-4 ring-emerald-600/15" : ""}`}
                 >
-                  {s.done ? "✓" : ""}
+                  {s.done ? (
+                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
+                      <path className="track-tick" pathLength={1} d="M5 12.5 9.5 17 19 7.5" />
+                    </svg>
+                  ) : null}
                 </span>
-                {i < steps.length - 1 ? <span className={`my-1 w-0.5 flex-1 ${s.done && steps[i + 1].done ? "bg-emerald-600" : "bg-line"}`} /> : null}
+                {i < steps.length - 1 ? (
+                  <span className="relative my-1 w-0.5 flex-1 bg-line">
+                    {s.done && steps[i + 1].done ? <span className="track-line absolute inset-0 bg-emerald-600" /> : null}
+                  </span>
+                ) : null}
               </div>
               <div className="min-w-0 pb-7">
                 <p className={`font-semibold leading-tight ${s.done || i === currentIdx ? "" : "text-muted"}`}>

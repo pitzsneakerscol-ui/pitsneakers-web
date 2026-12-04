@@ -1903,3 +1903,57 @@ html.site-dark button.bg-ink:not(.theme-dark *) .text-white\/70 { color: rgba(10
   .hero-shoe { animation: none; }
   .size-chip { transition: none; }
 }
+
+/* ---------- Portada: el par que llega a la vitrina ---------- */
+/* Entra desde la derecha con un giro leve y sigue flotando; el que sale se corre apenas a la izquierda mientras se desvanece.
+   La entrada usa translate/rotate/scale sueltos para sumarse al flotar (que usa transform) sin pisarlo. */
+.hero-shoe-in { animation: hero-shoe 5.5s ease-in-out infinite, hero-shoe-in 0.9s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+@keyframes hero-shoe-in {
+  0% { opacity: 0; translate: 52px 6px; rotate: 7deg; scale: 0.93; }
+  55% { opacity: 1; }
+  100% { opacity: 1; translate: 0 0; rotate: 0deg; scale: 1; }
+}
+.hero-shoe-out { animation: hero-shoe-out 0.7s ease-in both; }
+@keyframes hero-shoe-out {
+  from { translate: 0 0; rotate: 0deg; }
+  to { translate: -30px 0; rotate: -4deg; }
+}
+
+/* ---------- Pago recibido: el visto bueno se dibuja solo ---------- */
+.paid-ring { fill: rgba(5, 150, 105, 0); stroke: #059669; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw-line 0.6s cubic-bezier(0.65, 0, 0.35, 1) 0.15s forwards, paid-fill 0.3s ease-out 0.7s forwards; }
+.paid-tick { fill: none; stroke: #fff; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw-line 0.34s cubic-bezier(0.65, 0, 0.35, 1) 0.9s forwards; }
+.paid-check { animation: paid-pop 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) 1s; }
+@keyframes draw-line { to { stroke-dashoffset: 0; } }
+@keyframes paid-fill { to { fill: #059669; } }
+@keyframes paid-pop {
+  0%, 100% { transform: scale(1); }
+  45% { transform: scale(1.13); }
+}
+
+/* ---------- Seguimiento del pedido: los pasos se marcan en orden ---------- */
+/* Cada paso cumplido pasa de gris a verde con su chulo dibujado, y la línea baja hasta el siguiente; --i es el turno del paso. */
+.track-dot { animation: track-dot 0.45s cubic-bezier(0.2, 1.5, 0.4, 1) both; animation-delay: calc(var(--i, 0) * 300ms + 200ms); }
+@keyframes track-dot {
+  0% { background-color: var(--color-line); transform: scale(0.72); }
+  100% { transform: scale(1); }
+}
+.track-tick { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw-line 0.28s ease-out forwards; animation-delay: calc(var(--i, 0) * 300ms + 380ms); }
+.track-line { transform-origin: top; animation: track-line 0.3s ease-in-out both; animation-delay: calc(var(--i, 0) * 300ms + 420ms); }
+@keyframes track-line { from { transform: scaleY(0); } }
+/* El paso en curso late despacio, como una señal. */
+.track-now { position: relative; }
+.track-now::after { content: ""; position: absolute; inset: -5px; border-radius: 9999px; border: 2px solid rgba(5, 150, 105, 0.5); opacity: 0; animation: track-now 2.4s ease-out infinite; animation-delay: calc(var(--i, 0) * 300ms + 500ms); }
+@keyframes track-now {
+  0% { transform: scale(0.8); opacity: 0; }
+  25% { opacity: 0.9; }
+  100% { transform: scale(1.6); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-shoe-in { animation: none; }
+  .hero-shoe-out { animation: none; }
+  .paid-ring { animation: none; stroke-dashoffset: 0; fill: #059669; }
+  .paid-tick, .track-tick { animation: none; stroke-dashoffset: 0; }
+  .paid-check, .track-dot, .track-line { animation: none; }
+  .track-now::after { animation: none; }
+}

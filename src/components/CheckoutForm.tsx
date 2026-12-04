@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { startCheckout } from "@/app/comprar/actions";
 import { formatPrice } from "@/lib/format";
@@ -10,6 +10,7 @@ import { btnAccent, inputCls, labelCls, submitWith } from "@/components/reseller
 import DeliveryFields from "@/components/DeliveryFields";
 import { shipFeeFor, type Delivery } from "@/lib/delivery-shared";
 import { feedItemId, trackMeta } from "@/lib/meta-client";
+import { flyPairTo } from "@/lib/fly-pair";
 
 /** "Comprar ahora": pide los datos y manda a pagar en Wompi (PSE, Nequi, tarjeta). El envío a todo el país se suma al total; en Bogotá se puede recoger gratis. */
 /** Los tres pasos reales de la compra en línea. */
@@ -27,6 +28,12 @@ function LockIcon() {
 export default function CheckoutForm({ productId, size, name, price, test, image }: { productId: string; size: string; name: string; price: number; test: boolean; /** Foto del par, para tenerlo a la vista mientras se llenan los datos. */ image?: string }) {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<Delivery>("envio");
+  const thumbRef = useRef<HTMLSpanElement>(null);
+  // Al abrir, el par "viaja" desde la foto de la ficha hasta la miniatura del formulario.
+  useEffect(() => {
+    if (!open) return;
+    return flyPairTo(thumbRef.current, image);
+  }, [open, image]);
   const [state, action, pending] = useActionState(startCheckout, undefined);
   // Beneficio de liga: si hay un comprador con sesión cuya liga cubre parte del costo, se descuenta.
   const [perk, setPerk] = useState<{ pct: number; league: string }>({ pct: 0, league: "" });
@@ -84,7 +91,7 @@ export default function CheckoutForm({ productId, size, name, price, test, image
         <div className="flex min-w-0 items-center gap-3">
           {image ? (
             // El fondo claro va en el marco y no en la foto: así el par se ve igual de día y en modo noche.
-            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-[#ebe8e2] p-1">
+            <span ref={thumbRef} className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-[#ebe8e2] p-1">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={image} alt="" className="h-full w-full object-contain mix-blend-multiply" />
             </span>

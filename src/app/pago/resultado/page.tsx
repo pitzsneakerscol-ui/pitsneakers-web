@@ -6,6 +6,7 @@ import { formatPrice } from "@/lib/format";
 import { buildGeneralWhatsAppLink } from "@/lib/whatsapp";
 import { isWompiTest } from "@/lib/wompi";
 import MetaTrack from "@/components/MetaTrack";
+import PaidCelebration from "@/components/PaidCelebration";
 import { feedItemId } from "@/lib/meta-client";
 
 export const metadata: Metadata = { title: "Estado de tu pago", robots: { index: false, follow: false } };
@@ -48,7 +49,8 @@ export default async function ResultadoPage({ searchParams }: { searchParams: Pr
           params={{ currency: "COP", value: order.amount, content_type: "product", content_ids: [feedItemId(order.productId, order.size)], num_items: 1 }}
         />
       )}
-      <p className="text-5xl" aria-hidden="true">{c.emoji}</p>
+      {/* Pagado: el visto bueno se dibuja y hay un confeti corto (solo la primera vez). Los demás estados siguen con su ícono. */}
+      {order.status === "pagado" ? <PaidCelebration onceKey={`pit-fiesta-${order.reference}`} /> : <p className="text-5xl" aria-hidden="true">{c.emoji}</p>}
       <h1 className="mt-3 font-display text-4xl tracking-wide sm:text-5xl">{c.title}</h1>
       <p className="mx-auto mt-2 max-w-md text-sm text-muted">{c.text}</p>
       <div className="mt-6 rounded-2xl border border-line bg-paper-raised p-5 text-left text-sm">

@@ -31,7 +31,8 @@ export default function ProductGallery({ group, spinCount = 0 }: { group: Produc
 
   return (
     <div>
-      <div className="relative">
+      {/* data-pair-photo: de aquí sale el par que "viaja" al formulario de pago. */}
+      <div className="relative" data-pair-photo>
         {view === "spin" && spinCount > 0 ? (
           <Spin360 slug={group.groupSlug} count={spinCount} label={`${group.brand} ${group.name}`} />
         ) : (

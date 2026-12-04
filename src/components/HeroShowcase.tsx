@@ -19,19 +19,23 @@ export interface ShowcaseSlide {
 
 /**
  * La vitrina de la portada: una tarjeta clara, apenas ladeada, con los pares destacados de verdad (foto, nombre, precio y botón).
- * Cambia sola cada 6 s con un fundido; se detiene con el mouse encima, al tocarla o si la persona pidió menos movimiento.
+ * Cambia sola cada 6 s: el par que llega entra deslizándose con un giro leve y el que sale se va con un fundido; se detiene con el mouse encima, al tocarla o si la persona pidió menos movimiento.
  * Los colores van escritos (no por variable) porque la tarjeta es clara tanto de día como en modo noche.
  */
 export default function HeroShowcase({ slides }: { slides: ShowcaseSlide[] }) {
   const [at, setAt] = useState(0);
   const [pause, setPause] = useState(false);
+  // Desde el primer cambio, el par que llega entra deslizándose (el primero no: ya está ahí al cargar).
+  const [moved, setMoved] = useState(false);
   const total = slides.length;
 
   useEffect(() => {
     if (pause || total < 2) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const id = setInterval(() => {
-      if (!document.hidden) setAt((n) => (n + 1) % total);
+      if (document.hidden) return;
+      setMoved(true);
+      setAt((n) => (n + 1) % total);
     }, 6000);
     return () => clearInterval(id);
   }, [pause, total]);
@@ -71,7 +75,7 @@ export default function HeroShowcase({ slides }: { slides: ShowcaseSlide[] }) {
                     fill
                     priority={i === 0}
                     sizes="(min-width: 640px) 420px, 340px"
-                    className={`object-contain p-3 mix-blend-multiply sm:p-7 ${on ? "hero-shoe" : ""}`}
+                    className={`object-contain p-3 mix-blend-multiply sm:p-7 ${on ? `hero-shoe ${moved ? "hero-shoe-in" : ""}` : "hero-shoe-out"}`}
                   />
                 </Link>
                 <div className="flex flex-1 flex-col px-5 pb-5 pt-3.5 text-[#0a0a0a] sm:pt-4">
@@ -110,6 +114,7 @@ export default function HeroShowcase({ slides }: { slides: ShowcaseSlide[] }) {
               aria-selected={i === at}
               aria-label={`Par destacado ${i + 1} de ${total}: ${s.name}`}
               onClick={() => {
+                if (i !== at) setMoved(true);
                 setAt(i);
                 setPause(true);
               }}
