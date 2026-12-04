@@ -53,7 +53,7 @@ const pick = <T,>(list: T[], not?: T): T => {
  * La mascota del inicio: se puede tocar (salta y dice algo), arrastrar y lanzar (rebota por todo el banner y
  * vuelve a su sitio) y, si la tocas varias veces seguidas, arma fiesta con confeti.
  */
-export default function PlayMascot() {
+export default function PlayMascot({ compact = false }: { /** Más pequeña: acompaña a la vitrina de la portada en vez de ocupar todo el lado. */ compact?: boolean } = {}) {
   const hostRef = useRef<HTMLDivElement>(null);
   const moverRef = useRef<HTMLDivElement>(null);
   const squishRef = useRef<HTMLDivElement>(null);
@@ -300,7 +300,7 @@ export default function PlayMascot() {
 
   return (
     <PointerTilt>
-      <div ref={hostRef} className="relative h-32 w-32 sm:h-64 sm:w-64 lg:h-80 lg:w-80">
+      <div ref={hostRef} className={compact ? "relative h-24 w-24 sm:h-32 sm:w-32 lg:h-36 lg:w-36" : "relative h-32 w-32 sm:h-64 sm:w-64 lg:h-80 lg:w-80"}>
         <div
           ref={moverRef}
           role="button"
@@ -338,7 +338,7 @@ export default function PlayMascot() {
           )}
         </div>
         {!played && (
-          <span className="mascot-hint pointer-events-none absolute bottom-0 left-1/2 z-20 -translate-x-1/2 translate-y-1/3 whitespace-nowrap rounded-full bg-accent px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-white sm:text-xs">
+          <span className={`mascot-hint pointer-events-none absolute bottom-0 left-1/2 z-20 -translate-x-1/2 translate-y-1/3 whitespace-nowrap rounded-full bg-accent px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-white sm:text-xs ${compact ? "hidden sm:inline" : ""}`}>
             👆 Tócame · arrástrame
           </span>
         )}

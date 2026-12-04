@@ -1,10 +1,18 @@
 import Link from "next/link";
 import { siteConfig } from "@/config/site";
 import PlayMascot from "@/components/PlayMascot";
+import HeroShowcase, { type ShowcaseSlide } from "@/components/HeroShowcase";
+import PointerTilt from "@/components/PointerTilt";
 
 const HEADLINE = ["SNEAKERS", "Y", "STREETWEAR,", "VERIFICADOS", "PAR", "A", "PAR."];
 
-export default function Hero() {
+/**
+ * Portada. Con pares destacados, lo primero que se ve es un par de verdad: en celular va el titular, la vitrina con el par
+ * (foto, precio y botón) y debajo el texto y los botones; en computador, el texto a la izquierda y la vitrina a la derecha.
+ * Sin pares destacados queda como antes: la mascota grande y el texto.
+ */
+export default function Hero({ slides = [] }: { slides?: ShowcaseSlide[] }) {
+  const showcase = slides.length > 0;
   return (
     <section className="relative overflow-hidden bg-ink text-white">
       <div
@@ -16,15 +24,16 @@ export default function Hero() {
         }}
       />
 
-      <div className="relative mx-auto grid max-w-7xl gap-5 px-4 py-6 sm:gap-12 sm:px-6 sm:py-28 lg:grid-cols-[1.15fr_1fr] lg:items-center lg:gap-16 lg:px-8 lg:py-32">
-        <div className="order-2 flex flex-col lg:order-1">
+      <div className="relative mx-auto grid max-w-7xl gap-5 px-4 py-6 sm:gap-10 sm:px-6 sm:py-20 lg:grid-cols-[1.15fr_1fr] lg:gap-x-16 lg:gap-y-0 lg:px-8 lg:py-28">
+        {/* Titular */}
+        <div className={`${showcase ? "order-1" : "order-2"} lg:order-none lg:col-start-1 lg:row-start-1 lg:self-end`}>
           <p
             className="fade-up text-[11px] font-semibold uppercase tracking-[0.22em] text-white/50 sm:text-xs sm:tracking-[0.3em]"
             style={{ "--delay": "0ms" } as React.CSSProperties}
           >
             {siteConfig.city} · Compra, vende e intercambia
           </p>
-          <h1 className="mt-3 max-w-3xl sm:mt-6 font-display text-5xl leading-[0.95] tracking-wide text-balance sm:text-7xl lg:text-8xl">
+          <h1 className={`mt-3 max-w-3xl font-display leading-[0.95] tracking-wide text-balance sm:mt-6 sm:text-7xl lg:text-8xl ${showcase ? "text-4xl" : "text-5xl"}`}>
             {HEADLINE.map((word, i) => (
               <span key={i}>
                 <span
@@ -37,8 +46,36 @@ export default function Hero() {
               </span>
             ))}
           </h1>
+        </div>
+
+        {/* Vitrina con el par destacado (o la mascota sola) */}
+        <div className={`relative flex justify-center lg:order-none lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:items-center lg:justify-end ${showcase ? "order-2" : "order-1"}`}>
+          <div
+            className="glow-pulse pointer-events-none absolute h-40 w-40 rounded-full blur-3xl sm:h-80 sm:w-80"
+            style={{
+              background:
+                "radial-gradient(circle, var(--color-accent) 0%, transparent 70%)",
+            }}
+          />
+          {showcase ? (
+            <div className="relative w-full max-w-[340px] pt-8 sm:max-w-[420px] sm:pt-12 lg:mr-14">
+              <PointerTilt max={5}>
+                <HeroShowcase slides={slides} />
+              </PointerTilt>
+              {/* Pit se asoma por la esquina de la vitrina: sigue siendo para jugar (tocar, arrastrar, lanzar). */}
+              <div className="absolute -right-2 -top-3 z-30 sm:-right-16 sm:-top-4 lg:-right-20">
+                <PlayMascot compact />
+              </div>
+            </div>
+          ) : (
+            <PlayMascot />
+          )}
+        </div>
+
+        {/* Texto y botones */}
+        <div className="order-3 lg:order-none lg:col-start-1 lg:row-start-2 lg:self-start">
           <p
-            className="fade-up mt-4 max-w-xl text-sm text-white/70 sm:mt-6 sm:text-lg"
+            className="fade-up max-w-xl text-sm text-white/70 sm:text-lg lg:mt-6"
             style={{ "--delay": "700ms" } as React.CSSProperties}
           >
             Evolucionamos: de comunidad a la{" "}
@@ -62,17 +99,6 @@ export default function Hero() {
               Cómo verificamos
             </Link>
           </div>
-        </div>
-
-        <div className="relative order-1 flex justify-center lg:order-2 lg:justify-end">
-          <div
-            className="glow-pulse pointer-events-none absolute h-40 w-40 rounded-full blur-3xl sm:h-80 sm:w-80"
-            style={{
-              background:
-                "radial-gradient(circle, var(--color-accent) 0%, transparent 70%)",
-            }}
-          />
-          <PlayMascot />
         </div>
       </div>
       <div className="checker-strip" aria-hidden="true" />

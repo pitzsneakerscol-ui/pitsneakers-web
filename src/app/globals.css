@@ -1878,3 +1878,25 @@ html.site-dark .bg-ink\/60:not(.theme-dark *) { background-color: rgba(0, 0, 0, 
 }
 /* Modo noche: la talla (o pestaña) elegida pasa a fondo claro; su texto secundario, que era blanco, se vuelve oscuro para que se lea. */
 html.site-dark button.bg-ink:not(.theme-dark *) .text-white\/70 { color: rgba(10, 10, 10, 0.62); }
+
+/* ---------- Portada: vitrina con el par destacado ---------- */
+/* La tarjeta entra subiendo y queda apenas ladeada, como las piezas de la comunidad; la foto del par flota despacio. */
+.hero-card { transform: rotate(-1.6deg); animation: hero-card-in 0.9s cubic-bezier(0.2, 0.9, 0.3, 1) 0.25s both; }
+@keyframes hero-card-in {
+  0% { opacity: 0; transform: translateY(26px) rotate(1.5deg) scale(0.96); }
+  100% { opacity: 1; transform: rotate(-1.6deg); }
+}
+.hero-shoe { animation: hero-shoe 5.5s ease-in-out infinite; }
+@keyframes hero-shoe {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  50% { transform: translateY(-7px) rotate(-1.2deg); }
+}
+/* Fila de tallas: la ficha sube un poco al pasar el mouse y se hunde al tocarla. */
+.size-chip { transition: transform 0.2s cubic-bezier(0.2, 1.4, 0.3, 1), border-color 0.2s; }
+.size-chip:hover { transform: translateY(-3px); }
+.size-chip:active { transform: scale(0.96); }
+@media (prefers-reduced-motion: reduce) {
+  .hero-card { animation: none; }
+  .hero-shoe { animation: none; }
+  .size-chip { transition: none; }
+}

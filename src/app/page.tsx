@@ -11,7 +11,9 @@ import ResellerSection from "@/components/ResellerSection";
 import Testimonials from "@/components/Testimonials";
 import CommunityStats from "@/components/CommunityStats";
 import CTASection from "@/components/CTASection";
-import TrendingCarousel, { type TrendingSlide } from "@/components/TrendingCarousel";
+import type { ShowcaseSlide } from "@/components/HeroShowcase";
+import SizeFinder from "@/components/SizeFinder";
+import { groupScarcity } from "@/lib/scarcity";
 import ArrivalsCalendar from "@/components/ArrivalsCalendar";
 import PopularBrands from "@/components/PopularBrands";
 import Reveal from "@/components/Reveal";
@@ -47,18 +49,30 @@ export default async function Home() {
     };
   });
 
-  // Carrusel de destacados: los tres primeros pares de Destacados que tienen foto.
-  const slides: TrendingSlide[] = featured
+  // Vitrina de la portada: los tres primeros pares de Destacados que tienen foto, con su precio y su aviso real de inventario.
+  const slides: ShowcaseSlide[] = featured
     .filter((g) => g.images.length > 0)
     .slice(0, 3)
-    .map((g) => ({ slug: g.groupSlug, name: g.name, brand: g.brand, image: g.images[0], price: formatPrice(groupPriceRange(g).min) }));
+    .map((g) => {
+      const range = groupPriceRange(g);
+      const scarcity = groupScarcity(g);
+      return {
+        slug: g.groupSlug,
+        name: g.name,
+        brand: g.brand,
+        image: g.images[0],
+        price: formatPrice(range.min),
+        from: range.max > range.min,
+        ...(scarcity && scarcity.level !== "rare" ? { note: scarcity.text } : {}),
+      };
+    });
 
   return (
     <>
       {/* Nombre del sitio para Google (aparece arriba del resultado en vez de la dirección). */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(websiteJsonLd()) }} />
-      <Hero />
-      <TrendingCarousel slides={slides} />
+      <Hero slides={slides} />
+      <SizeFinder />
       {/* Solo para quien ya estuvo mirando pares: retoma donde iba. */}
       <RecentlyViewed className="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8" />
       <PromoSection />
