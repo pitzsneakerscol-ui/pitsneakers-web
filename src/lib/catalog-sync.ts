@@ -112,6 +112,8 @@ export interface CatalogPlan {
   relinks: RelinkRow[];
   /** Pares en stock que no se publican aparte porque el catálogo del archivo ya los muestra a nombre de su revendedor (ids del inventario). */
   covered: number[];
+  /** SKU del archivo que su revendedor volvió a cargar a mano hace poco: si estaban ocultos, al volver cuentan como llegada. */
+  reloaded: string[];
 }
 
 interface UserRow {
@@ -248,12 +250,20 @@ export async function computeCatalogPlan(now: number): Promise<CatalogPlan> {
   /** Las llaves de cobertura de un modelo para un revendedor y una talla: sirve cualquiera de los pares del modelo. */
   const coverKeys = (userId: number, group: ProductGroup, size: string) => group.variants.map((v) => `${userId}|${v.slug}|${size}`);
   const coverLeft = (userId: number, group: ProductGroup, size: string) => coverKeys(userId, group, size).reduce((n, k) => n + (covered.get(k) ?? 0), 0);
-  /** Gasta una unidad de cobertura de cualquiera de los pares del modelo. */
-  const takeCover = (i: ItemRow, r: Resolved, size: string): boolean => {
-    const key = coverKeys(i.userId, r.group, size).find((k) => (covered.get(k) ?? 0) > 0);
-    if (!key) return false;
+  /** Gasta una unidad de cobertura de cualquiera de los pares del modelo. Devuelve el slug del par del archivo que lo cubre. */
+  const takeCover = (i: ItemRow, r: Resolved, size: string): string | null => {
+    const v = r.group.variants.find((x) => (covered.get(`${i.userId}|${x.slug}|${size}`) ?? 0) > 0);
+    if (!v) return null;
+    const key = `${i.userId}|${v.slug}|${size}`;
     covered.set(key, (covered.get(key) ?? 0) - 1);
-    return true;
+    return v.slug;
+  };
+  // Pares del archivo con una unidad que su revendedor cargó a mano hace poco (no las que carga sola la plataforma).
+  const reloaded = new Set<string>();
+  const noteReload = (i: ItemRow, slug: string) => {
+    if (i.source === AUTO_SOURCE || now - i.createdAt > NEW_DAYS * DAY) return;
+    const sku = productBySlug.get(slug)?.id;
+    if (sku && !sku.startsWith("M-")) reloaded.add(sku);
   };
 
   // Ocultar: el revendedor cargó el par y ya no le queda ninguna unidad en stock de esa talla (la vendió, la reservó o la borró
@@ -368,6 +378,7 @@ export async function computeCatalogPlan(now: number): Promise<CatalogPlan> {
     if ((covered.get(key) ?? 0) > 0 && r.group.variants.some((v) => v.slug === i.slug)) {
       covered.set(key, (covered.get(key) ?? 0) - 1);
       isCovered.add(i.id);
+      noteReload(i, i.slug);
     }
   }
 
@@ -376,7 +387,9 @@ export async function computeCatalogPlan(now: number): Promise<CatalogPlan> {
     const size = normSize(i.size);
     const model = resolved.get(i.id) ?? null;
     // Si el catálogo del archivo ya publica ese modelo y talla a nombre de este revendedor, el par ya está en la web.
-    if (isCovered.has(i.id) || (model && !unique(i) && takeCover(i, model, size))) {
+    const coverSlug = isCovered.has(i.id) || !model || unique(i) ? null : takeCover(i, model, size);
+    if (isCovered.has(i.id) || coverSlug) {
+      if (coverSlug) noteReload(i, coverSlug);
       coveredIds.push(i.id);
       continue;
     }
@@ -442,7 +455,7 @@ export async function computeCatalogPlan(now: number): Promise<CatalogPlan> {
     live.set(key, { product, sellerId: i.userId, sellerName: sellerName(i.userId), units: 1 });
   }
 
-  return { live: [...live.values()], hidden, pending, duplicates, relinks, covered: coveredIds };
+  return { live: [...live.values()], hidden, pending, duplicates, relinks, covered: coveredIds, reloaded: [...reloaded] };
 }
 
 export interface CatalogState {
@@ -477,15 +490,64 @@ const hideStatement = (h: HiddenRow, now: number) => ({
   args: [h.sku, `${h.name} · ${h.sellerName}`, hiddenSizesKey(h.sizes), h.sellerId, now],
 });
 
+/** Anota cuándo llegó a la web una publicación o un par del archivo. Si ya tenía fecha, queda la más reciente. */
+const arrivalStatement = (id: string, at: number) => ({
+  sql: "INSERT INTO catalog_arrivals (id, arrived_at) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET arrived_at = MAX(arrived_at, excluded.arrived_at)",
+  args: [id, at],
+});
+
+/** Las tallas ocultas tal como se guardan, como conjunto; null = el par completo. */
+function hiddenSet(key: string): Set<string> | null {
+  if (!key) return null;
+  try {
+    return new Set((JSON.parse(key) as string[]).map(normSize));
+  } catch {
+    return null;
+  }
+}
+
+/** ¿Vuelve a mostrarse algo de un par que estaba oculto? `after` sin valor = ya no se le oculta nada. */
+function comesBack(before: string, after: string | undefined): boolean {
+  if (after === undefined) return true;
+  const will = hiddenSet(after);
+  if (will === null) return false;
+  const was = hiddenSet(before);
+  return was === null || [...was].some((s) => !will.has(s));
+}
+
+/**
+ * La fecha con la que una publicación entra al calendario de llegadas: el día en que salió por primera vez en la web, no el día en
+ * que el revendedor la escribió en su inventario (puede haber esperado semanas en "Por completar"). Las que ya estaban publicadas
+ * antes de que existiera este registro conservan la fecha de carga.
+ */
+function stampArrival(p: Product, known: Map<string, number>, wasLive: boolean, now: number): Product {
+  const at = known.get(p.id) ?? (wasLive ? new Date(p.dateAdded).getTime() : now);
+  return { ...p, isNew: now - at < NEW_DAYS * DAY, dateAdded: new Date(at).toISOString() };
+}
+
 /** Guarda el plan: desde este momento la web muestra estos pares y oculta esos SKU. */
 export async function applyCatalogPlan(plan: CatalogPlan, now: number): Promise<void> {
   const db = await getDb();
+  const [liveNow, hiddenNow, arrivalsNow] = await Promise.all([
+    db.execute("SELECT id FROM live_listings"),
+    db.execute("SELECT sku, sizes FROM catalog_hidden"),
+    db.execute("SELECT id, arrived_at FROM catalog_arrivals"),
+  ]);
+  const wasLive = new Set(liveNow.rows.map((r) => String(r.id)));
+  const wasHidden = new Map(hiddenNow.rows.map((r) => [String(r.sku), String(r.sizes ?? "")]));
+  const known = new Map(arrivalsNow.rows.map((r) => [String(r.id), Number(r.arrived_at)]));
+  const live = plan.live.map((l) => ({ ...l, product: stampArrival(l.product, known, wasLive.has(l.product.id), now) }));
+  // Pares del archivo que estaban ocultos y vuelven porque su revendedor los cargó otra vez: llegan hoy.
+  const willHide = new Map(plan.hidden.map((h) => [h.sku, hiddenSizesKey(h.sizes)]));
+  const back = plan.reloaded.filter((sku) => wasHidden.has(sku) && comesBack(wasHidden.get(sku) ?? "", willHide.get(sku)));
   await db.batch([
     { sql: "DELETE FROM live_listings", args: [] },
-    ...plan.live.map((l) => ({
+    ...live.map((l) => ({
       sql: "INSERT INTO live_listings (id, seller_id, payload, updated_at) VALUES (?, ?, ?, ?)",
       args: [l.product.id, l.sellerId, JSON.stringify(l.product), now],
     })),
+    ...live.filter((l) => !known.has(l.product.id)).map((l) => arrivalStatement(l.product.id, new Date(l.product.dateAdded).getTime())),
+    ...back.map((sku) => arrivalStatement(sku, now)),
     { sql: "DELETE FROM catalog_hidden", args: [] },
     ...plan.hidden.map((h) => hideStatement(h, now)),
     {
@@ -510,10 +572,12 @@ const liveSignature = (p: Product) => `${p.slug.replace(/-live-\d+$/, "")}|${nor
 export async function syncSellerRemovals(sellerId: number, now: number): Promise<boolean> {
   const db = await getDb();
   const plan = await computeCatalogPlan(now);
-  const [liveRes, hiddenRes] = await Promise.all([
+  const [liveRes, hiddenRes, arrivalsRes] = await Promise.all([
     db.execute({ sql: "SELECT id, payload FROM live_listings WHERE seller_id = ?", args: [sellerId] }),
     db.execute("SELECT sku, sizes, seller_id FROM catalog_hidden"),
+    db.execute("SELECT id, arrived_at FROM catalog_arrivals WHERE id LIKE 'LIVE-%'"),
   ]);
+  const known = new Map(arrivalsRes.rows.map((r) => [String(r.id), Number(r.arrived_at)]));
   const statements: { sql: string; args: (string | number)[] }[] = [];
 
   const mine = plan.live.filter((l) => l.sellerId === sellerId);
@@ -529,13 +593,30 @@ export async function syncSellerRemovals(sellerId: number, now: number): Promise
     const next = old.photos?.length ? undefined : mine.find((l) => !published.has(l.product.id) && !taken.has(l.product.id) && !l.product.photos?.length && liveSignature(l.product) === liveSignature(old));
     if (!next) continue;
     taken.add(next.product.id);
-    statements.push({ sql: "INSERT OR REPLACE INTO live_listings (id, seller_id, payload, updated_at) VALUES (?, ?, ?, ?)", args: [next.product.id, sellerId, JSON.stringify(next.product), now] });
+    // Es la misma publicación con otro registro: conserva su fecha de llegada.
+    const kept = { ...next.product, isNew: old.isNew, dateAdded: old.dateAdded };
+    statements.push({ sql: "INSERT OR REPLACE INTO live_listings (id, seller_id, payload, updated_at) VALUES (?, ?, ?, ?)", args: [kept.id, sellerId, JSON.stringify(kept), now] });
+    if (!known.has(kept.id)) statements.push(arrivalStatement(kept.id, new Date(kept.dateAdded).getTime()));
   }
 
   const wanted = new Map(plan.hidden.filter((h) => h.sellerId === sellerId).map((h) => [h.sku, h]));
   const current = new Map(hiddenRes.rows.map((r) => [String(r.sku), { sizes: String(r.sizes ?? ""), sellerId: Number(r.seller_id ?? 0) }]));
-  for (const h of wanted.values()) if (current.get(h.sku)?.sizes !== hiddenSizesKey(h.sizes)) statements.push(hideStatement(h, now));
-  for (const [sku, row] of current) if (row.sellerId === sellerId && !wanted.has(sku)) statements.push({ sql: "DELETE FROM catalog_hidden WHERE sku = ?", args: [sku] });
+  // Un par del archivo que estaba oculto y vuelve porque lo cargó otra vez a mano: llega hoy.
+  const reloaded = new Set(plan.reloaded);
+  const returns = (sku: string, before: string, after: string | undefined) => {
+    if (reloaded.has(sku) && comesBack(before, after)) statements.push(arrivalStatement(sku, now));
+  };
+  for (const h of wanted.values()) {
+    const before = current.get(h.sku);
+    if (before?.sizes === hiddenSizesKey(h.sizes)) continue;
+    statements.push(hideStatement(h, now));
+    if (before && before.sellerId === sellerId) returns(h.sku, before.sizes, hiddenSizesKey(h.sizes));
+  }
+  for (const [sku, row] of current) {
+    if (row.sellerId !== sellerId || wanted.has(sku)) continue;
+    statements.push({ sql: "DELETE FROM catalog_hidden WHERE sku = ?", args: [sku] });
+    returns(sku, row.sizes, undefined);
+  }
 
   if (statements.length === 0) return false;
   await db.batch(statements, "write");

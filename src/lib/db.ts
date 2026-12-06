@@ -497,6 +497,12 @@ const SCHEMA = [
     reason TEXT NOT NULL DEFAULT '',
     updated_at INTEGER NOT NULL
   )`,
+  // Cuándo llegó cada par a la web: el día en que una publicación del stock de un revendedor salió por primera vez (id LIVE-…) o en que
+  // un par del archivo volvió a estar disponible (su SKU). Es la fecha del "Calendario de llegadas"; no se borra al actualizar el catálogo.
+  `CREATE TABLE IF NOT EXISTS catalog_arrivals (
+    id TEXT PRIMARY KEY,
+    arrived_at INTEGER NOT NULL
+  )`,
   // Pares del catálogo del archivo que su revendedor borró de su inventario: no se le vuelven a cargar solos y la web deja de mostrarlos.
   `CREATE TABLE IF NOT EXISTS removed_pairs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
