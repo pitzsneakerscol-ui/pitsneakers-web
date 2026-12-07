@@ -75,7 +75,7 @@ async function loadCatalog(): Promise<{ products: Product[]; bf: Map<string, num
   // Del archivo salen los pares que su revendedor ya no tiene y, de los que siguen, las tallas que se le acabaron.
   const inStock = base.flatMap((raw) => {
     if (hidden.has(raw.id)) return [];
-    // Un par que volvió a estar disponible lleva la fecha en que volvió, no la del archivo.
+    // Un par al que su revendedor le cargó otra unidad lleva la fecha de esa carga, no la del archivo.
     const back = arrivals.get(raw.id);
     const p = back && back > new Date(raw.dateAdded).getTime() ? { ...raw, dateAdded: new Date(back).toISOString() } : raw;
     const gone = hiddenSizes.get(p.id);

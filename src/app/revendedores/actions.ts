@@ -52,14 +52,15 @@ function refresh() {
 }
 
 /**
- * Tras borrar, reservar, liberar o vender un par: la página pública deja de mostrar al instante lo que el revendedor ya no tiene,
- * sin esperar a "Actualizar catálogo". Si falla no se pierde nada: el cambio sale con la siguiente actualización del catálogo.
+ * Tras cargar, borrar, reservar, liberar o vender un par: la página pública queda al día al instante, sin esperar a "Actualizar
+ * catálogo" (sale lo que el revendedor ya no tiene, y lo que cargó de un par ya publicado sube en el calendario de llegadas).
+ * Si falla no se pierde nada: el cambio sale con la siguiente actualización del catálogo.
  */
-async function unpublishGone(userId: number): Promise<void> {
+async function syncWeb(userId: number): Promise<void> {
   try {
     if (await syncSellerRemovals(userId, Date.now())) revalidatePath("/", "layout");
   } catch (e) {
-    console.error("[catalogo] no se pudo quitar de la web lo que el revendedor ya no tiene:", e);
+    console.error("[catalogo] no se pudo dejar la web al día con el stock del revendedor:", e);
   }
 }
 
@@ -311,6 +312,7 @@ export async function addItems(
   }
 
   const n = await insertItems(user.id, parsed.data, sizes);
+  await syncWeb(user.id);
   refresh();
   return { ok: true, message: n === 1 ? "Agregamos 1 artículo al inventario." : `Agregamos ${n} artículos al inventario.` };
 }
@@ -353,7 +355,7 @@ export async function sellItem(
     buyer: text(fd, "buyer", 80),
   });
   if (!ok) return { error: "No pudimos registrar la venta (¿ya estaba vendido?)." };
-  await unpublishGone(user.id);
+  await syncWeb(user.id);
   refresh();
   return { ok: true, message: "Venta registrada." };
 }
@@ -363,7 +365,7 @@ export async function setStatus(fd: FormData): Promise<void> {
   const id = Number(fd.get("id"));
   const status = fd.get("status");
   if (!Number.isInteger(id) || (status !== "stock" && status !== "reservado")) return;
-  if (await setItemStatus(user.id, id, status)) await unpublishGone(user.id);
+  if (await setItemStatus(user.id, id, status)) await syncWeb(user.id);
   refresh();
 }
 
@@ -371,7 +373,7 @@ export async function deleteItem(fd: FormData): Promise<void> {
   const user = await requireUser();
   const id = Number(fd.get("id"));
   if (!Number.isInteger(id)) return;
-  if (await dbDeleteItem(user.id, id)) await unpublishGone(user.id);
+  if (await dbDeleteItem(user.id, id)) await syncWeb(user.id);
   refresh();
 }
 
@@ -386,6 +388,7 @@ export async function importCsv(
   const { rows, errors } = parseInventoryCsv(await file.text(), todayBogota());
   if (rows.length === 0) return { error: errors[0] ?? "No encontramos pares para importar." };
   const n = await insertImported(user.id, rows);
+  await syncWeb(user.id);
   refresh();
   const skipped = errors.length
     ? ` ${errors.length} fila(s) omitida(s): ${errors.slice(0, 3).join(" ")}`

@@ -21,7 +21,7 @@ export interface LiveOverlay {
   featured: { pinned: string[]; out: Set<string> };
   /** Precio de Black Friday que puso cada revendedor, por SKU. */
   bf: Map<string, number>;
-  /** Pares del archivo que volvieron a estar disponibles: SKU -> cuándo volvieron (su fecha en el calendario de llegadas). */
+  /** Pares del archivo a los que su revendedor les cargó una unidad: SKU -> cuándo la cargó (su fecha en el calendario de llegadas). */
   arrivals: Map<string, number>;
 }
 
