@@ -1,15 +1,50 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
+import { useFormStatus } from "react-dom";
+import { formatPrice } from "@/lib/format";
+import { MAX_BULK_GUIDES } from "@/lib/order-guide-shared";
 import { btnGhost, btnPrimary } from "@/components/reseller/ui";
 
+type Action = (fd: FormData) => Promise<void>;
+type Mode = "" | "eliminar" | "guias";
+
+const dangerCls = "rounded-full bg-accent px-4 py-2 text-xs font-semibold uppercase tracking-wider text-white disabled:opacity-50";
+
+/** Botón de enviar que se bloquea mientras la acción corre (comprar varias guías tarda). */
+function Submit({ label, working, className, formAction }: { label: string; working: string; className: string; formAction?: Action }) {
+  const { pending } = useFormStatus();
+  return <button type="submit" formAction={formAction} disabled={pending} className={className}>{pending ? working : label}</button>;
+}
+
+function Back({ onClick }: { onClick: () => void }) {
+  const { pending } = useFormStatus();
+  return pending ? null : <button type="button" onClick={onClick} className={`${btnGhost} !px-3 !py-1.5`}>No, volver</button>;
+}
+
 /**
- * Acciones sobre varios pedidos a la vez: descargar sus guías en un solo PDF o eliminarlos. Cada tarjeta de la lista trae una
- * casilla enlazada a este formulario (atributo `form`), así que aquí solo se cuenta cuántas están marcadas; eliminar pide
- * confirmación antes de enviarlas.
+ * Acciones sobre varios pedidos a la vez: generar sus guías de Skydropx, descargar las que ya existen en un solo PDF o
+ * eliminarlos. Cada tarjeta de la lista trae una casilla enlazada a este formulario (atributo `form`), así que aquí solo se
+ * cuenta cuántas están marcadas; comprar guías y eliminar piden confirmación antes de enviarse.
  */
-export default function BulkDeleteOrders({ action, formId, total }: { action: (fd: FormData) => Promise<void>; formId: string; total: number }) {
-  const [confirming, setConfirming] = useState(false);
+export default function OrderBulkBar({
+  deleteAction,
+  guidesAction,
+  formId,
+  total,
+  carrier,
+  credits,
+}: {
+  deleteAction: Action;
+  /** null si Skydropx no está conectado: no se ofrecen las guías. */
+  guidesAction: Action | null;
+  formId: string;
+  total: number;
+  carrier: string;
+  /** Saldo de créditos de Skydropx, si se pudo leer. */
+  credits: number | null;
+}) {
+  const [mode, setMode] = useState<Mode>("");
 
   const boxes = () => [...document.querySelectorAll<HTMLInputElement>(`input[type="checkbox"][form="${formId}"]`)];
   // La selección vive en las casillas de la página: se lee de ahí cada vez que alguna cambia.
@@ -18,14 +53,14 @@ export default function BulkDeleteOrders({ action, formId, total }: { action: (f
       const onChange = (e: Event) => {
         if (!(e.target instanceof HTMLInputElement) || e.target.getAttribute("form") !== formId) return;
         // Si cambia la selección, la confirmación se vuelve a pedir.
-        setConfirming(false);
+        setMode("");
         notify();
       };
       // Al enviarse, el formulario desmarca sus casillas sin avisar: se vuelve a contar justo después.
       const onReset = (e: Event) => {
         if (!(e.target instanceof HTMLFormElement) || e.target.id !== formId) return;
         setTimeout(() => {
-          setConfirming(false);
+          setMode("");
           notify();
         }, 0);
       };
@@ -38,11 +73,12 @@ export default function BulkDeleteOrders({ action, formId, total }: { action: (f
     },
     () => {
       const on = boxes().filter((b) => b.checked);
-      return `${on.length}:${on.filter((b) => b.dataset.paid === "1").length}:${on.filter((b) => b.dataset.guide === "1").length}`;
+      const count = (key: string) => on.filter((b) => b.dataset[key] === "1").length;
+      return `${on.length}:${count("paid")}:${count("guide")}:${count("ready")}`;
     },
-    () => "0:0:0"
+    () => "0:0:0:0"
   );
-  const [n, paid, guides] = picked.split(":").map(Number);
+  const [n, paid, guides, ready] = picked.split(":").map(Number);
 
   // Las guías de los marcados, en el orden de la lista, en un solo PDF. Es una descarga: la página no cambia.
   const downloadGuides = () => {
@@ -55,10 +91,11 @@ export default function BulkDeleteOrders({ action, formId, total }: { action: (f
     for (const b of list) b.checked = checked;
     // Un solo aviso basta para volver a contar.
     list[0]?.dispatchEvent(new Event("change", { bubbles: true }));
-    setConfirming(false);
+    setMode("");
   };
 
   const plural = n === 1 ? "pedido" : "pedidos";
+  const batch = Math.min(ready, MAX_BULK_GUIDES);
 
   return (
     <>
@@ -66,38 +103,63 @@ export default function BulkDeleteOrders({ action, formId, total }: { action: (f
         <button type="button" onClick={() => setAll(n < total)} className={`${btnGhost} !px-3 !py-1.5`}>
           {n < total ? `Seleccionar los ${total} de esta lista` : "Quitar la selección"}
         </button>
-        <span>Marca la casilla de varios pedidos para descargar sus guías en un solo PDF o para eliminarlos de una vez.</span>
+        <span>Marca la casilla de varios pedidos para generar sus guías, descargarlas en un solo PDF o eliminarlos de una vez.</span>
       </div>
 
       <form
         id={formId}
-        action={action}
-        className={n > 0 ? "fixed bottom-4 left-1/2 z-50 w-[min(94vw,46rem)] -translate-x-1/2 rounded-xl border border-line bg-paper-raised p-3 shadow-2xl ring-1 ring-black/10 sm:p-4" : "hidden"}
+        action={deleteAction}
+        // Solo se envía con uno de los botones de confirmación: un Enter sobre una casilla no debe eliminar ni comprar nada.
+        onSubmit={(e) => {
+          if (!(e.nativeEvent as SubmitEvent).submitter) e.preventDefault();
+        }}
+        className={n > 0 ? "fixed bottom-4 left-1/2 z-50 w-[min(94vw,52rem)] -translate-x-1/2 rounded-xl border border-line bg-paper-raised p-3 shadow-2xl ring-1 ring-black/10 sm:p-4" : "hidden"}
       >
-        {confirming ? (
+        {mode === "eliminar" ? (
           <div className="space-y-3 text-sm">
             <p>
               Vas a eliminar <strong>{n} {plural}</strong> <strong>para siempre</strong>, con sus fotos de recepción. No se puede deshacer.
               {paid > 0 ? ` ${paid === 1 ? "Uno está pagado y deja" : `${paid} están pagados y dejan`} de contar en las ventas y los totales.` : ""}
             </p>
             <div className="flex flex-wrap gap-2">
-              <button type="submit" className="rounded-full bg-accent px-4 py-2 text-xs font-semibold uppercase tracking-wider text-white">Sí, eliminar {n} {plural} para siempre</button>
-              <button type="button" onClick={() => setConfirming(false)} className={`${btnGhost} !px-3 !py-1.5`}>No, volver</button>
+              <Submit label={`Sí, eliminar ${n} ${plural} para siempre`} working="Eliminando…" className={dangerCls} />
+              <Back onClick={() => setMode("")} />
+            </div>
+          </div>
+        ) : mode === "guias" && guidesAction ? (
+          <div className="space-y-3 text-sm">
+            <p>
+              Vas a comprar <strong>{batch} {batch === 1 ? "guía" : "guías"} de {carrier}</strong> con tus créditos de Skydropx{credits != null ? <> (tienes <strong>{formatPrice(credits)}</strong>)</> : null}. Cada una se cotiza y se descuenta al generarla; si los créditos no alcanzan para todas, las que falten te salen en un aviso.
+              {ready > batch ? ` Van las primeras ${batch}; repite el paso para las otras ${ready - batch}.` : ""}
+              {n > ready ? ` ${n - ready === 1 ? "El otro marcado no entra" : `Los otros ${n - ready} marcados no entran`}: ya tienen guía, o les falta la dirección, el celular o el código postal.` : ""}
+            </p>
+            <p className="text-xs text-muted">Puede tardar hasta un par de minutos. No cierres ni recargues esta página mientras tanto. Al cliente no se le avisa nada todavía.</p>
+            <div className="flex flex-wrap gap-2">
+              <Submit formAction={guidesAction} label={`Sí, generar ${batch} ${batch === 1 ? "guía" : "guías"}`} working="Generando guías…" className={`${btnPrimary} !px-4 !py-2`} />
+              <Back onClick={() => setMode("")} />
             </div>
           </div>
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
             <p>
               <strong>{n} {plural}</strong> {n === 1 ? "seleccionado" : "seleccionados"}
-              {paid > 0 ? <span className="text-muted"> · {paid} {paid === 1 ? "pagado" : "pagados"}</span> : null}
-              <span className="text-muted"> · {guides === 0 ? "ninguno tiene guía" : `${guides} con guía`}</span>
+              <span className="text-muted">
+                {paid > 0 ? ` · ${paid} ${paid === 1 ? "pagado" : "pagados"}` : ""}
+                {guidesAction ? ` · ${ready} ${ready === 1 ? "listo" : "listos"} para guía` : ""}
+                {` · ${guides} con guía`}
+              </span>
             </p>
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={() => setAll(false)} className={`${btnGhost} !px-3 !py-1.5`}>Quitar la selección</button>
+              {guidesAction ? (
+                <button type="button" onClick={() => setMode("guias")} disabled={ready === 0} className={`${btnPrimary} !px-4 !py-2`}>
+                  {ready <= 1 ? "Generar guía" : `Generar ${ready} guías`}
+                </button>
+              ) : null}
               <button type="button" onClick={downloadGuides} disabled={guides === 0} className={`${btnPrimary} !px-4 !py-2`}>
                 {guides <= 1 ? "Descargar guía (PDF)" : `Descargar ${guides} guías (PDF)`}
               </button>
-              <button type="button" onClick={() => setConfirming(true)} className="rounded-full bg-accent px-4 py-2 text-xs font-semibold uppercase tracking-wider text-white">Eliminar seleccionados</button>
+              <button type="button" onClick={() => setMode("eliminar")} className={dangerCls}>Eliminar seleccionados</button>
             </div>
           </div>
         )}

@@ -18,6 +18,7 @@ import { isPayoutStatus, type PayoutStatus } from "@/lib/payout-shared";
 import { confirmOrderToSeller } from "@/lib/seller-confirm";
 import { manualChannel } from "@/lib/sale-shared";
 import { parseShipping } from "@/lib/shipping-shared";
+import { MAX_BULK_GUIDES, guideBlock } from "@/lib/order-guide-shared";
 
 const text = (fd: FormData, key: string) => String(fd.get(key) ?? "");
 
@@ -180,6 +181,37 @@ export async function saveShipping(fd: FormData): Promise<void> {
   revalidatePath("/admin/pedidos");
   revalidatePath(`/pedido/${o.reference}`);
   redirect(`/admin/pedidos?ok=${encodeURIComponent(o.reference)}&g=9#${o.reference}`);
+}
+
+/**
+ * Compra de una vez las guías de los pedidos marcados en la lista que ya tienen todo (dirección, celular y código postal).
+ * Van de a tres para no tardar de más; cada una se cotiza y se paga por separado, así que una que falle no frena a las otras.
+ */
+export async function generateSelectedGuides(fd: FormData): Promise<void> {
+  await requireAdmin();
+  const ids = [...new Set(fd.getAll("ids").map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 300);
+  if (ids.length === 0) back("Marca primero los pedidos a los que les quieres generar la guía.");
+  const found = (await Promise.all(ids.map((id) => getOrderById(id)))).filter((o): o is CatalogOrder => Boolean(o));
+  const ready = found.filter((o) => !guideBlock(o));
+  if (ready.length === 0) back("Ninguno de los pedidos marcados está listo para la guía: ya la tienen, o les falta la dirección, el celular o el código postal.");
+
+  const batch = ready.slice(0, MAX_BULK_GUIDES);
+  const done: CatalogOrder[] = [];
+  const fails: string[] = [];
+  for (let i = 0; i < batch.length; i += 3) {
+    const results = await Promise.all(
+      batch.slice(i, i + 3).map(async (o) => ({ o, why: await buyGuide(o, o.shipPostal).catch((err) => `No se pudo generar la guía: ${err instanceof Error ? err.message : "error desconocido."}`) }))
+    );
+    for (const r of results) {
+      if (r.why) fails.push(`${r.o.reference}: ${r.why}`);
+      else done.push(r.o);
+    }
+  }
+  console.log(`[pedidos] guías en tanda: ${done.length} generadas (${done.map((o) => o.reference).join(", ")}), ${fails.length} fallidas`);
+
+  revalidatePath("/admin/pedidos");
+  const left = ready.length - batch.length;
+  redirect(`/admin/pedidos?gg=${done.length}${done.length ? `&gi=${done.map((o) => o.id).join(",")}` : ""}${fails.length ? `&ge=${encodeURIComponent(fails.join(" · ").slice(0, 1200))}` : ""}${left > 0 ? `&gr=${left}` : ""}`);
 }
 
 /** Motivo por el que un pedido no se puede eliminar todavía (vacío si se puede). */

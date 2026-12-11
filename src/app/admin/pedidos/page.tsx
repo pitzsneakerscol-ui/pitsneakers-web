@@ -16,9 +16,10 @@ import { siteConfig } from "@/config/site";
 import { btnPrimary, cardCls, inputCls, selectAutoCls } from "@/components/reseller/ui";
 import { CARRIERS, FULFILLMENT_CLS, FULFILLMENT_LABEL, FULFILLMENT_STEPS, LATE_HOURS, isLate, isToShip } from "@/lib/fulfillment-shared";
 import { CARRIER_LABEL, getCredits, isSkydropxConfigured } from "@/lib/skydropx";
-import { cancelOrderGuide, deleteArchivedOrders, deleteOrder, deleteSelectedOrders, generateGuide, refreshGuide, removePhoto, saveFulfillment, savePayoutStatus, saveShipping, confirmSellerOrder, verifyOrder } from "./actions";
+import { cancelOrderGuide, deleteArchivedOrders, deleteOrder, deleteSelectedOrders, generateGuide, generateSelectedGuides, refreshGuide, removePhoto, saveFulfillment, savePayoutStatus, saveShipping, confirmSellerOrder, verifyOrder } from "./actions";
 import ShippingFields from "@/components/ShippingFields";
-import BulkDeleteOrders from "@/components/admin/BulkDeleteOrders";
+import OrderBulkBar from "@/components/admin/OrderBulkBar";
+import { guideBlock } from "@/lib/order-guide-shared";
 import PhotoPicker from "@/components/admin/PhotoPicker";
 import { MAX_PHOTOS, REQUIRED_CHECKS, VERIF_CHECKS, VERIF_RESULTS, isVerified } from "@/lib/verification-shared";
 import { sourceKey, sourceLabel } from "@/lib/attribution-shared";
@@ -50,7 +51,10 @@ const owesSeller = (o: { status: OrderStatus; sellerId: number | null; payoutSta
 /** Un pedido pagado y entregado se archiva solo (si era de un revendedor, cuando ya se le pagó): sale de la lista principal y queda en el filtro "Archivados". */
 const isArchived = (o: { status: OrderStatus; fulfillment: string; sellerId: number | null; payoutStatus: string }) => o.status === "pagado" && o.fulfillment === "entregado" && !owesSeller(o);
 
-type SP = { f?: string; e?: string; ok?: string; m?: string; g?: string; s?: string; ag?: string; ae?: string; del?: string; ref?: string; nb?: string };
+type SP = { f?: string; e?: string; ok?: string; m?: string; g?: string; s?: string; ag?: string; ae?: string; del?: string; ref?: string; nb?: string; gg?: string; gi?: string; ge?: string; gr?: string };
+
+// Comprar varias guías de una vez tarda más que una acción normal.
+export const maxDuration = 300;
 
 /** Saldo de créditos de Skydropx (null si no está conectado o no respondió: el panel sigue funcionando). */
 async function skySaldo(): Promise<{ balance: number; currency: string } | null> {
@@ -59,7 +63,7 @@ async function skySaldo(): Promise<{ balance: number; currency: string } | null>
 }
 
 export default async function PedidosPage({ searchParams }: { searchParams: Promise<SP> }) {
-  const { f, e, ok, m, g, s, ag, ae, del, ref, nb } = await searchParams;
+  const { f, e, ok, m, g, s, ag, ae, del, ref, nb, gg, gi, ge, gr } = await searchParams;
   const sky = isSkydropxConfigured();
   // Pone al día el rastreo de los pedidos en camino sin hacer esperar la página (se ve al recargar).
   if (sky) after(() => syncTracking({ staleMs: 10 * 60_000, limit: 10 }).catch(() => undefined));
@@ -124,6 +128,14 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
           {ref ? <>Pedido <span className="font-mono">{ref}</span> eliminado para siempre.</> : `${del} pedido${del === "1" ? "" : "s"} eliminado${del === "1" ? "" : "s"} para siempre.`}
         </p>
       ) : null}
+      {gg ? (
+        <p role="status" className={`rounded-xl px-4 py-3 text-sm font-semibold ${gg === "0" ? "bg-amber-100 text-amber-900" : "bg-emerald-100 text-emerald-800"}`}>
+          {gg === "0" ? "No se generó ninguna guía." : gg === "1" ? "Se generó 1 guía." : `Se generaron ${gg} guías.`}
+          {gi && /^[0-9,]+$/.test(gi) ? <> <a href={`/admin/pedidos/guias?ids=${gi}`} className="underline">Descargar{gg === "1" ? "la" : "las todas"} en un PDF</a> y pégalas a los paquetes; luego marca cada pedido como despachado.</> : null}
+          {gr ? ` Quedaron ${gr} más listas para guía: márcalas y repite el paso.` : ""}
+        </p>
+      ) : null}
+      {ge ? <p role="alert" className="rounded-xl bg-amber-100 px-4 py-3 text-sm font-semibold text-amber-900">Guías que no se pudieron generar: {ge}</p> : null}
       {nb ? (
         <p role="alert" className="rounded-xl bg-amber-100 px-4 py-3 text-sm font-semibold text-amber-900">
           No se eliminaron <span className="font-mono">{nb}</span>: todavía le debes el pago al revendedor (márcalo como pagado primero) o tienen una guía de Skydropx activa (cancélala primero).
@@ -231,7 +243,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
       ) : (
         <>
         {/* La clave cambia cuando cambia la lista: así la cuenta de marcados arranca limpia después de eliminar. */}
-        <BulkDeleteOrders key={`${rows.length}:${rows[0]?.id ?? 0}:${rows[rows.length - 1]?.id ?? 0}`} action={deleteSelectedOrders} formId="borrar-seleccion" total={rows.length} />
+        <OrderBulkBar key={`${rows.length}:${rows[0]?.id ?? 0}:${rows[rows.length - 1]?.id ?? 0}`} deleteAction={deleteSelectedOrders} guidesAction={sky ? generateSelectedGuides : null} formId="borrar-seleccion" total={rows.length} carrier={CARRIER_LABEL} credits={credits?.balance ?? null} />
         <ul className="space-y-3">
           {rows.map((o) => {
             const st = STATUS[o.status];
@@ -241,7 +253,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
               <li key={o.id} id={o.reference} className={`${cardCls} p-4 sm:p-5 ${late48 ? "ring-1 ring-accent/60" : ""}`}>
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="flex min-w-0 items-start gap-3">
-                    <input type="checkbox" name="ids" value={o.id} form="borrar-seleccion" data-paid={isPaid ? "1" : "0"} data-guide={o.skyShipmentId && o.skyShipmentId !== "pending" && o.labelUrl ? "1" : "0"} aria-label={`Seleccionar el pedido ${o.reference}`} title="Seleccionar (descargar guías o eliminar)" className="mt-1 h-4 w-4 shrink-0 accent-accent" />
+                    <input type="checkbox" name="ids" value={o.id} form="borrar-seleccion" data-paid={isPaid ? "1" : "0"} data-guide={o.skyShipmentId && o.skyShipmentId !== "pending" && o.labelUrl ? "1" : "0"} data-ready={sky && !guideBlock(o) ? "1" : "0"} aria-label={`Seleccionar el pedido ${o.reference}`} title="Seleccionar (generar o descargar guías, o eliminar)" className="mt-1 h-4 w-4 shrink-0 accent-accent" />
                     <div className="min-w-0">
                       <p className="font-semibold">{o.brand} {o.productName}</p>
                       <p className="text-xs text-muted">
