@@ -20,6 +20,7 @@ import { cancelOrderGuide, deleteArchivedOrders, deleteOrder, generateGuide, ref
 import PhotoPicker from "@/components/admin/PhotoPicker";
 import { MAX_PHOTOS, REQUIRED_CHECKS, VERIF_CHECKS, VERIF_RESULTS, isVerified } from "@/lib/verification-shared";
 import { sourceKey, sourceLabel } from "@/lib/attribution-shared";
+import { manualChannel } from "@/lib/sale-shared";
 
 export const metadata: Metadata = { title: "Pedidos web" };
 
@@ -106,7 +107,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
       <header>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="font-display text-4xl tracking-wide sm:text-5xl">Pedidos web</h1>
-          <Link href="/admin/pedidos/nuevo" className={btnPrimary}>Avisar a un cliente de WhatsApp</Link>
+          <Link href="/admin/pedidos/nuevo" className={btnPrimary}>Crear pedido de WhatsApp o Instagram</Link>
         </div>
         <p className="mt-2 max-w-2xl text-sm text-muted">
           Compras que los clientes pagaron en la página con Wompi. Confirma el stock, devuelve el pago desde el panel de Wompi si ya no hay y lleva aquí el envío: al despachar con guía, el cliente recibe el correo y puede ver en qué va su pedido.
@@ -123,8 +124,8 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
       ) : null}
       {ok ? (
         <p role="status" className="rounded-xl bg-emerald-100 px-4 py-3 text-sm font-semibold text-emerald-800">
-          Pedido <span className="font-mono">{ok}</span> {g === "1" ? "con guía generada: descarga la etiqueta, pégala al paquete y luego márcalo como despachado." : g === "2" ? "con la guía actualizada." : g === "3" ? "con la verificación guardada." : g === "4" ? "creado para el cliente de WhatsApp. Ya aparece abajo: los siguientes avisos los mandas desde ahí." : g === "8" ? "con la guía cancelada en Skydropx: ya puedes generarla de nuevo." : g === "5" ? "entregado: se archivó solo. Lo encuentras en “Archivados”." : g === "6" ? "con el pago al revendedor actualizado." : g === "7" ? "confirmado al revendedor: le llegó el aviso al panel y al celular con la dirección del punto de verificación." : "actualizado."}
-          {s === "1" ? (m === "1" ? " También le mandamos el correo." : " No se pudo mandar el correo (sin correo registrado o sin configurar): el aviso del panel sí le llegó.") : m === "1" ? " Le avisamos al cliente por correo." : m === "0" ? " No se pudo enviar el correo al cliente: avísale por WhatsApp." : ""}
+          Pedido <span className="font-mono">{ok}</span> {g === "1" ? "con guía generada: descarga la etiqueta, pégala al paquete y luego márcalo como despachado." : g === "2" ? "con la guía actualizada." : g === "3" ? "con la verificación guardada." : g === "4" ? "creado. Ya aparece abajo: los siguientes pasos y avisos los manejas desde ahí." : g === "8" ? "con la guía cancelada en Skydropx: ya puedes generarla de nuevo." : g === "5" ? "entregado: se archivó solo. Lo encuentras en “Archivados”." : g === "6" ? "con el pago al revendedor actualizado." : g === "7" ? "confirmado al revendedor: le llegó el aviso al panel y al celular con la dirección del punto de verificación." : "actualizado."}
+          {s === "1" ? (m === "1" ? " También le mandamos el correo." : " No se pudo mandar el correo (sin correo registrado o sin configurar): el aviso del panel sí le llegó.") : m === "1" ? " Le avisamos al cliente por correo." : m === "0" ? " No se pudo enviar el correo al cliente: avísale por WhatsApp." : m === "sin" ? " Quedó sin correo del cliente: no se le mandó aviso. Pásale el enlace de seguimiento por el chat." : ""}
         </p>
       ) : null}
 
@@ -184,7 +185,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
       {bySource.length > 0 ? (
         <section className={`${cardCls} p-4 text-sm sm:p-5`}>
           <p className="font-semibold">Ventas pagadas por anuncio o campaña</p>
-          <p className="mt-1 text-xs text-muted">Cuenta a quien entró por un enlace etiquetado (anuncios de Meta, correos) y pagó en la página en los 30 días siguientes. Las ventas cerradas por WhatsApp entran si, al registrarlas en “Avisar a un cliente de WhatsApp”, escribes la “Ref. anuncio” que traía su mensaje.</p>
+          <p className="mt-1 text-xs text-muted">Cuenta a quien entró por un enlace etiquetado (anuncios de Meta, correos) y pagó en la página en los 30 días siguientes. Las ventas cerradas por WhatsApp o Instagram entran si, al crearlas en “Crear pedido de WhatsApp o Instagram”, escribes la “Ref. anuncio” que traía su mensaje.</p>
           <ul className="mt-3 space-y-1.5">
             {bySource.map((r) => (
               <li key={r.src} className="flex flex-wrap items-baseline justify-between gap-2 border-t border-line pt-1.5 first:border-t-0 first:pt-0">
@@ -239,15 +240,16 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                     <strong>{formatPrice(o.amount)}</strong>
                     <span className={`rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-wider ${st.cls}`}>{st.label}</span>
                     {isPaid ? <span className={`rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-wider ${FULFILLMENT_CLS[o.fulfillment]}`}>{FULFILLMENT_LABEL[o.fulfillment]}</span> : null}
-                    {o.paymentMethod.startsWith("WhatsApp") ? <span className="rounded-full bg-emerald-600 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white">WhatsApp</span> : null}
+                    {manualChannel(o.paymentMethod) ? <span className={`rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white ${manualChannel(o.paymentMethod) === "Instagram" ? "bg-fuchsia-600" : "bg-emerald-600"}`}>{manualChannel(o.paymentMethod)}</span> : null}
+                    {isPaid && manualChannel(o.paymentMethod) && o.sellerId === 0 ? <span className="rounded-full bg-paper px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-muted ring-1 ring-line">Sin vendedor</span> : null}
                     {late48 ? <span className="rounded-full bg-accent px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white">Atrasado</span> : null}
                     {isPaid && o.sellerDroppedAt && ["", "por_preparar", "hacia_verificacion"].includes(o.fulfillment) ? <span className="rounded-full bg-emerald-600 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white">Vendedor ya lo dejó · {ago(o.sellerDroppedAt)}</span> : null}
                     {isPaid && o.sellerId && !o.sellerConfirmedAt ? <span className="rounded-full bg-amber-500 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white">Sin confirmar al revendedor</span> : null}
                   </div>
                 </div>
                 <p className="mt-2 text-sm">
-                  {o.buyerName} · {o.buyerCity} · <a className="underline" href={`mailto:${o.buyerEmail}`}>{o.buyerEmail}</a> ·{" "}
-                  <a className="underline" target="_blank" rel="noreferrer" href={`https://wa.me/57${o.buyerPhone.replace(/\D/g, "").slice(-10)}`}>{o.buyerPhone}</a>
+                  {[o.buyerName, o.buyerCity].filter(Boolean).join(" · ")} · {o.buyerEmail ? <a className="underline" href={`mailto:${o.buyerEmail}`}>{o.buyerEmail}</a> : <span className="text-muted">sin correo</span>}
+                  {o.buyerPhone ? <> · <a className="underline" target="_blank" rel="noreferrer" href={`https://wa.me/57${o.buyerPhone.replace(/\D/g, "").slice(-10)}`}>{o.buyerPhone}</a></> : null}
                   {o.paymentMethod ? <span className="text-muted"> · {o.paymentMethod}</span> : null}
                   {o.shipFee > 0 ? <span className="text-muted"> · incluye {formatPrice(o.shipFee)} de envío</span> : null}
                   {o.fee > 0 ? <span className="text-muted"> · incluye {formatPrice(o.fee)} de costo de pago</span> : null}
@@ -277,7 +279,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                   </p>
                 ) : null}
 
-                {isPaid && sky && o.shipAddress && o.delivery !== "recogida" && !o.skyShipmentId && o.fulfillment !== "entregado" && !o.paymentMethod.startsWith("WhatsApp") ? (
+                {isPaid && sky && o.shipAddress && o.delivery !== "recogida" && !o.skyShipmentId && o.fulfillment !== "entregado" && !manualChannel(o.paymentMethod) ? (
                   <form action={generateGuide} className="mt-3 flex flex-wrap items-end gap-2 rounded-lg border border-line p-3">
                     <input type="hidden" name="id" value={o.id} />
                     <label className="text-[11px] font-semibold uppercase tracking-wider text-muted">
@@ -498,7 +500,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                       <button type="submit" className={btnPrimary}>Guardar</button>
                     </div>
                     <p className="text-xs text-muted sm:col-span-2 lg:col-span-5">
-                      {o.paymentMethod.startsWith("WhatsApp") ? <><strong>Venta por WhatsApp:</strong> elige tú la transportadora y escribe la guía a mano; el cliente la recibe en el correo de despachado. </> : null}
+                      {manualChannel(o.paymentMethod) ? <><strong>Venta por {manualChannel(o.paymentMethod)}:</strong> elige tú la transportadora y escribe la guía a mano; el cliente la recibe en el correo de despachado{o.buyerEmail ? "" : " (este pedido no tiene correo: pásale la guía por el chat)"}. </> : null}
                       {o.delivery === "recogida" ? <><strong>Recogida en el punto:</strong> la transportadora y la guía no aplican; al guardar <strong>Despachado</strong> el cliente recibe el aviso de “listo para recoger”. </> : null}
                       El correo sale al pasar a <strong>En camino a verificación</strong>, <strong>Verificando y empacando</strong> (par recibido), <strong>Despachado</strong> (con la guía) o <strong>Entregado</strong> (pide la reseña). El aviso de <strong>verificado</strong> sale al guardar la verificación completa. Cliente:{" "}
                       <Link href={`/pedido/${o.reference}`} target="_blank" className="underline">ver lo que ve él</Link>

@@ -152,7 +152,7 @@ const toOrder = (r: Record<string, unknown>): CatalogOrder => ({
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const newReference = () => "PITS-" + Array.from(randomBytes(7), (b) => ALPHABET[b % ALPHABET.length]).join("");
 
-export async function createOrder(o: Omit<CatalogOrder, "id" | "reference" | "status" | "wompiId" | "paymentMethod" | "emailed" | "createdAt" | "paidAt" | "fulfillment" | "carrier" | "tracking" | "shipNote" | "shippedAt" | "deliveredAt" | "skyShipmentId" | "labelUrl" | "shipCost" | "skyStatus" | "trackedAt" | "verifChecks" | "verifBy" | "verifAt" | "verifNote" | "verifResult" | "verifSellerNote" | "sellerId" | "payoutAmount" | "payoutStatus" | "payoutStartedAt" | "payoutPaidAt" | "sellerConfirmedAt" | "sellerDroppedAt" | "shipFee" | "bfMarkup" | "delivery" | "source"> & { shipFee?: number; bfMarkup?: number; delivery?: Delivery; shipPostal?: string; source?: string }): Promise<CatalogOrder> {
+export async function createOrder(o: Omit<CatalogOrder, "id" | "reference" | "status" | "wompiId" | "paymentMethod" | "emailed" | "createdAt" | "paidAt" | "fulfillment" | "carrier" | "tracking" | "shipNote" | "shippedAt" | "deliveredAt" | "skyShipmentId" | "labelUrl" | "shipCost" | "skyStatus" | "trackedAt" | "verifChecks" | "verifBy" | "verifAt" | "verifNote" | "verifResult" | "verifSellerNote" | "sellerId" | "payoutAmount" | "payoutStatus" | "payoutStartedAt" | "payoutPaidAt" | "sellerConfirmedAt" | "sellerDroppedAt" | "shipFee" | "bfMarkup" | "delivery" | "source"> & { shipFee?: number; bfMarkup?: number; delivery?: Delivery; shipPostal?: string; source?: string; noSeller?: boolean }): Promise<CatalogOrder> {
   const db = await getDb();
   for (let i = 0; i < 5; i++) {
     const reference = newReference();
@@ -164,8 +164,10 @@ export async function createOrder(o: Omit<CatalogOrder, "id" | "reference" | "st
     });
     if (r.rowsAffected > 0) {
       const created = (await getOrderByRef(reference))!;
+      // Pedido sin vendedor (lo vende la casa): queda en 0 de una vez, para que nadie lo busque después.
+      if (o.noSeller) await db.execute({ sql: "UPDATE catalog_orders SET seller_id = 0, payout_amount = 0 WHERE id = ? AND seller_id IS NULL", args: [created.id] });
       // Saber de quién es el par no debe frenar la compra: si falla, se reintenta al abrir los pedidos del revendedor.
-      await attachSeller(created).catch((e) => console.error("[pedidos] no se pudo asignar el vendedor:", e));
+      else await attachSeller(created).catch((e) => console.error("[pedidos] no se pudo asignar el vendedor:", e));
       return (await getOrderById(created.id)) ?? created;
     }
   }
@@ -365,7 +367,7 @@ export async function applyTransaction(tx: { reference: string; id: string; stat
 }
 
 /**
- * Venta cerrada fuera de la página (por WhatsApp): deja el pedido ya pagado, con el medio de pago que dijo el equipo, y lo pone
+ * Venta cerrada fuera de la página (por WhatsApp o Instagram): deja el pedido ya pagado, con el medio de pago que dijo el equipo, y lo pone
  * en el paso de envío donde esté el par hoy. Desde ahí sigue el mismo camino que una compra normal (guía, verificación, correos).
  */
 export async function markManualPaid(id: number, method: string, step: "por_preparar" | "hacia_verificacion" | "preparando"): Promise<CatalogOrder | null> {

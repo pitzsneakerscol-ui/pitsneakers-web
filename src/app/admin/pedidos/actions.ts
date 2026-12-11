@@ -16,6 +16,7 @@ import { after } from "next/server";
 import { notifySellerPayout, pushOrderStep, type OrderPushStep } from "@/lib/push-events";
 import { isPayoutStatus, type PayoutStatus } from "@/lib/payout-shared";
 import { confirmOrderToSeller } from "@/lib/seller-confirm";
+import { manualChannel } from "@/lib/sale-shared";
 
 const text = (fd: FormData, key: string) => String(fd.get(key) ?? "");
 
@@ -23,7 +24,7 @@ const back = (e: string): never => redirect("/admin/pedidos?e=" + encodeURICompo
 
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
-/** Si a este pedido se le puede comprar la guía sin intervención: envío a domicilio, pagado, con código postal, no de WhatsApp y sin guía. */
+/** Si a este pedido se le puede comprar la guía sin intervención: envío a domicilio, pagado, con código postal, no creado a mano (WhatsApp o Instagram) y sin guía. */
 function canAutoGuide(o: CatalogOrder): boolean {
   return (
     isSkydropxConfigured() &&
@@ -33,7 +34,7 @@ function canAutoGuide(o: CatalogOrder): boolean {
     /^[0-9]{4,8}$/.test(o.shipPostal) &&
     !o.skyShipmentId &&
     o.fulfillment !== "entregado" &&
-    !o.paymentMethod.startsWith("WhatsApp")
+    !manualChannel(o.paymentMethod)
   );
 }
 

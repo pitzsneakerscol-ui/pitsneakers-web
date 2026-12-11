@@ -4,7 +4,7 @@ import { getAllProducts } from "@/lib/products";
 import SaleForm from "@/components/admin/SaleForm";
 import type { SaleProduct } from "@/lib/sale-shared";
 
-export const metadata: Metadata = { title: "Registrar venta" };
+export const metadata: Metadata = { title: "Crear pedido" };
 
 export default async function NuevaVentaPage() {
   const products: SaleProduct[] = (await getAllProducts()).map((p) => ({
@@ -22,9 +22,9 @@ export default async function NuevaVentaPage() {
     <div className="space-y-6">
       <header>
         <Link href="/admin/pedidos" className="text-xs font-semibold uppercase tracking-wide text-muted underline">← Pedidos web</Link>
-        <h1 className="mt-2 font-display text-4xl tracking-wide sm:text-5xl">Avisar a un cliente de WhatsApp</h1>
+        <h1 className="mt-2 font-display text-4xl tracking-wide sm:text-5xl">Crear pedido de WhatsApp o Instagram</h1>
         <p className="mt-2 max-w-2xl text-sm text-muted">
-          Para ventas que cerraste fuera de la página. Eliges el par del catálogo (con su foto, talla y estado), pones el nombre y el correo del cliente y el tipo de mensaje: le llega el correo con el seguimiento de su pedido, igual que a quien compra en la web.
+          Para ventas que cerraste por fuera de la página. Eliges el par del catálogo con su foto, o subes la foto de uno que no está publicado; pones el cliente, por dónde fue la venta y en qué paso va. El pedido queda en la lista con el mismo proceso de una compra de la web: verificación, fotos de recepción, despacho y entrega.
         </p>
       </header>
       <SaleForm products={products} />

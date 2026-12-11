@@ -7,6 +7,7 @@ import { DIRECT_CARRIER } from "@/lib/fulfillment-shared";
 import { pickupAddress, pickupNameOf } from "@/lib/delivery-shared";
 import { stepsFor } from "@/lib/order-steps";
 import { sourceLabel } from "@/lib/attribution-shared";
+import { manualChannel } from "@/lib/sale-shared";
 
 /** Página pública donde el comprador ve en qué va su pedido (solo con la referencia, sin cuenta). */
 export const trackingUrl = (o: CatalogOrder) => `${siteConfig.siteUrl.replace(/\/$/, "")}/pedido/${o.reference}`;
@@ -53,8 +54,8 @@ function statusTimeline(o: CatalogOrder): string[] {
 
 /** Confirmación al comprador. */
 export function buyerPaidEmail(o: CatalogOrder): { subject: string; body: string } {
-  // Venta cerrada por WhatsApp: ya acordaron todo ahí, así que no se vuelve a pedir confirmar dirección ni envío.
-  const manual = o.paymentMethod.startsWith("WhatsApp");
+  // Venta cerrada por WhatsApp o Instagram: ya acordaron todo ahí, así que no se vuelve a pedir confirmar dirección ni envío.
+  const manual = Boolean(manualChannel(o.paymentMethod));
   const pickup = o.delivery === "recogida";
   const wa = buildGeneralWhatsAppLink(manual ? `Hola! Sobre mi pedido ${o.reference} (${o.productName}): ` : `Hola! Acabo de pagar mi pedido ${o.reference} (${o.productName}${o.size ? ` talla ${o.size}` : ""}). ${pickup ? "¿Coordinamos la recogida?" : "Tengo una consulta."}`);
   const included = [o.shipFee > 0 ? `${formatPrice(o.shipFee)} de envío` : "", o.fee > 0 ? `${formatPrice(o.fee)} de costo del pago en línea` : ""].filter(Boolean);

@@ -73,6 +73,15 @@ export async function flipDraftPhoto(name: string): Promise<string | null> {
   return next;
 }
 
+/** La foto preparada se queda para siempre aunque no sea de un modelo (la usa un pedido de un par que no está en la página). */
+export async function keepDraftPhoto(name: string): Promise<boolean> {
+  if (!MODEL_PHOTO.test(name)) return false;
+  const db = await getDb();
+  await db.execute({ sql: "UPDATE catalog_photos SET draft = 0 WHERE name = ?", args: [name] });
+  const row = await db.execute({ sql: "SELECT 1 FROM catalog_photos WHERE name = ?", args: [name] });
+  return Boolean(row.rows[0]);
+}
+
 export async function getModelPhoto(name: string, thumb: boolean): Promise<Buffer | null> {
   if (!isDbConfigured() || !MODEL_PHOTO.test(name)) return null;
   const db = await getDb();
