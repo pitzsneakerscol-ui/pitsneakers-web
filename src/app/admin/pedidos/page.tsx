@@ -16,7 +16,8 @@ import { siteConfig } from "@/config/site";
 import { btnPrimary, cardCls, inputCls, selectAutoCls } from "@/components/reseller/ui";
 import { CARRIERS, FULFILLMENT_CLS, FULFILLMENT_LABEL, FULFILLMENT_STEPS, LATE_HOURS, isLate, isToShip } from "@/lib/fulfillment-shared";
 import { CARRIER_LABEL, getCredits, isSkydropxConfigured } from "@/lib/skydropx";
-import { cancelOrderGuide, deleteArchivedOrders, deleteOrder, generateGuide, refreshGuide, removePhoto, saveFulfillment, savePayoutStatus, confirmSellerOrder, verifyOrder } from "./actions";
+import { cancelOrderGuide, deleteArchivedOrders, deleteOrder, generateGuide, refreshGuide, removePhoto, saveFulfillment, savePayoutStatus, saveShipping, confirmSellerOrder, verifyOrder } from "./actions";
+import ShippingFields from "@/components/ShippingFields";
 import PhotoPicker from "@/components/admin/PhotoPicker";
 import { MAX_PHOTOS, REQUIRED_CHECKS, VERIF_CHECKS, VERIF_RESULTS, isVerified } from "@/lib/verification-shared";
 import { sourceKey, sourceLabel } from "@/lib/attribution-shared";
@@ -124,7 +125,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
       ) : null}
       {ok ? (
         <p role="status" className="rounded-xl bg-emerald-100 px-4 py-3 text-sm font-semibold text-emerald-800">
-          Pedido <span className="font-mono">{ok}</span> {g === "1" ? "con guía generada: descarga la etiqueta, pégala al paquete y luego márcalo como despachado." : g === "2" ? "con la guía actualizada." : g === "3" ? "con la verificación guardada." : g === "4" ? "creado. Ya aparece abajo: los siguientes pasos y avisos los manejas desde ahí." : g === "8" ? "con la guía cancelada en Skydropx: ya puedes generarla de nuevo." : g === "5" ? "entregado: se archivó solo. Lo encuentras en “Archivados”." : g === "6" ? "con el pago al revendedor actualizado." : g === "7" ? "confirmado al revendedor: le llegó el aviso al panel y al celular con la dirección del punto de verificación." : "actualizado."}
+          Pedido <span className="font-mono">{ok}</span> {g === "1" ? "con guía generada: descarga la etiqueta, pégala al paquete y luego márcalo como despachado." : g === "2" ? "con la guía actualizada." : g === "3" ? "con la verificación guardada." : g === "4" ? "creado. Ya aparece abajo: los siguientes pasos y avisos los manejas desde ahí." : g === "9" ? "con los datos de envío guardados. Si ya tienes el código postal, abajo te sale el botón para generar la guía." : g === "8" ? "con la guía cancelada en Skydropx: ya puedes generarla de nuevo." : g === "5" ? "entregado: se archivó solo. Lo encuentras en “Archivados”." : g === "6" ? "con el pago al revendedor actualizado." : g === "7" ? "confirmado al revendedor: le llegó el aviso al panel y al celular con la dirección del punto de verificación." : "actualizado."}
           {s === "1" ? (m === "1" ? " También le mandamos el correo." : " No se pudo mandar el correo (sin correo registrado o sin configurar): el aviso del panel sí le llegó.") : m === "1" ? " Le avisamos al cliente por correo." : m === "0" ? " No se pudo enviar el correo al cliente: avísale por WhatsApp." : m === "sin" ? " Quedó sin correo del cliente: no se le mandó aviso. Pásale el enlace de seguimiento por el chat." : ""}
         </p>
       ) : null}
@@ -277,6 +278,26 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                     {o.shipDocument ? <span className="text-muted"> · CC {o.shipDocument}</span> : null}
                     {o.shipNotes ? <span className="block text-xs text-muted">Indicaciones: {o.shipNotes}</span> : null}
                   </p>
+                ) : null}
+
+                {isPaid && manualChannel(o.paymentMethod) && o.delivery !== "recogida" && !o.skyShipmentId && o.fulfillment !== "entregado" ? (
+                  <details className={`mt-3 rounded-lg border ${o.shipAddress ? "border-line" : "border-amber-400/70"}`}>
+                    <summary className={`cursor-pointer px-3 py-2 text-xs font-semibold uppercase tracking-wider ${o.shipAddress ? "text-muted" : ""}`}>
+                      {o.shipAddress ? "Cambiar los datos de envío" : "Agregar los datos de envío (para generar la guía)"}
+                    </summary>
+                    <form action={saveShipping} className="space-y-3 border-t border-line p-3">
+                      <input type="hidden" name="id" value={o.id} />
+                      <label className="block text-[11px] font-semibold uppercase tracking-wider text-muted">
+                        Celular de quien recibe
+                        <input name="phone" defaultValue={o.buyerPhone} inputMode="tel" required autoComplete="off" maxLength={20} placeholder="3001234567" className={`${inputCls} mt-1 block w-full normal-case tracking-normal sm:w-64`} />
+                      </label>
+                      <ShippingFields idPrefix={`env-${o.id}`} defaults={{ department: o.shipDepartment, city: o.buyerCity, address: o.shipAddress, complement: o.shipComplement, document: o.shipDocument, notes: o.shipNotes, postal: o.shipPostal }} />
+                      <div className="flex flex-wrap items-center gap-3">
+                        <button type="submit" className={btnPrimary}>Guardar datos de envío</button>
+                        <p className="text-xs text-muted">Al guardarlos aparece el botón para generar la guía de Skydropx. No se le avisa nada al cliente.</p>
+                      </div>
+                    </form>
+                  </details>
                 ) : null}
 
                 {isPaid && sky && o.shipAddress && o.delivery !== "recogida" && !o.skyShipmentId && o.fulfillment !== "entregado" && !(manualChannel(o.paymentMethod) && o.tracking) ? (

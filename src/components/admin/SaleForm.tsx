@@ -280,7 +280,7 @@ export default function SaleForm({ products }: { products: SaleProduct[] }) {
 
       <section className={`${cardCls} space-y-4 p-4 sm:p-5`}>
         <h2 className="text-sm font-semibold uppercase tracking-wider">3 · Datos de envío</h2>
-        <p className="text-xs text-muted">Déjalos de una vez y el pedido queda listo para la guía: en la lista te sale el botón <strong>Generar guía</strong> de Skydropx y la compras cuando quieras, sin volver a escribir nada. Si todavía no los tienes, déjalos vacíos: el pedido se crea igual y la guía la pones a mano.</p>
+        <p className="text-xs text-muted">Déjalos de una vez y el pedido queda listo para la guía: en la lista te sale el botón <strong>Generar guía</strong> de Skydropx y la compras cuando quieras, sin volver a escribir nada. Si todavía no los tienes, déjalos vacíos: el pedido se crea igual y los agregas después desde la lista.</p>
         <div className="grid gap-4 sm:grid-cols-2">
           <div><label className={labelCls} htmlFor="phone">Celular de quien recibe</label><input id="phone" name="phone" inputMode="tel" autoComplete="off" placeholder="3001234567" className={inputCls} /></div>
           <div><label className={labelCls} htmlFor="document">Cédula (opcional)</label><input id="document" name="document" inputMode="numeric" autoComplete="off" maxLength={14} className={inputCls} /></div>

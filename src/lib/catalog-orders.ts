@@ -379,6 +379,23 @@ export async function markManualPaid(id: number, method: string, step: "por_prep
   return getOrderById(id);
 }
 
+/**
+ * Guarda (o corrige) el celular y la dirección de entrega de un pedido. Solo mientras no tenga guía de Skydropx:
+ * con una guía comprada la dirección ya viaja en ella. Devuelve false si no se cambió nada.
+ */
+export async function saveOrderShipping(
+  id: number,
+  s: { phone: string; department: string; city: string; address: string; complement: string; document: string; notes: string; postal: string }
+): Promise<boolean> {
+  const db = await getDb();
+  const r = await db.execute({
+    sql: `UPDATE catalog_orders SET buyer_phone = ?, buyer_city = ?, ship_department = ?, ship_address = ?, ship_complement = ?, ship_document = ?, ship_notes = ?, ship_postal = ?
+          WHERE id = ? AND sky_shipment_id = ''`,
+    args: [s.phone, s.city, s.department, s.address, s.complement, s.document, s.notes, s.postal, id],
+  });
+  return r.rowsAffected > 0;
+}
+
 /** Marca que ya se mandaron los correos de un pedido pagado (evita duplicados si Wompi repite el evento). */
 export async function markEmailed(orderId: number): Promise<boolean> {
   const db = await getDb();

@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import type { CatalogOrder } from "@/lib/catalog-orders";
-import { addOrderPhoto, claimGuide, clearGuide, deleteOrderPhoto, deleteOrders, getOrderById, listOrders, orderPhotoIds, photoRoom, releaseGuide, saveGuide, markSellerConfirmed, saveVerification, setPayoutStatus, updateFulfillment } from "@/lib/catalog-orders";
+import { addOrderPhoto, claimGuide, clearGuide, deleteOrderPhoto, deleteOrders, getOrderById, listOrders, orderPhotoIds, photoRoom, releaseGuide, saveGuide, saveOrderShipping, markSellerConfirmed, saveVerification, setPayoutStatus, updateFulfillment } from "@/lib/catalog-orders";
 import { MAX_PHOTO_BYTES, isVerified, parseChecks, parseVerifResult } from "@/lib/verification-shared";
 import { createNotification } from "@/lib/notifications";
 import { verificationNotice } from "@/lib/verification-notice";
@@ -17,6 +17,7 @@ import { notifySellerPayout, pushOrderStep, type OrderPushStep } from "@/lib/pus
 import { isPayoutStatus, type PayoutStatus } from "@/lib/payout-shared";
 import { confirmOrderToSeller } from "@/lib/seller-confirm";
 import { manualChannel } from "@/lib/sale-shared";
+import { parseShipping } from "@/lib/shipping-shared";
 
 const text = (fd: FormData, key: string) => String(fd.get(key) ?? "");
 
@@ -156,6 +157,29 @@ export async function generateGuide(fd: FormData): Promise<void> {
   if (why) back(why);
   revalidatePath("/admin/pedidos");
   redirect(`/admin/pedidos?ok=${encodeURIComponent(order!.reference)}&g=1#${order!.reference}`);
+}
+
+/**
+ * Agrega o corrige los datos de envío de un pedido creado a mano (WhatsApp o Instagram), para poder generar su guía después.
+ * Los pedidos de la página ya traen la dirección que escribió el cliente al pagar: esos no se tocan aquí.
+ */
+export async function saveShipping(fd: FormData): Promise<void> {
+  await requireAdmin();
+  const order = await getOrderById(Number(fd.get("id")));
+  if (!order) back("No encontré ese pedido.");
+  const o = order!;
+  if (!manualChannel(o.paymentMethod)) back("La dirección solo se cambia aquí en los pedidos de WhatsApp o Instagram.");
+  if (o.skyShipmentId) back(`${o.reference} ya tiene una guía de Skydropx: cancélala primero para cambiar la dirección.`);
+
+  const phone = text(fd, "phone").replace(/\D/g, "").replace(/^57(?=\d{10}$)/, "");
+  if (!/^3\d{9}$/.test(phone)) back("Escribe el celular de quien recibe: 10 números y empieza por 3. La transportadora lo exige.");
+  const ship = parseShipping(fd);
+  if ("error" in ship) back(ship.error);
+  else if (!(await saveOrderShipping(o.id, { phone, ...ship.data }))) back("No se guardaron los datos de envío. Recarga la página e inténtalo de nuevo.");
+
+  revalidatePath("/admin/pedidos");
+  revalidatePath(`/pedido/${o.reference}`);
+  redirect(`/admin/pedidos?ok=${encodeURIComponent(o.reference)}&g=9#${o.reference}`);
 }
 
 /** Motivo por el que un pedido no se puede eliminar todavía (vacío si se puede). */
