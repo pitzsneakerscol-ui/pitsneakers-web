@@ -241,7 +241,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
               <li key={o.id} id={o.reference} className={`${cardCls} p-4 sm:p-5 ${late48 ? "ring-1 ring-accent/60" : ""}`}>
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="flex min-w-0 items-start gap-3">
-                    <input type="checkbox" name="ids" value={o.id} form="borrar-seleccion" data-paid={isPaid ? "1" : "0"} aria-label={`Seleccionar el pedido ${o.reference} para eliminarlo`} title="Seleccionar para eliminar" className="mt-1 h-4 w-4 shrink-0 accent-accent" />
+                    <input type="checkbox" name="ids" value={o.id} form="borrar-seleccion" data-paid={isPaid ? "1" : "0"} data-guide={o.skyShipmentId && o.skyShipmentId !== "pending" && o.labelUrl ? "1" : "0"} aria-label={`Seleccionar el pedido ${o.reference}`} title="Seleccionar (descargar guías o eliminar)" className="mt-1 h-4 w-4 shrink-0 accent-accent" />
                     <div className="min-w-0">
                       <p className="font-semibold">{o.brand} {o.productName}</p>
                       <p className="text-xs text-muted">
