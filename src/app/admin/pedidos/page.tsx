@@ -280,7 +280,8 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                   </p>
                 ) : null}
 
-                {isPaid && manualChannel(o.paymentMethod) && o.delivery !== "recogida" && !o.skyShipmentId && o.fulfillment !== "entregado" ? (
+                {/* Ya despachado o con una guía escrita a mano: la dirección ya no hace falta. */}
+                {isPaid && manualChannel(o.paymentMethod) && o.delivery !== "recogida" && !o.skyShipmentId && !o.tracking && !["despachado", "entregado"].includes(o.fulfillment) ? (
                   <details className={`mt-3 rounded-lg border ${o.shipAddress ? "border-line" : "border-amber-400/70"}`}>
                     <summary className={`cursor-pointer px-3 py-2 text-xs font-semibold uppercase tracking-wider ${o.shipAddress ? "text-muted" : ""}`}>
                       {o.shipAddress ? "Cambiar los datos de envío" : "Agregar los datos de envío (para generar la guía)"}
