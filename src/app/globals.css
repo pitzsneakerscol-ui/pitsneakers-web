@@ -173,17 +173,31 @@ body {
   animation: glow-pulse 3.2s ease-in-out infinite;
 }
 
-/* Franja de bandera a cuadros en movimiento */
+/* Franja de bandera a cuadros en movimiento: dos filas alternadas, para que se lea como bandera y no como cuadros sueltos
+   sobre una barra negra. El dibujo se repite cada 24px y cada ciclo avanza exactamente eso, así el movimiento no da saltos. */
 @keyframes checker-slide {
   to {
-    background-position: 40px 0;
+    transform: translateX(24px);
   }
 }
 .checker-strip {
-  height: 12px;
-  background: conic-gradient(#fff 25%, #0a0a0a 0 50%, #fff 0 75%, #0a0a0a 0) 0 0 / 24px 24px;
-  animation: checker-slide 1.4s linear infinite;
-  opacity: 0.9;
+  position: relative;
+  height: 24px;
+  overflow: hidden;
+  background: #0a0a0a;
+}
+.checker-strip::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 -24px;
+  background: conic-gradient(#f5f3ee 25%, #0a0a0a 0 50%, #f5f3ee 0 75%, #0a0a0a 0) 0 0 / 24px 24px;
+  animation: checker-slide 0.9s linear infinite;
+  will-change: transform;
+}
+@media (prefers-reduced-motion: reduce) {
+  .checker-strip::before {
+    animation: none;
+  }
 }
 
 /* Reveal al hacer scroll */
