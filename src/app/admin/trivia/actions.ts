@@ -8,6 +8,7 @@ import { isEmailConfigured, sendEmail } from "@/lib/email";
 import { fromLocalInput } from "@/lib/auction-shared";
 import { triviaAnnounceEmail } from "@/lib/trivia-emails";
 import { createQuickGame } from "@/lib/trivia";
+import { scheduleTriviaReminders } from "@/lib/trivia-reminders";
 import type { ActionState } from "@/lib/reseller-shared";
 
 const text = (fd: FormData, key: string, max: number): string => {
@@ -31,6 +32,7 @@ export async function saveGame(_prev: ActionState, fd: FormData): Promise<Action
   const seconds = num(fd, "seconds", 5, 60, 15);
   const gap = num(fd, "gap", 3, 30, 6);
   const prize = num(fd, "prize", 1000, 1_000_000, 10000);
+  const perfectPrize = num(fd, "perfect_prize", 0, 1_000_000, 0);
   const maxWinners = num(fd, "max_winners", 0, 500, 10);
   const minCorrect = num(fd, "min_correct", 0, 100, 0);
   const published = fd.get("published") === "1" ? 1 : 0;
@@ -39,9 +41,9 @@ export async function saveGame(_prev: ActionState, fd: FormData): Promise<Action
   if (id) {
     const cur = await db.execute({ sql: "SELECT finalized FROM trivia_games WHERE id = ?", args: [id] });
     if (cur.rows[0] && Number(cur.rows[0].finalized) === 1) return { error: "Este juego ya terminó y se repartieron los premios. Crea uno nuevo." };
-    await db.execute({ sql: "UPDATE trivia_games SET title=?, starts_at=?, seconds=?, gap=?, prize=?, max_winners=?, min_correct=?, published=? WHERE id=?", args: [title, startsAt, seconds, gap, prize, maxWinners, minCorrect, published, id] });
+    await db.execute({ sql: "UPDATE trivia_games SET title=?, starts_at=?, seconds=?, gap=?, prize=?, perfect_prize=?, max_winners=?, min_correct=?, published=? WHERE id=?", args: [title, startsAt, seconds, gap, prize, perfectPrize, maxWinners, minCorrect, published, id] });
   } else {
-    await db.execute({ sql: "INSERT INTO trivia_games (title, starts_at, seconds, gap, prize, max_winners, min_correct, published, created_at) VALUES (?,?,?,?,?,?,?,?,?)", args: [title, startsAt, seconds, gap, prize, maxWinners, minCorrect, published, Date.now()] });
+    await db.execute({ sql: "INSERT INTO trivia_games (title, starts_at, seconds, gap, prize, perfect_prize, max_winners, min_correct, published, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)", args: [title, startsAt, seconds, gap, prize, perfectPrize, maxWinners, minCorrect, published, Date.now()] });
   }
   refresh();
   return { ok: true, message: "Juego guardado." };
@@ -109,7 +111,7 @@ export async function announceTrivia(_prev: ActionState, fd: FormData): Promise<
   const questions = Number(n.rows[0].n);
   if (questions === 0) return { error: "Agrega preguntas antes de avisar." };
   const { subject, body } = triviaAnnounceEmail({ title: String(row.title), startsAt: Number(row.starts_at), prize: Number(row.prize), questions });
-  const pending = await db.execute({ sql: "SELECT id, email FROM waitlist WHERE trivia_announced != ? ORDER BY id LIMIT 40", args: [id] });
+  const pending = await db.execute({ sql: "SELECT id, email FROM waitlist WHERE trivia_announced != ? AND mail_off = 0 ORDER BY id LIMIT 40", args: [id] });
   if (pending.rows.length === 0) return { ok: true, message: "Todos los inscritos ya fueron avisados." };
   let sent = 0, failed = 0;
   for (const r of pending.rows) {
@@ -117,7 +119,7 @@ export async function announceTrivia(_prev: ActionState, fd: FormData): Promise<
     if (res.ok) { sent++; await db.execute({ sql: "UPDATE waitlist SET trivia_announced = ? WHERE id = ?", args: [id, Number(r.id)] }); } else failed++;
     await new Promise((resolve) => setTimeout(resolve, 600));
   }
-  const left = Number((await db.execute({ sql: "SELECT COUNT(*) AS n FROM waitlist WHERE trivia_announced != ?", args: [id] })).rows[0].n);
+  const left = Number((await db.execute({ sql: "SELECT COUNT(*) AS n FROM waitlist WHERE trivia_announced != ? AND mail_off = 0", args: [id] })).rows[0].n);
   refresh();
   return { ok: failed === 0, message: `Enviados: ${sent}${failed ? ` · fallidos: ${failed}` : ""}.${left > 0 ? ` Faltan ${left}: pulsa de nuevo.` : " Ya están todos avisados."}`, ...(failed ? { error: "Algunos correos fallaron; vuelve a intentar." } : {}) };
 }
@@ -139,4 +141,14 @@ export async function launchNow(_prev: ActionState, fd: FormData): Promise<Actio
   }
   refresh();
   redirect(`/admin/trivia?juego=${id}`);
+}
+
+/** Respaldo manual: deja programados ya los correos de la trivia automática de hoy (lo mismo que hace sola la tarea programada). */
+export async function scheduleRemindersNow(): Promise<ActionState> {
+  await requireAdmin();
+  const r = await scheduleTriviaReminders({ budgetMs: 45_000 });
+  refresh();
+  if (r.skipped) return { error: r.skipped };
+  const msg = `Quedaron programados ${r.mails} correos para ${r.people} inscritos.${r.left > 0 ? ` Faltan ${r.left}: pulsa de nuevo.` : ""}`;
+  return r.error ? { error: `${msg} Resend respondió: ${r.error}` } : { ok: true, message: msg };
 }

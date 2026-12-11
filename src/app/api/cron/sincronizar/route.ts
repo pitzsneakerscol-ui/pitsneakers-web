@@ -4,9 +4,10 @@ import { notifyInventory } from "@/lib/seller-notify";
 import { ensureWeeklyGame } from "@/lib/trivia";
 import { syncTracking } from "@/lib/tracking-sync";
 import { pushTriviaReminder } from "@/lib/push-events";
+import { scheduleTriviaReminders } from "@/lib/trivia-reminders";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 /**
  * Tarea programada (Vercel Cron, ver vercel.json): carga en cada cuenta de vendedor los pares del catálogo que llevan su
@@ -22,6 +23,8 @@ export async function GET(request: Request) {
   if (!isDbConfigured()) return Response.json({ ok: false, error: "Base de datos sin configurar." }, { status: 503 });
 
   await ensureWeeklyGame();
+  // Correos de la trivia de hoy (10:30 y 11:00): quedan programados en Resend. La tarea /api/cron/trivia lo hace antes; esta es el respaldo.
+  const triviaMails = await scheduleTriviaReminders({ budgetMs: 30_000 }).catch(() => null);
   const { added, sellers, waiting, notices } = await runSync();
   let sent = 0;
   let noEmail = 0;
@@ -36,5 +39,5 @@ export async function GET(request: Request) {
   const rastreo = await syncTracking({ staleMs: 60 * 60_000, limit: 40 }).catch(() => null);
   // Aviso en la app de que la trivia es hoy (una sola vez por juego).
   const triviaPush = await pushTriviaReminder();
-  return Response.json({ ok: true, avisosTrivia: triviaPush, pares: added, vendedores: sellers, esperandoCuenta: waiting.length, correos: { enviados: sent, sinCorreo: noEmail, fallidos: failed }, rastreo });
+  return Response.json({ ok: true, avisosTrivia: triviaPush, correosTrivia: triviaMails, pares: added, vendedores: sellers, esperandoCuenta: waiting.length, correos: { enviados: sent, sinCorreo: noEmail, fallidos: failed }, rastreo });
 }

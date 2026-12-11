@@ -599,11 +599,22 @@ const ADDED_COLUMNS: Record<string, [string, string][]> = {
     ["auction_reminded", "INTEGER NOT NULL DEFAULT 0"],
     // 1 = el dueño le quitó el derecho a pujar (pujas falsas).
     ["bid_blocked", "INTEGER NOT NULL DEFAULT 0"],
+    // Id de la trivia automática cuyos correos de aviso ya quedaron programados para esta persona (0 = ninguna).
+    ["trivia_reminded", "INTEGER NOT NULL DEFAULT 0"],
+    // 1 = pidió no recibir más correos de avisos (su enlace de baja usa mail_token).
+    ["mail_off", "INTEGER NOT NULL DEFAULT 0"],
+    ["mail_token", "TEXT NOT NULL DEFAULT ''"],
   ],
   trivia_questions: [["bank_key", "TEXT NOT NULL DEFAULT ''"]],
   // Celulares de la app: comprador con cuenta al que pertenece el aviso (0/NULL = ninguno). Y trivia cuyo aviso push ya salió.
   devices: [["buyer_id", "INTEGER"]],
-  trivia_games: [["push_sent", "INTEGER NOT NULL DEFAULT 0"]],
+  trivia_games: [
+    ["push_sent", "INTEGER NOT NULL DEFAULT 0"],
+    // Crédito para quien acierta todas (0 = el mismo premio de los demás ganadores).
+    ["perfect_prize", "INTEGER NOT NULL DEFAULT 0"],
+    // 1 = la creó sola la trivia semanal: es la única a la que se le programan los correos de aviso.
+    ["auto", "INTEGER NOT NULL DEFAULT 0"],
+  ],
   catalog_orders: [
     ["credit_code", "TEXT NOT NULL DEFAULT ''"],
     ["discount", "INTEGER NOT NULL DEFAULT 0"],

@@ -8,7 +8,9 @@ import { formatPrice } from "@/lib/format";
 import { isEmailConfigured } from "@/lib/email";
 import { siteConfig } from "@/config/site";
 import { btnGhost, cardCls } from "@/components/reseller/ui";
-import { AnnounceTriviaForm, GameForm, LaunchNowForm, QuestionForm } from "@/components/admin/TriviaForms";
+import { AnnounceTriviaForm, GameForm, LaunchNowForm, QuestionForm, ScheduleRemindersForm } from "@/components/admin/TriviaForms";
+import { nextAutoGame, reminderCounts } from "@/lib/trivia-reminders";
+import { weeklyTrivia } from "@/config/trivia";
 import { deleteGame, deleteQuestion } from "@/app/admin/trivia/actions";
 
 export const metadata: Metadata = { title: "Trivia" };
@@ -23,11 +25,11 @@ export default async function TriviaAdminPage({ searchParams }: { searchParams: 
 
   let questions: { id: number; text: string; options: string[]; correct: number }[] = [];
   let players = 0;
-  let winners: { email: string; code: string; used: boolean }[] = [];
+  let winners: { email: string; code: string; used: boolean; amount: number }[] = [];
   let ranking: { email: string; correct: number; ms: number; answered: number }[] = [];
   const loadWinners = async (gameId: number) => {
-    const w = await db.execute({ sql: "SELECT c.code, c.used_at, w.email FROM credit_codes c JOIN waitlist w ON w.id = c.waitlist_id WHERE c.game_id = ? ORDER BY c.id", args: [gameId] });
-    return w.rows.map((x) => ({ email: String(x.email), code: String(x.code), used: x.used_at !== null }));
+    const w = await db.execute({ sql: "SELECT c.code, c.amount, c.used_at, w.email FROM credit_codes c JOIN waitlist w ON w.id = c.waitlist_id WHERE c.game_id = ? ORDER BY c.amount DESC, c.id", args: [gameId] });
+    return w.rows.map((x) => ({ email: String(x.email), code: String(x.code), used: x.used_at !== null, amount: Number(x.amount) }));
   };
   if (sel) {
     const q = await db.execute({ sql: "SELECT id, text, options, correct FROM trivia_questions WHERE game_id = ? ORDER BY position, id", args: [Number(sel.id)] });
@@ -45,7 +47,12 @@ export default async function TriviaAdminPage({ searchParams }: { searchParams: 
     });
     ranking = rk.rows.map((x) => ({ email: String(x.email), correct: Number(x.c), ms: Number(x.t), answered: Number(x.n) }));
   }
-  const pendingAnnounce = sel ? Number((await db.execute({ sql: "SELECT COUNT(*) AS n FROM waitlist WHERE trivia_announced != ?", args: [Number(sel.id)] })).rows[0].n) : 0;
+  const pendingAnnounce = sel ? Number((await db.execute({ sql: "SELECT COUNT(*) AS n FROM waitlist WHERE trivia_announced != ? AND mail_off = 0", args: [Number(sel.id)] })).rows[0].n) : 0;
+  // Trivia automática que sigue y cómo van sus correos de aviso.
+  const auto = await nextAutoGame(now);
+  const autoMails = auto ? await reminderCounts(auto.id) : null;
+  const autoToday = auto ? auto.startsAt - now <= 12 * 60 * 60 * 1000 : false;
+  const hhmm = (ms: number) => new Date(ms).toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit", timeZone: "America/Bogota" });
 
   const timing = sel ? { startsAt: Number(sel.starts_at), seconds: Number(sel.seconds), gap: Number(sel.gap), total: questions.length } : null;
   const phase = timing && questions.length ? phaseAt(timing, now).phase : null;
@@ -63,6 +70,28 @@ export default async function TriviaAdminPage({ searchParams }: { searchParams: 
         </div>
         <Link href="/admin/trivia?nuevo=1" className={btnGhost}>+ Nuevo juego</Link>
       </header>
+
+      <section className={`${cardCls} p-5 sm:p-6`}>
+        <h2 className="mb-1 font-display text-2xl tracking-wide">🗓️ Trivia automática de cada semana</h2>
+        {auto && autoMails ? (
+          <div className="space-y-3 text-sm">
+            <p>
+              <strong>{auto.title}</strong>: {formatWhen(auto.doorsAt)} abre la sala y la primera pregunta sale a las {hhmm(auto.startsAt)}. {auto.questions} preguntas fáciles. Premio {formatPrice(auto.prize)}
+              {auto.perfectPrize > auto.prize ? <>; quien acierte todas se lleva {formatPrice(auto.perfectPrize)}</> : null}
+              {auto.maxWinners > 0 ? ` (máximo ${auto.maxWinners} ganadores)` : ""}. <Link className="underline" href={`/admin/trivia?juego=${auto.id}`}>Ver las preguntas</Link>
+            </p>
+            <p className="text-muted">
+              Correos automáticos a los inscritos: uno a las {hhmm(auto.doorsAt - weeklyTrivia.remindBefore * 60_000)} y otro a las {hhmm(auto.doorsAt)}. Se programan solos esa misma mañana.{" "}
+              {autoMails.done > 0 ? `Ya programados para ${autoMails.done} inscritos${autoMails.left > 0 ? `; faltan ${autoMails.left}` : ""}.` : `Hoy recibirían el aviso ${autoMails.left} inscritos.`}
+              {autoMails.off > 0 ? ` ${autoMails.off} pidieron no recibir correos.` : ""}
+              {isEmailConfigured() ? "" : " El envío de correos no está configurado."}
+            </p>
+            {autoToday && <ScheduleRemindersForm left={autoMails.left} />}
+          </div>
+        ) : (
+          <p className="text-sm text-muted">No hay trivia automática pendiente{process.env.TRIVIA_AUTO === "0" ? " (está en pausa con TRIVIA_AUTO=0)" : ""}.</p>
+        )}
+      </section>
 
       <section className={`${cardCls} p-5 sm:p-6`}>
         <h2 className="mb-1 font-display text-2xl tracking-wide">⚡ Lanzar una trivia ahora</h2>
@@ -91,6 +120,7 @@ export default async function TriviaAdminPage({ searchParams }: { searchParams: 
             seconds: sel ? Number(sel.seconds) : 15,
             gap: sel ? Number(sel.gap) : 6,
             prize: sel ? Number(sel.prize) : 10000,
+            perfectPrize: sel ? Number(sel.perfect_prize ?? 0) : 0,
             maxWinners: sel ? Number(sel.max_winners) : 10,
             minCorrect: sel ? Number(sel.min_correct) : 0,
             published: sel ? Number(sel.published) === 1 : false,
@@ -153,15 +183,16 @@ export default async function TriviaAdminPage({ searchParams }: { searchParams: 
 
           {winners.length > 0 && (
             <section className={`${cardCls} overflow-x-auto p-5 sm:p-6`}>
-              <h2 className="mb-3 font-display text-2xl tracking-wide">Ganadores ({winners.length}) · {formatPrice(Number(sel.prize))} c/u</h2>
+              <h2 className="mb-3 font-display text-2xl tracking-wide">Ganadores ({winners.length}) · {formatPrice(winners.reduce((s, w) => s + w.amount, 0))} en créditos</h2>
               <table className="w-full min-w-[26rem] text-left text-sm">
                 <thead className="text-[11px] uppercase tracking-wider text-muted">
-                  <tr><th className="py-2 pr-3 font-semibold">Correo</th><th className="px-3 py-2 font-semibold">Código</th><th className="px-3 py-2 font-semibold">Estado</th></tr>
+                  <tr><th className="py-2 pr-3 font-semibold">Correo</th><th className="px-3 py-2 font-semibold">Crédito</th><th className="px-3 py-2 font-semibold">Código</th><th className="px-3 py-2 font-semibold">Estado</th></tr>
                 </thead>
                 <tbody>
                   {winners.map((w) => (
                     <tr key={w.code} className="border-t border-line">
                       <td className="py-2 pr-3">{w.email}</td>
+                      <td className="px-3 py-2 tabular-nums">{formatPrice(w.amount)}</td>
                       <td className="px-3 py-2 font-mono text-xs">{w.code}</td>
                       <td className="px-3 py-2 text-muted">{w.used ? "Usado" : "Sin usar"}</td>
                     </tr>

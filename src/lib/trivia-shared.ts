@@ -38,6 +38,8 @@ export interface TriviaGameView extends GameTiming {
   id: number;
   title: string;
   prize: number;
+  /** crédito para quien acierta todas (0 = igual al premio) */
+  perfectPrize: number;
   maxWinners: number;
 }
 
@@ -54,6 +56,8 @@ export interface TriviaResult {
   rank: number | null;
   winner: boolean;
   code: string | null;
+  /** valor del crédito que ganó (null si no ganó) */
+  amount: number | null;
   top: { who: string; correct: number; seconds: number }[];
 }
 

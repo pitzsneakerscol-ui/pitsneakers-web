@@ -5,8 +5,9 @@ import { isEmailConfigured, sendEmail } from "@/lib/email";
 import { maskEmail } from "@/lib/auction-shared";
 import { phaseAt, endsAt, openAt, type GameTiming, type TriviaGameView, type TriviaQuestionView, type TriviaResult, type TriviaState } from "@/lib/trivia-shared";
 import { creditWinnerEmail } from "@/lib/trivia-emails";
-import { weeklyTrivia as W } from "@/config/trivia";
-import { TRIVIA_BANK } from "@/data/trivia-bank";
+import { retiredWeeklyTitles, weeklyTrivia as W } from "@/config/trivia";
+import { TRIVIA_BANK, TRIVIA_EASY, type BankQuestion } from "@/data/trivia-bank";
+import { houseQuestions } from "@/lib/trivia-house";
 
 /** Hora del servidor (las páginas no pueden llamar Date.now() directamente al renderizar). */
 export const triviaNow = (): number => Date.now();
@@ -18,6 +19,7 @@ const toView = (r: Record<string, unknown>, total: number): TriviaGameView => ({
   seconds: Number(r.seconds),
   gap: Number(r.gap),
   prize: Number(r.prize),
+  perfectPrize: Number(r.perfect_prize ?? 0),
   maxWinners: Number(r.max_winners),
   total,
 });
@@ -37,13 +39,13 @@ const dayInfo = (ms: number): { date: string; weekday: number } => {
   return { date: `${parts.year}-${parts.month}-${parts.day}`, weekday: wd };
 };
 
-/** Próximo jueves a las 11:00 (hora de Colombia) cuyo juego todavía no ha terminado. */
+/** Próxima trivia semanal que todavía no ha terminado: la hora de la primera pregunta (la sala abre `warmup` minutos antes). */
 export function nextWeeklyStart(now: number): number {
   const duration = (W.seconds + W.gap) * W.questions * 1000;
   for (let k = 0; k <= 8; k++) {
     const { date, weekday } = dayInfo(now + k * 86_400_000);
     if (weekday !== W.weekday) continue;
-    const start = Date.parse(`${date}T${String(W.hour).padStart(2, "0")}:${String(W.minute).padStart(2, "0")}:00-05:00`);
+    const start = Date.parse(`${date}T${String(W.hour).padStart(2, "0")}:${String(W.minute).padStart(2, "0")}:00-05:00`) + W.warmup * 60_000;
     if (start + duration > now) return start;
   }
   return now + 7 * 86_400_000;
@@ -66,7 +68,7 @@ function shuffled<T>(arr: T[]): T[] {
 
 let lastEnsure = 0;
 
-/** Crea sola la trivia del próximo jueves (con preguntas del banco que no se hayan usado hace poco). Se llama al abrir la trivia, el panel y la tarea diaria. */
+/** Crea sola la próxima trivia semanal (con preguntas fáciles que no se hayan usado hace poco). Se llama al abrir la trivia, el panel y la tarea diaria. */
 export async function ensureWeeklyGame(): Promise<void> {
   if (process.env.TRIVIA_AUTO === "0") return;
   const now = Date.now();
@@ -75,40 +77,62 @@ export async function ensureWeeklyGame(): Promise<void> {
   try {
     const db = await getDb();
     const start = nextWeeklyStart(now);
+    // Si cambió el día de la trivia, la que había quedado creada para el horario viejo se retira (solo si no ha empezado y nadie jugó).
+    if (retiredWeeklyTitles.length) {
+      const marks = retiredWeeklyTitles.map(() => "?").join(",");
+      const old = await db.execute({
+        sql: `SELECT id FROM trivia_games WHERE title IN (${marks}) AND auto = 0 AND finalized = 0 AND starts_at > ? AND starts_at != ?
+              AND id NOT IN (SELECT DISTINCT game_id FROM trivia_answers)`,
+        args: [...retiredWeeklyTitles, now, start],
+      });
+      for (const o of old.rows) {
+        await db.execute({ sql: "DELETE FROM trivia_questions WHERE game_id = ?", args: [Number(o.id)] });
+        await db.execute({ sql: "DELETE FROM trivia_games WHERE id = ?", args: [Number(o.id)] });
+        console.log(`[trivia] se retiró la trivia automática del horario anterior (juego ${Number(o.id)})`);
+      }
+    }
     const ins = await db.execute({
-      sql: "INSERT OR IGNORE INTO trivia_games (title, starts_at, seconds, gap, prize, max_winners, min_correct, published, created_at) VALUES (?,?,?,?,?,?,?,1,?)",
-      args: [W.title, start, W.seconds, W.gap, W.prize, W.maxWinners, W.minCorrect, now],
+      sql: "INSERT OR IGNORE INTO trivia_games (title, starts_at, seconds, gap, prize, perfect_prize, max_winners, min_correct, published, auto, created_at) VALUES (?,?,?,?,?,?,?,?,1,1,?)",
+      args: [W.title, start, W.seconds, W.gap, W.prize, W.perfectPrize, W.maxWinners, W.minCorrect, now],
     });
     if (ins.rowsAffected === 0) return;
-    await fillFromBank(Number(ins.lastInsertRowid), W.questions);
+    const house = Math.min(W.houseQuestions, W.questions);
+    await fillFromBank(Number(ins.lastInsertRowid), [
+      { pool: await houseQuestions(), count: house },
+      { pool: TRIVIA_EASY, count: W.questions - house },
+    ]);
   } catch (e) {
     console.error("[trivia] no se pudo crear la trivia semanal:", e);
   }
 }
 
-/** Pone en un juego preguntas del banco que no se hayan usado hace poco (si el banco se agota, reutiliza las más viejas). */
-async function fillFromBank(gameId: number, count: number): Promise<void> {
+/**
+ * Pone en un juego preguntas que no se hayan usado hace poco: de cada grupo saca las que se piden (si un grupo se agota,
+ * reutiliza primero las que se usaron hace más tiempo). Al final se mezclan todas.
+ */
+async function fillFromBank(gameId: number, parts: { pool: BankQuestion[]; count: number }[]): Promise<void> {
   const db = await getDb();
-  {
-    const used = await db.execute("SELECT bank_key FROM trivia_questions WHERE bank_key != '' ORDER BY id DESC LIMIT 400");
-    const recency = [...new Set(used.rows.map((r) => String(r.bank_key)))]; // más recientes primero
-    const bank = TRIVIA_BANK.map((q) => ({ q, key: hashKey(q[0]) }));
+  const used = await db.execute("SELECT bank_key FROM trivia_questions WHERE bank_key != '' ORDER BY id DESC LIMIT 600");
+  const recency = [...new Set(used.rows.map((r) => String(r.bank_key)))]; // más recientes primero
+  const picked: { q: BankQuestion; key: string }[] = [];
+  for (const part of parts) {
+    const taken = new Set(picked.map((p) => p.key));
+    const bank = part.pool.map((q) => ({ q, key: hashKey(q[0]) })).filter((b) => !taken.has(b.key));
     const fresh = bank.filter((b) => !recency.includes(b.key));
-    // Si el banco se agota, se reutilizan primero las preguntas que se usaron hace más tiempo.
     const oldFirst = bank.filter((b) => recency.includes(b.key)).sort((a, b) => recency.indexOf(b.key) - recency.indexOf(a.key));
-    const picked = [...shuffled(fresh), ...oldFirst].slice(0, count);
-    let position = 0;
-    for (const { q, key } of shuffled(picked)) {
-      const options = shuffled([q[1], ...q[2]]);
-      await db.execute({
-        sql: "INSERT INTO trivia_questions (game_id, position, text, options, correct, bank_key) VALUES (?,?,?,?,?,?)",
-        args: [gameId, position++, q[0], JSON.stringify(options), options.indexOf(q[1]), key],
-      });
-    }
+    picked.push(...[...shuffled(fresh), ...oldFirst].slice(0, Math.max(0, part.count)));
+  }
+  let position = 0;
+  for (const { q, key } of shuffled(picked)) {
+    const options = shuffled([q[1], ...q[2]]);
+    await db.execute({
+      sql: "INSERT INTO trivia_questions (game_id, position, text, options, correct, bank_key) VALUES (?,?,?,?,?,?)",
+      args: [gameId, position++, q[0], JSON.stringify(options), options.indexOf(q[1]), key],
+    });
   }
 }
 
-/** Crea un juego que empieza en unos minutos, con preguntas del banco. Para lanzar una trivia "ahora" sin esperar al jueves. */
+/** Crea un juego que empieza en unos minutos, con preguntas del banco. Para lanzar una trivia "ahora" sin esperar a la semanal. */
 export async function createQuickGame(opts: { title: string; inMinutes: number; count: number; seconds: number }): Promise<number> {
   const db = await getDb();
   const now = Date.now();
@@ -118,7 +142,7 @@ export async function createQuickGame(opts: { title: string; inMinutes: number; 
     args: [opts.title, now + Math.max(1, opts.inMinutes) * 60_000, opts.seconds, W.gap, W.prize, W.maxWinners, Math.min(W.minCorrect, count), now],
   });
   const gameId = Number(ins.lastInsertRowid);
-  await fillFromBank(gameId, count);
+  await fillFromBank(gameId, [{ pool: TRIVIA_BANK, count }]);
   return gameId;
 }
 
@@ -175,14 +199,18 @@ export async function finalizeGame(gameId: number): Promise<void> {
   const cap = Number(row.max_winners);
   if (cap > 0) ranked = ranked.slice(0, cap);
 
+  const perfectPrize = Number(row.perfect_prize ?? 0);
   for (const w of ranked) {
     const code = newCode();
-    await db.execute({ sql: "INSERT INTO credit_codes (code, amount, waitlist_id, game_id, created_at) VALUES (?, ?, ?, ?, ?)", args: [code, Number(row.prize), w.id, gameId, Date.now()] });
+    // Quien acierta todas se lleva el bono (en vez del premio normal), si el juego tiene uno.
+    const perfect = perfectPrize > 0 && total > 0 && w.c >= total;
+    const amount = perfect ? perfectPrize : Number(row.prize);
+    await db.execute({ sql: "INSERT INTO credit_codes (code, amount, waitlist_id, game_id, created_at) VALUES (?, ?, ?, ?, ?)", args: [code, amount, w.id, gameId, Date.now()] });
     if (isEmailConfigured()) {
       const e = await db.execute({ sql: "SELECT email FROM waitlist WHERE id = ?", args: [w.id] });
       const to = e.rows[0] ? String(e.rows[0].email) : "";
       if (to) {
-        const { subject, body } = creditWinnerEmail({ code, amount: Number(row.prize), title: String(row.title) });
+        const { subject, body } = creditWinnerEmail({ code, amount, title: String(row.title), perfect });
         void sendEmail({ to, subject, body }).catch(() => undefined);
       }
     }
@@ -204,7 +232,7 @@ async function resultFor(game: TriviaGameView & { minCorrect: number }, waitlist
     .sort((a, b) => b.c - a.c || a.t - b.t);
   const mineIdx = ranked.findIndex((x) => x.id === waitlistId);
   const mine = mineIdx >= 0 ? ranked[mineIdx] : null;
-  const codeRow = await db.execute({ sql: "SELECT code FROM credit_codes WHERE game_id = ? AND waitlist_id = ?", args: [game.id, waitlistId] });
+  const codeRow = await db.execute({ sql: "SELECT code, amount FROM credit_codes WHERE game_id = ? AND waitlist_id = ?", args: [game.id, waitlistId] });
   return {
     correct: mine?.c ?? 0,
     total,
@@ -212,6 +240,7 @@ async function resultFor(game: TriviaGameView & { minCorrect: number }, waitlist
     rank: mineIdx >= 0 ? mineIdx + 1 : null,
     winner: codeRow.rows.length > 0,
     code: codeRow.rows[0] ? String(codeRow.rows[0].code) : null,
+    amount: codeRow.rows[0] ? Number(codeRow.rows[0].amount) : null,
     top: ranked.slice(0, 10).map((x) => ({ who: x.who, correct: x.c, seconds: Math.round(x.t / 100) / 10 })),
   };
 }
@@ -225,7 +254,7 @@ export async function getState(waitlistId: number): Promise<TriviaState> {
   const timing: GameTiming = game;
   const ph = phaseAt(timing, now);
   const db = await getDb();
-  const base: TriviaState = { ...empty, game: { id: game.id, title: game.title, startsAt: game.startsAt, seconds: game.seconds, gap: game.gap, prize: game.prize, maxWinners: game.maxWinners, total: game.total }, phase: ph.phase, index: ph.index, until: ph.until };
+  const base: TriviaState = { ...empty, game: { id: game.id, title: game.title, startsAt: game.startsAt, seconds: game.seconds, gap: game.gap, prize: game.prize, perfectPrize: game.perfectPrize, maxWinners: game.maxWinners, total: game.total }, phase: ph.phase, index: ph.index, until: ph.until };
 
   // Aciertos en preguntas ya cerradas.
   const closedIdx = ph.phase === "open" ? ph.index : ph.phase === "reveal" ? ph.index + 1 : ph.phase === "ended" ? game.total : 0;

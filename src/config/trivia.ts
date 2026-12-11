@@ -1,21 +1,33 @@
-// Trivia semanal automática. La página crea sola el juego de cada jueves con preguntas del banco (src/data/trivia-bank.ts).
-// Para pausarla sin tocar código: variable de entorno TRIVIA_AUTO=0 en Vercel.
+// Trivia semanal automática. La página crea sola el juego de cada domingo con preguntas fáciles del banco
+// (src/data/trivia-bank.ts) y de Pitsneakers (src/lib/trivia-house.ts), y programa los dos correos de aviso.
+// Para pausarla sin tocar código (juego y correos): variable de entorno TRIVIA_AUTO=0 en Vercel.
 export const weeklyTrivia = {
   /** día de la semana: 0 = domingo … 4 = jueves */
-  weekday: 4,
-  /** hora de inicio, hora de Colombia (24 h) */
+  weekday: 0,
+  /** hora a la que abre la sala (la que se anuncia), hora de Colombia (24 h) */
   hour: 11,
   minute: 0,
-  title: "Trivia del jueves",
+  /** minutos entre que abre la sala y sale la primera pregunta: el correo de "ya abrió" alcanza a llegar */
+  warmup: 5,
+  /** minutos antes de abrir en que sale el primer correo */
+  remindBefore: 30,
+  title: "Trivia del domingo",
   questions: 10,
+  /** cuántas de esas preguntas son sobre Pitsneakers */
+  houseQuestions: 2,
   /** segundos que dura cada pregunta abierta */
   seconds: 15,
   /** segundos entre preguntas (se muestra la respuesta) */
   gap: 6,
   /** crédito para quien gane, en pesos */
-  prize: 10000,
+  prize: 20000,
+  /** crédito para quien acierte todas (en vez del premio normal) */
+  perfectPrize: 50000,
   /** máximo de ganadores por juego (0 = sin tope) */
   maxWinners: 10,
   /** aciertos mínimos para ganar (0 = todas) */
   minCorrect: 8,
 };
+
+/** Títulos de trivias automáticas de horarios anteriores: si quedó una creada sin empezar, se retira sola. */
+export const retiredWeeklyTitles = ["Trivia del jueves"];

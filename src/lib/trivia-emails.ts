@@ -5,13 +5,15 @@ import { formatWhen } from "@/lib/auction-shared";
 const url = () => `${siteConfig.siteUrl.replace(/\/$/, "")}/trivia`;
 
 /** Correo al ganador con su código de crédito. */
-export function creditWinnerEmail(o: { code: string; amount: number; title: string }): { subject: string; body: string } {
+export function creditWinnerEmail(o: { code: string; amount: number; title: string; perfect?: boolean }): { subject: string; body: string } {
   return {
     subject: `Ganaste ${formatPrice(o.amount)} de crédito en Pitsneakers 🏆`,
     body: [
-      "# ¡Ganaste ==la trivia==!",
+      o.perfect ? "# ¡Acertaste ==todas==!" : "# ¡Ganaste ==la trivia==!",
       "",
-      `Respondiste mejor que todos en **${o.title}** y te ganaste **${formatPrice(o.amount)}** para tu próxima compra.`,
+      o.perfect
+        ? `No fallaste ni una en **${o.title}** y te llevas el bono de **${formatPrice(o.amount)}** para tu próxima compra.`
+        : `Quedaste entre los mejores de **${o.title}** y te ganaste **${formatPrice(o.amount)}** para tu próxima compra.`,
       "",
       `> **Tu código:** ==${o.code}==`,
       `> Valor: ${formatPrice(o.amount)} de descuento. Es personal: úsalo con este mismo correo.`,
@@ -39,6 +41,84 @@ export function triviaAnnounceEmail(o: { title: string; startsAt: number; prize:
       "",
       "- Entra con tu correo y tu **pase personal** unos minutos antes.",
       "- Cada pregunta tiene pocos segundos: responde rápido, el tiempo cuenta para el desempate.",
+      "",
+      `[boton: Entrar a la trivia | ${url()}]`,
+      "",
+      "**Equipo Pitsneakers**",
+    ].join("\n"),
+  };
+}
+
+const clock = (ms: number) => new Date(ms).toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit", timeZone: "America/Bogota" });
+
+export interface ReminderInfo {
+  title: string;
+  /** hora en que abre la sala (la que se anuncia) */
+  doorsAt: number;
+  /** hora de la primera pregunta */
+  startsAt: number;
+  prize: number;
+  perfectPrize: number;
+  questions: number;
+  seconds: number;
+  minCorrect: number;
+  maxWinners: number;
+  /** pase personal de quien recibe el correo */
+  pass: string;
+}
+
+const prizeLines = (o: ReminderInfo): string[] => {
+  const need = o.minCorrect > 0 ? Math.min(o.minCorrect, o.questions) : o.questions;
+  const cap = o.maxWinners > 0 ? ` Ganan los ${o.maxWinners} mejores puntajes; si hay empate, gana quien respondió más rápido.` : "";
+  if (o.perfectPrize > o.prize && need < o.questions) {
+    return [
+      `> **Si aciertas las ${o.questions}:** bono de ${formatPrice(o.perfectPrize)} para comprar en Pitsneakers.`,
+      `> **Con ${need === o.questions - 1 ? need : need === o.questions - 2 ? `${need} o ${need + 1}` : `${need} a ${o.questions - 1}`} aciertos:** ${formatPrice(o.prize)} de crédito.${cap}`,
+    ];
+  }
+  return [`> **Premio:** ${formatPrice(Math.max(o.prize, o.perfectPrize))} de crédito con ${need === o.questions ? "todas las respuestas buenas" : `${need} o más aciertos`}.${cap}`];
+};
+
+const howToEnter = (o: ReminderInfo): string[] => [
+  `- Entra con este correo y tu pase personal: **${o.pass}**`,
+  `- La sala abre a las ${clock(o.doorsAt)} y la primera pregunta sale a las ${clock(o.startsAt)} en punto. Quien llega tarde pierde preguntas.`,
+];
+
+const top = (o: ReminderInfo) => formatPrice(Math.max(o.prize, o.perfectPrize));
+
+/** Primer aviso de la trivia semanal: sale media hora antes de abrir la sala. */
+export function triviaSoonEmail(o: ReminderInfo, minutesBefore: number): { subject: string; body: string } {
+  return {
+    subject: `Hoy ${clock(o.doorsAt)}: trivia Pitsneakers, gana hasta ${top(o)} 🧠`,
+    body: [
+      `# La trivia empieza ==en ${minutesBefore} minutos==`,
+      "",
+      `Hoy a las **${clock(o.doorsAt)}** jugamos la trivia en vivo de Pitsneakers: **${o.questions} preguntas fáciles** de sneakers, streetwear y Pitsneakers, con ${o.seconds} segundos para cada una.`,
+      "",
+      ...prizeLines(o),
+      "",
+      ...howToEnter(o),
+      "",
+      `[boton: Entrar a la trivia | ${url()}]`,
+      "",
+      "**Equipo Pitsneakers**",
+    ].join("\n"),
+  };
+}
+
+/** Segundo aviso: sale a la hora en que abre la sala, unos minutos antes de la primera pregunta. */
+export function triviaLiveEmail(o: ReminderInfo): { subject: string; body: string } {
+  const wait = Math.max(1, Math.round((o.startsAt - o.doorsAt) / 60_000));
+  return {
+    subject: `Ya abrió la trivia: primera pregunta a las ${clock(o.startsAt)} ⏱️`,
+    body: [
+      `# Entra ya: ==empezamos en ${wait} minutos==`,
+      "",
+      `La sala de **${o.title}** ya está abierta. Son ${o.questions} preguntas fáciles y puedes ganar hasta **${top(o)}** de crédito para comprar en Pitsneakers.`,
+      "",
+      ...prizeLines(o),
+      "",
+      ...howToEnter(o),
       "",
       `[boton: Entrar a la trivia | ${url()}]`,
       "",

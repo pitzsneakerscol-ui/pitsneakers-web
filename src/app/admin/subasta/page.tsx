@@ -16,8 +16,8 @@ export default async function SubastaAdminPage() {
   const auction = await getLatestAuction();
   const items = auction ? await listAdminItems(auction.id) : [];
   const db = await getDb();
-  const waiting = Number((await db.execute("SELECT COUNT(*) AS n FROM waitlist WHERE announced = 0")).rows[0].n);
-  const unreminded = auction ? Number((await db.execute({ sql: "SELECT COUNT(*) AS n FROM waitlist WHERE auction_reminded != ?", args: [auction.id] })).rows[0].n) : 0;
+  const waiting = Number((await db.execute("SELECT COUNT(*) AS n FROM waitlist WHERE announced = 0 AND mail_off = 0")).rows[0].n);
+  const unreminded = auction ? Number((await db.execute({ sql: "SELECT COUNT(*) AS n FROM waitlist WHERE auction_reminded != ? AND mail_off = 0", args: [auction.id] })).rows[0].n) : 0;
   const now = serverNow();
   const defaultStart = toLocalInput(now + 3 * 86_400_000);
   const defaultEnd = toLocalInput(now + 4 * 86_400_000);

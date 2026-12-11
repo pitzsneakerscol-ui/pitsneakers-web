@@ -245,7 +245,7 @@ export async function remindAuction(_prev: ActionState, fd: FormData): Promise<A
   if (Number(au.published) !== 1) return { error: "La subasta no está publicada." };
   if (Number(au.ends_at) <= Date.now()) return { error: "La subasta ya cerró." };
   const { subject, body } = reminderEmail({ title: String(au.title), endsAt: Number(au.ends_at) });
-  const pending = await db.execute({ sql: "SELECT id, email FROM waitlist WHERE auction_reminded != ? ORDER BY id LIMIT 40", args: [auctionId] });
+  const pending = await db.execute({ sql: "SELECT id, email FROM waitlist WHERE auction_reminded != ? AND mail_off = 0 ORDER BY id LIMIT 40", args: [auctionId] });
   if (pending.rows.length === 0) return { ok: true, message: "Todos los inscritos ya recibieron el recordatorio." };
   let sent = 0;
   let failed = 0;
@@ -257,7 +257,7 @@ export async function remindAuction(_prev: ActionState, fd: FormData): Promise<A
     } else failed++;
     await new Promise((r) => setTimeout(r, 600));
   }
-  const left = Number((await db.execute({ sql: "SELECT COUNT(*) AS n FROM waitlist WHERE auction_reminded != ?", args: [auctionId] })).rows[0].n);
+  const left = Number((await db.execute({ sql: "SELECT COUNT(*) AS n FROM waitlist WHERE auction_reminded != ? AND mail_off = 0", args: [auctionId] })).rows[0].n);
   refresh();
   return { ok: failed === 0, message: `Enviados: ${sent}${failed ? ` · fallidos: ${failed}` : ""}.${left > 0 ? ` Faltan ${left}: pulsa de nuevo para seguir.` : " Ya recibieron el recordatorio todos."}`, ...(failed ? { error: "Algunos correos fallaron; vuelve a intentar." } : {}) };
 }
@@ -273,7 +273,7 @@ export async function announceAuction(_prev: ActionState, fd: FormData): Promise
   if (!au) return { error: "Primero crea la subasta." };
   if (Number(au.published) !== 1) return { error: "Publica la subasta antes de avisar (si no, no podrán ver los pares)." };
   const { subject, body } = announceEmail({ title: String(au.title), startsAt: Number(au.starts_at), endsAt: Number(au.ends_at), pairs: prelaunch.auctionPairs });
-  const pending = await db.execute("SELECT id, email FROM waitlist WHERE announced = 0 ORDER BY id LIMIT 40");
+  const pending = await db.execute("SELECT id, email FROM waitlist WHERE announced = 0 AND mail_off = 0 ORDER BY id LIMIT 40");
   if (pending.rows.length === 0) return { ok: true, message: "Todos los inscritos ya fueron avisados." };
   let sent = 0;
   let failed = 0;
@@ -285,7 +285,7 @@ export async function announceAuction(_prev: ActionState, fd: FormData): Promise
     } else failed++;
     await new Promise((r) => setTimeout(r, 600));
   }
-  const left = await db.execute("SELECT COUNT(*) AS n FROM waitlist WHERE announced = 0");
+  const left = await db.execute("SELECT COUNT(*) AS n FROM waitlist WHERE announced = 0 AND mail_off = 0");
   refresh();
   const n = Number(left.rows[0].n);
   return { ok: failed === 0, message: `Enviados: ${sent}${failed ? ` · fallidos: ${failed}` : ""}.${n > 0 ? ` Faltan ${n}: pulsa de nuevo para seguir.` : " Ya están todos avisados."}`, ...(failed ? { error: "Algunos correos fallaron; vuelve a intentar." } : {}) };

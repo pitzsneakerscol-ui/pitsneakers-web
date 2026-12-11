@@ -28,7 +28,14 @@ export async function unsubscribeByToken(token: string): Promise<{ found: boolea
   if (!/^[A-Za-z0-9_-]{20,40}$/.test(token)) return { found: false, already: false };
   const db = await getDb();
   const r = await db.execute({ sql: "SELECT id, unsubscribed FROM marketing_contacts WHERE token = ?", args: [token] });
-  if (!r.rows[0]) return { found: false, already: false };
+  if (!r.rows[0]) {
+    // También puede ser el enlace de un inscrito de la lista de espera (avisos de la trivia).
+    const w = await db.execute({ sql: "SELECT id, mail_off FROM waitlist WHERE mail_token = ?", args: [token] });
+    if (!w.rows[0]) return { found: false, already: false };
+    const off = Number(w.rows[0].mail_off) === 1;
+    if (!off) await db.execute({ sql: "UPDATE waitlist SET mail_off = 1 WHERE id = ?", args: [Number(w.rows[0].id)] });
+    return { found: true, already: off };
+  }
   const already = Number(r.rows[0].unsubscribed) === 1;
   if (!already) await db.execute({ sql: "UPDATE marketing_contacts SET unsubscribed = 1 WHERE id = ?", args: [Number(r.rows[0].id)] });
   return { found: true, already };
@@ -38,7 +45,9 @@ export async function isTokenUnsubscribed(token: string): Promise<boolean | null
   if (!/^[A-Za-z0-9_-]{20,40}$/.test(token)) return null;
   const db = await getDb();
   const r = await db.execute({ sql: "SELECT unsubscribed FROM marketing_contacts WHERE token = ?", args: [token] });
-  return r.rows[0] ? Number(r.rows[0].unsubscribed) === 1 : null;
+  if (r.rows[0]) return Number(r.rows[0].unsubscribed) === 1;
+  const w = await db.execute({ sql: "SELECT mail_off FROM waitlist WHERE mail_token = ?", args: [token] });
+  return w.rows[0] ? Number(w.rows[0].mail_off) === 1 : null;
 }
 
 /* ---------- Armado de cada correo ---------- */

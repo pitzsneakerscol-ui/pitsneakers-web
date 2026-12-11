@@ -1,4 +1,5 @@
 import "server-only";
+import { weeklyTrivia } from "@/config/trivia";
 import { getDb } from "@/lib/db";
 import { sendPush } from "@/lib/push";
 import { formatPrice } from "@/lib/format";
@@ -100,7 +101,7 @@ export async function pushTriviaReminder(now = Date.now()): Promise<number> {
   try {
     const db = await getDb();
     const r = await db.execute({
-      sql: "SELECT id, title, starts_at FROM trivia_games WHERE published = 1 AND push_sent = 0 AND starts_at > ? AND starts_at <= ? ORDER BY starts_at LIMIT 1",
+      sql: "SELECT id, title, starts_at, auto FROM trivia_games WHERE published = 1 AND push_sent = 0 AND starts_at > ? AND starts_at <= ? ORDER BY starts_at LIMIT 1",
       args: [now, now + 20 * 60 * 60 * 1000],
     });
     const g = r.rows[0];
@@ -108,7 +109,8 @@ export async function pushTriviaReminder(now = Date.now()): Promise<number> {
     // Se marca antes de enviar: si la tarea corre dos veces seguidas, el aviso no sale doble.
     const claim = await db.execute({ sql: "UPDATE trivia_games SET push_sent = 1 WHERE id = ? AND push_sent = 0", args: [Number(g.id)] });
     if (claim.rowsAffected === 0) return 0;
-    const at = new Date(Number(g.starts_at)).toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit", timeZone: "America/Bogota" });
+    // En la trivia semanal se anuncia la hora en que abre la sala, unos minutos antes de la primera pregunta.
+    const at = new Date(Number(g.starts_at) - (Number(g.auto) === 1 ? weeklyTrivia.warmup * 60_000 : 0)).toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit", timeZone: "America/Bogota" });
     const res = await sendPush({ all: true }, { title: "Hoy es la trivia 🧠", body: `Empieza a las ${at}. Responde bien y gana crédito para tu próxima compra.`, url: "/trivia" });
     return res.sent;
   } catch (e) {

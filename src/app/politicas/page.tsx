@@ -195,9 +195,10 @@ const sections: Section[] = [
         </UL>
         <P><B>Trivia en vivo</B></P>
         <UL>
-          <li>Se juega los jueves a las {weeklyTrivia.hour}:{String(weeklyTrivia.minute).padStart(2, "0")} a. m. (hora de Colombia), con {weeklyTrivia.questions} preguntas de {weeklyTrivia.seconds} segundos.</li>
+          <li>Se juega los {["domingos", "lunes", "martes", "miércoles", "jueves", "viernes", "sábados"][weeklyTrivia.weekday]} a las {weeklyTrivia.hour}:{String(weeklyTrivia.minute).padStart(2, "0")} a. m. (hora de Colombia): a esa hora abre la sala y la primera pregunta sale {weeklyTrivia.warmup} minutos después. Son {weeklyTrivia.questions} preguntas de {weeklyTrivia.seconds} segundos.</li>
           <li>Gana quien acierte al menos {weeklyTrivia.minCorrect} preguntas y esté entre los {weeklyTrivia.maxWinners} mejores; en caso de empate gana quien respondió más rápido en total.</li>
-          <li>El premio es un crédito de <B>{cop(weeklyTrivia.prize)}</B> para comprar en Pitsneakers.</li>
+          <li>El premio es un crédito de <B>{cop(weeklyTrivia.prize)}</B> para comprar en Pitsneakers.{weeklyTrivia.perfectPrize > weeklyTrivia.prize ? <> Quien acierte las {weeklyTrivia.questions} preguntas recibe, en vez de ese crédito, un bono de <B>{cop(weeklyTrivia.perfectPrize)}</B>.</> : null}</li>
+          <li>A los inscritos les avisamos por correo el día de la trivia. Cada correo trae un enlace para dejar de recibirlos.</li>
           <li>Está prohibido usar varias cuentas, programas automáticos o cualquier trampa. Pitsneakers puede anular resultados y créditos obtenidos de esa forma.</li>
         </UL>
         <P><B>Créditos</B></P>

@@ -79,7 +79,7 @@ export default function NativeBridge() {
   return (
     <div className="fixed inset-x-3 bottom-20 z-[60] rounded-2xl border border-white/15 bg-[#141417] p-4 text-white shadow-2xl lg:hidden" role="dialog" aria-label="Activar avisos">
       <p className="text-sm font-semibold">🔔 ¿Te avisamos?</p>
-      <p className="mt-1 text-xs text-white/70">Activa los avisos para enterarte de la trivia del jueves, la subasta, tus ofertas y los pares nuevos.</p>
+      <p className="mt-1 text-xs text-white/70">Activa los avisos para enterarte de la trivia del domingo, la subasta, tus ofertas y los pares nuevos.</p>
       <div className="mt-3 flex gap-2">
         <button type="button" onClick={enable} className="flex-1 rounded-full bg-[#ee5a38] px-4 py-2.5 text-xs font-semibold uppercase tracking-wide">Activar avisos</button>
         <button type="button" onClick={() => setAsk(false)} className="rounded-full border border-white/20 px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-white/80">Ahora no</button>

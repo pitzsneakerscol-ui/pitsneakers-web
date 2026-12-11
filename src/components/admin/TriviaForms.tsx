@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { addQuestion, announceTrivia, launchNow, saveGame } from "@/app/admin/trivia/actions";
+import { addQuestion, announceTrivia, launchNow, saveGame, scheduleRemindersNow } from "@/app/admin/trivia/actions";
 import { btnAccent, btnPrimary, inputCls, labelCls, submitWith } from "@/components/reseller/ui";
 
 function Notice({ state }: { state: { ok?: boolean; error?: string; message?: string } | undefined }) {
@@ -11,7 +11,7 @@ function Notice({ state }: { state: { ok?: boolean; error?: string; message?: st
   return null;
 }
 
-export function GameForm({ g }: { g: { id?: number; title: string; starts: string; seconds: number; gap: number; prize: number; maxWinners: number; minCorrect: number; published: boolean } }) {
+export function GameForm({ g }: { g: { id?: number; title: string; starts: string; seconds: number; gap: number; prize: number; perfectPrize: number; maxWinners: number; minCorrect: number; published: boolean } }) {
   const [state, action, pending] = useActionState(saveGame, undefined);
   return (
     <form onSubmit={submitWith(action)} className="space-y-4">
@@ -36,6 +36,10 @@ export function GameForm({ g }: { g: { id?: number; title: string; starts: strin
         <div>
           <label htmlFor="tg-prize" className={labelCls}>Premio por ganador (COP)</label>
           <input id="tg-prize" name="prize" inputMode="numeric" defaultValue={g.prize} className={inputCls} />
+        </div>
+        <div>
+          <label htmlFor="tg-perfect" className={labelCls}>Bono si acierta todas (0 = sin bono)</label>
+          <input id="tg-perfect" name="perfect_prize" inputMode="numeric" defaultValue={g.perfectPrize} className={inputCls} />
         </div>
         <div>
           <label htmlFor="tg-max" className={labelCls}>Máximo de ganadores (0 = sin tope)</label>
@@ -119,6 +123,19 @@ export function AnnounceTriviaForm({ gameId, pendingCount }: { gameId: number; p
         {pending ? "Enviando… (puede tardar)" : pendingCount === 0 ? "Todos avisados" : `Avisar a la lista (${pendingCount} sin avisar)`}
       </button>
       <p className="text-xs text-muted">Envía de a 40 correos por clic. Pulsa de nuevo hasta que diga “Todos avisados”.</p>
+    </form>
+  );
+}
+
+/** Respaldo manual de los correos automáticos del día de la trivia (por si la tarea programada no corrió). */
+export function ScheduleRemindersForm({ left }: { left: number }) {
+  const [state, action, pending] = useActionState(scheduleRemindersNow, undefined);
+  return (
+    <form onSubmit={submitWith(action)} className="space-y-3">
+      <Notice state={state} />
+      <button type="submit" disabled={pending || left === 0} className={btnAccent}>
+        {pending ? "Programando… (puede tardar)" : left === 0 ? "Correos programados para todos" : `Programar los correos ahora (${left} sin programar)`}
+      </button>
     </form>
   );
 }

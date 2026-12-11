@@ -87,7 +87,7 @@ export default function TriviaPlayer({ initial }: { initial: TriviaState }) {
       <div className={`${card} mt-8`}>
         <span className="rounded-full border border-accent/40 bg-accent/10 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.25em] text-accent">🎮 Trivia en vivo</span>
         <h1 className="mt-4 font-display text-5xl leading-[1.02] tracking-wide sm:text-6xl">{g.title}</h1>
-        <p className="mt-3 text-white/70">{g.total} preguntas · {g.seconds} segundos cada una · gana <strong className="text-white">{formatPrice(g.prize)}</strong> de crédito{g.maxWinners > 0 ? ` (los ${g.maxWinners} mejores)` : ""}.</p>
+        <p className="mt-3 text-white/70">{g.total} preguntas · {g.seconds} segundos cada una · gana <strong className="text-white">{formatPrice(g.prize)}</strong> de crédito{g.maxWinners > 0 ? ` (los ${g.maxWinners} mejores)` : ""}.{g.perfectPrize > g.prize ? <> Si aciertas todas, el bono es de <strong className="text-white">{formatPrice(g.perfectPrize)}</strong>.</> : null}</p>
         <p className="mt-6 text-[11px] font-semibold uppercase tracking-[0.25em] text-white/50">Empieza en</p>
         <p className="font-display text-7xl tracking-wide text-accent tabular-nums">{clock(left)}</p>
         <p className="mt-4 text-sm text-white/60">Deja esta pantalla abierta: la primera pregunta aparece sola.</p>
@@ -106,7 +106,7 @@ export default function TriviaPlayer({ initial }: { initial: TriviaState }) {
             <p className="mt-2 text-white/80">Acertaste <strong className="text-white">{r.correct}</strong> de {r.total}{r.rank ? ` · puesto ${r.rank}` : ""}.</p>
             {r.winner && r.code ? (
               <div className="mx-auto mt-5 max-w-sm rounded-2xl border border-dashed border-accent bg-accent/10 p-5">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-accent">Tu crédito de {formatPrice(g.prize)}</p>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-accent">Tu crédito de {formatPrice(r.amount ?? g.prize)}</p>
                 <p className="mt-1 font-display text-3xl tracking-[0.15em] text-accent">{r.code}</p>
                 <p className="mt-2 text-xs text-white/70">También te llegó por correo. Úsalo en <strong>Comprar ahora</strong> con este mismo correo.</p>
               </div>
