@@ -176,8 +176,13 @@ body {
 /* Franja de bandera a cuadros en movimiento: dos filas alternadas, para que se lea como bandera y no como cuadros sueltos
    sobre una barra negra. El dibujo se repite cada 24px y cada ciclo avanza exactamente eso, así el movimiento no da saltos. */
 @keyframes checker-slide {
+  /* Inicio y fin escritos (y en 3D): así el celular mueve la franja con la tarjeta gráfica y no se traba cuando la página
+     está ocupada con otros efectos. Safari no siempre lo hace si falta el punto de partida. */
+  from {
+    transform: translate3d(0, 0, 0);
+  }
   to {
-    transform: translateX(24px);
+    transform: translate3d(24px, 0, 0);
   }
 }
 .checker-strip {
@@ -186,16 +191,17 @@ body {
   overflow: hidden;
   background: #0a0a0a;
 }
-.checker-strip::before {
-  content: "";
+.checker-run {
   position: absolute;
   inset: 0 0 0 -24px;
   background: conic-gradient(#f5f3ee 25%, #0a0a0a 0 50%, #f5f3ee 0 75%, #0a0a0a 0) 0 0 / 24px 24px;
-  animation: checker-slide 0.9s linear infinite;
+  /* 40px por segundo: en un celular son pasos de píxeles enteros en cada cuadro, sin bordes que tiemblen. */
+  animation: checker-slide 0.6s linear infinite;
   will-change: transform;
+  backface-visibility: hidden;
 }
 @media (prefers-reduced-motion: reduce) {
-  .checker-strip::before {
+  .checker-run {
     animation: none;
   }
 }

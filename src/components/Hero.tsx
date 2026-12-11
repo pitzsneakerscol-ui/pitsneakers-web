@@ -101,7 +101,9 @@ export default function Hero({ slides = [] }: { slides?: ShowcaseSlide[] }) {
           </div>
         </div>
       </div>
-      <div className="checker-strip" aria-hidden="true" />
+      <div className="checker-strip" aria-hidden="true">
+        <div className="checker-run" />
+      </div>
     </section>
   );
 }
