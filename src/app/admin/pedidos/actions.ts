@@ -203,6 +203,23 @@ export async function deleteOrder(fd: FormData): Promise<void> {
   redirect(`/admin/pedidos?del=1&ref=${encodeURIComponent(o.reference)}`);
 }
 
+/**
+ * Elimina de una vez los pedidos marcados en la lista. Los que no se pueden borrar todavía (se le debe el pago al revendedor
+ * o tienen una guía de Skydropx activa) se dejan como están y se avisa cuáles fueron.
+ */
+export async function deleteSelectedOrders(fd: FormData): Promise<void> {
+  await requireAdmin();
+  const ids = [...new Set(fd.getAll("ids").map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 300);
+  if (ids.length === 0) back("Marca primero los pedidos que quieres eliminar.");
+  const found = (await Promise.all(ids.map((id) => getOrderById(id)))).filter((o): o is CatalogOrder => Boolean(o));
+  const kept = found.filter((o) => deleteBlock(o));
+  const gone = found.filter((o) => !deleteBlock(o));
+  const n = await deleteOrders(gone.map((o) => o.id));
+  console.log(`[pedidos] eliminados ${n} seleccionados: ${gone.map((o) => `${o.reference} (${o.status}, ${o.productName})`).join("; ")}`);
+  revalidatePath("/admin/pedidos");
+  redirect(`/admin/pedidos?del=${n}${kept.length ? `&nb=${encodeURIComponent(kept.map((o) => o.reference).join(", "))}` : ""}`);
+}
+
 /** Elimina de una vez todos los pedidos archivados (pagados, entregados y sin pagos pendientes a revendedores). */
 export async function deleteArchivedOrders(): Promise<void> {
   await requireAdmin();
