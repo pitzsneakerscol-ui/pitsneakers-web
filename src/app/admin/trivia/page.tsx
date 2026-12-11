@@ -76,12 +76,12 @@ export default async function TriviaAdminPage({ searchParams }: { searchParams: 
         {auto && autoMails ? (
           <div className="space-y-3 text-sm">
             <p>
-              <strong>{auto.title}</strong>: {formatWhen(auto.doorsAt)} abre la sala y la primera pregunta sale a las {hhmm(auto.startsAt)}. {auto.questions} preguntas fáciles. Premio {formatPrice(auto.prize)}
+              <strong>{auto.title}</strong>: la sala abre {formatWhen(auto.doorsAt)} y la primera pregunta sale a las {hhmm(auto.startsAt)} · {auto.questions} preguntas fáciles · premio {formatPrice(auto.prize)}
               {auto.perfectPrize > auto.prize ? <>; quien acierte todas se lleva {formatPrice(auto.perfectPrize)}</> : null}
               {auto.maxWinners > 0 ? ` (máximo ${auto.maxWinners} ganadores)` : ""}. <Link className="underline" href={`/admin/trivia?juego=${auto.id}`}>Ver las preguntas</Link>
             </p>
             <p className="text-muted">
-              Correos automáticos a los inscritos: uno a las {hhmm(auto.doorsAt - weeklyTrivia.remindBefore * 60_000)} y otro a las {hhmm(auto.doorsAt)}. Se programan solos esa misma mañana.{" "}
+              Correos automáticos a los inscritos: dos, a las {hhmm(auto.doorsAt - weeklyTrivia.remindBefore * 60_000)} y a las {hhmm(auto.doorsAt)} (se programan solos esa misma mañana).{" "}
               {autoMails.done > 0 ? `Ya programados para ${autoMails.done} inscritos${autoMails.left > 0 ? `; faltan ${autoMails.left}` : ""}.` : `Hoy recibirían el aviso ${autoMails.left} inscritos.`}
               {autoMails.off > 0 ? ` ${autoMails.off} pidieron no recibir correos.` : ""}
               {isEmailConfigured() ? "" : " El envío de correos no está configurado."}
