@@ -279,7 +279,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                   </p>
                 ) : null}
 
-                {isPaid && sky && o.shipAddress && o.delivery !== "recogida" && !o.skyShipmentId && o.fulfillment !== "entregado" && !manualChannel(o.paymentMethod) ? (
+                {isPaid && sky && o.shipAddress && o.delivery !== "recogida" && !o.skyShipmentId && o.fulfillment !== "entregado" && !(manualChannel(o.paymentMethod) && o.tracking) ? (
                   <form action={generateGuide} className="mt-3 flex flex-wrap items-end gap-2 rounded-lg border border-line p-3">
                     <input type="hidden" name="id" value={o.id} />
                     <label className="text-[11px] font-semibold uppercase tracking-wider text-muted">
@@ -500,7 +500,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                       <button type="submit" className={btnPrimary}>Guardar</button>
                     </div>
                     <p className="text-xs text-muted sm:col-span-2 lg:col-span-5">
-                      {manualChannel(o.paymentMethod) ? <><strong>Venta por {manualChannel(o.paymentMethod)}:</strong> elige tú la transportadora y escribe la guía a mano; el cliente la recibe en el correo de despachado{o.buyerEmail ? "" : " (este pedido no tiene correo: pásale la guía por el chat)"}. </> : null}
+                      {manualChannel(o.paymentMethod) ? <><strong>Venta por {manualChannel(o.paymentMethod)}:</strong> {o.shipAddress ? "genera la guía con el botón de Skydropx de arriba, o elige tú la transportadora y escríbela a mano" : "no tiene dirección guardada, así que elige tú la transportadora y escribe la guía a mano"}; el cliente la recibe en el correo de despachado{o.buyerEmail ? "" : " (este pedido no tiene correo: pásale la guía por el chat)"}. </> : null}
                       {o.delivery === "recogida" ? <><strong>Recogida en el punto:</strong> la transportadora y la guía no aplican; al guardar <strong>Despachado</strong> el cliente recibe el aviso de “listo para recoger”. </> : null}
                       El correo sale al pasar a <strong>En camino a verificación</strong>, <strong>Verificando y empacando</strong> (par recibido), <strong>Despachado</strong> (con la guía) o <strong>Entregado</strong> (pide la reseña). El aviso de <strong>verificado</strong> sale al guardar la verificación completa. Cliente:{" "}
                       <Link href={`/pedido/${o.reference}`} target="_blank" className="underline">ver lo que ve él</Link>

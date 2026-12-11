@@ -67,13 +67,13 @@ export async function registerSale(_prev: SaleState, fd: FormData): Promise<Sale
   const type = clean(fd, "type", 20);
   if (!isMessageType(type)) return { error: "Elige el tipo de mensaje." };
 
-  // Opcionales: celular y dirección (la dirección solo hace falta para generar la guía de Skydropx después).
-  // El precio no se pide: se guarda el de la página (la guía lo usa como valor declarado) y no sale en los correos.
+  // Datos de envío (opcionales): con ellos el pedido queda listo para comprar la guía de Skydropx desde la lista.
   const phone = clean(fd, "phone", 20).replace(/\D/g, "").replace(/^57(?=\d{10}$)/, "");
   if (phone && !/^3\d{9}$/.test(phone)) return { error: "El celular debe tener 10 dígitos (empieza por 3) o déjalo vacío." };
   const hasShip = ["department", "city", "address"].some((k) => clean(fd, k, 120));
   const ship = hasShip ? parseShipping(fd) : null;
   if (ship && "error" in ship) return { error: ship.error };
+  if (ship && !phone) return { error: "Para dejar listo el envío escribe también el celular de quien recibe: la transportadora lo exige." };
 
   const carrier = clean(fd, "carrier", 40);
   const tracking = clean(fd, "tracking", 60);

@@ -24,7 +24,10 @@ const back = (e: string): never => redirect("/admin/pedidos?e=" + encodeURICompo
 
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
-/** Si a este pedido se le puede comprar la guía sin intervención: envío a domicilio, pagado, con código postal, no creado a mano (WhatsApp o Instagram) y sin guía. */
+/**
+ * Si a este pedido se le puede comprar la guía sin intervención: envío a domicilio, pagado, con código postal, no creado a mano
+ * (WhatsApp o Instagram) y sin guía. Los creados a mano la compran con el botón de la lista, cuando el dueño quiera.
+ */
 function canAutoGuide(o: CatalogOrder): boolean {
   return (
     isSkydropxConfigured() &&
@@ -47,6 +50,7 @@ async function buyGuide(o: CatalogOrder, postalRaw: string): Promise<string | nu
   if (!isSkydropxConfigured()) return "Skydropx no está conectado: faltan SKYDROPX_CLIENT_ID y SKYDROPX_CLIENT_SECRET en Vercel.";
   if (o.status !== "pagado") return "Solo se compra guía para pedidos pagados.";
   if (!o.shipAddress || !o.shipDepartment) return "Este pedido no tiene dirección de entrega completa.";
+  if (o.buyerPhone.replace(/\D/g, "").length < 10) return "Este pedido no tiene el celular de quien recibe: la transportadora lo exige.";
   if (postal.length < 4 || postal.length > 8) return "Escribe el código postal de entrega (solo números).";
   if (!(await claimGuide(o.id))) return "Este pedido ya tiene una guía o se está generando. Recarga la página.";
   try {
@@ -54,7 +58,8 @@ async function buyGuide(o: CatalogOrder, postalRaw: string): Promise<string | nu
       declaredValue: o.amount,
       name: o.buyerName,
       phone: o.buyerPhone,
-      email: o.buyerEmail,
+      // Pedido creado a mano sin correo del cliente: la transportadora exige uno, va el de la tienda.
+      email: o.buyerEmail || (process.env.EMAIL_REPLY_TO ?? "").trim() || "info@pitsneakers.com",
       document: o.shipDocument,
       department: o.shipDepartment,
       city: o.buyerCity,

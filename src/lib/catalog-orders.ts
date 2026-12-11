@@ -423,9 +423,18 @@ export async function deleteOrders(ids: number[]): Promise<number> {
   if (list.length === 0) return 0;
   const db = await getDb();
   const marks = list.map(() => "?").join(",");
+  // Fotos propias de pares que no están en la página (solo existen para su pedido).
+  const own = await db.execute({ sql: `SELECT DISTINCT image FROM catalog_orders WHERE id IN (${marks}) AND product_id LIKE 'FUERA-%' AND image LIKE '/products/M-%'`, args: list });
   await db.execute({ sql: `DELETE FROM order_photos WHERE order_id IN (${marks})`, args: list });
   await db.execute({ sql: `DELETE FROM order_mails WHERE order_id IN (${marks})`, args: list });
   const r = await db.execute({ sql: `DELETE FROM catalog_orders WHERE id IN (${marks})`, args: list });
+  for (const row of own.rows) {
+    const image = String(row.image);
+    await db.execute({
+      sql: "DELETE FROM catalog_photos WHERE name = ? AND NOT EXISTS (SELECT 1 FROM catalog_models WHERE image = ?) AND NOT EXISTS (SELECT 1 FROM catalog_orders WHERE image = ?)",
+      args: [image.slice("/products/".length), image, image],
+    });
+  }
   return r.rowsAffected;
 }
 

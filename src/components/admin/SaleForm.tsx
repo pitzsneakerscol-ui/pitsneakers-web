@@ -278,11 +278,12 @@ export default function SaleForm({ products }: { products: SaleProduct[] }) {
         </div>
       </section>
 
-      <details className={`${cardCls} p-4 sm:p-5`}>
-        <summary className="cursor-pointer text-sm font-semibold uppercase tracking-wider">Opcional: celular y dirección</summary>
-        <p className="mt-2 text-xs text-muted">Solo si los necesitas: la dirección hace falta para generar la guía de Skydropx después.</p>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <div><label className={labelCls} htmlFor="phone">Celular</label><input id="phone" name="phone" inputMode="tel" placeholder="3001234567" className={inputCls} /></div>
+      <section className={`${cardCls} space-y-4 p-4 sm:p-5`}>
+        <h2 className="text-sm font-semibold uppercase tracking-wider">3 · Datos de envío</h2>
+        <p className="text-xs text-muted">Déjalos de una vez y el pedido queda listo para la guía: en la lista te sale el botón <strong>Generar guía</strong> de Skydropx y la compras cuando quieras, sin volver a escribir nada. Si todavía no los tienes, déjalos vacíos: el pedido se crea igual y la guía la pones a mano.</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div><label className={labelCls} htmlFor="phone">Celular de quien recibe</label><input id="phone" name="phone" inputMode="tel" autoComplete="off" placeholder="3001234567" className={inputCls} /></div>
+          <div><label className={labelCls} htmlFor="document">Cédula (opcional)</label><input id="document" name="document" inputMode="numeric" autoComplete="off" maxLength={14} className={inputCls} /></div>
           <div>
             <label className={labelCls} htmlFor="department">Departamento</label>
             <select id="department" name="department" defaultValue="" className={`${selectAutoCls} w-full`}>
@@ -290,12 +291,17 @@ export default function SaleForm({ products }: { products: SaleProduct[] }) {
               {DEPARTMENTS.map((d) => <option key={d} value={d}>{d}</option>)}
             </select>
           </div>
-          <div><label className={labelCls} htmlFor="city">Ciudad</label><input id="city" name="city" className={inputCls} /></div>
-          <div className="sm:col-span-2"><label className={labelCls} htmlFor="address">Dirección</label><input id="address" name="address" placeholder="Calle 10 # 20-30" className={inputCls} /></div>
-          <div><label className={labelCls} htmlFor="complement">Barrio / apto / torre</label><input id="complement" name="complement" className={inputCls} /></div>
-          <div><label className={labelCls} htmlFor="document">Cédula</label><input id="document" name="document" inputMode="numeric" className={inputCls} /></div>
+          <div><label className={labelCls} htmlFor="city">Ciudad o municipio</label><input id="city" name="city" autoComplete="off" maxLength={60} className={inputCls} /></div>
+          <div className="sm:col-span-2"><label className={labelCls} htmlFor="address">Dirección</label><input id="address" name="address" autoComplete="off" maxLength={120} placeholder="Calle 10 # 20-30" className={inputCls} /></div>
+          <div><label className={labelCls} htmlFor="complement">Barrio, apto o torre (opcional)</label><input id="complement" name="complement" autoComplete="off" maxLength={80} className={inputCls} /></div>
+          <div>
+            <label className={labelCls} htmlFor="postal">Código postal (opcional)</label>
+            <input id="postal" name="postal" inputMode="numeric" autoComplete="off" maxLength={6} placeholder="6 números" className={inputCls} />
+            <p className="mt-1 text-[11px] text-muted">Si lo dejas vacío, te lo pide al generar la guía.</p>
+          </div>
+          <div className="sm:col-span-2"><label className={labelCls} htmlFor="notes">Indicaciones de entrega (opcional)</label><input id="notes" name="notes" autoComplete="off" maxLength={200} placeholder="Ej. Portería, recibe la mamá, horario de oficina" className={inputCls} /></div>
         </div>
-      </details>
+      </section>
 
       <div className="flex flex-wrap items-center gap-4">
         <button type="submit" disabled={pending || busy || !ready} className={btnPrimary}>{pending ? "Creando…" : "Crear el pedido"}</button>
