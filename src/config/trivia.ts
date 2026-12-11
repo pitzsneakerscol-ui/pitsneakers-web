@@ -1,4 +1,4 @@
-// Trivia semanal automática. La página crea sola el juego de cada domingo con preguntas fáciles del banco
+// Trivia semanal automática. La página crea sola el juego de cada domingo con preguntas de cultura general de sneakers (no muy difíciles) del banco
 // (src/data/trivia-bank.ts) y de Pitsneakers (src/lib/trivia-house.ts), y programa los dos correos de aviso.
 // Para pausarla sin tocar código (juego y correos): variable de entorno TRIVIA_AUTO=0 en Vercel.
 export const weeklyTrivia = {

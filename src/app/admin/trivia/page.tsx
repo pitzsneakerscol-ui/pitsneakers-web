@@ -76,7 +76,7 @@ export default async function TriviaAdminPage({ searchParams }: { searchParams: 
         {auto && autoMails ? (
           <div className="space-y-3 text-sm">
             <p>
-              <strong>{auto.title}</strong>: la sala abre {formatWhen(auto.doorsAt)} y la primera pregunta sale a las {hhmm(auto.startsAt)} · {auto.questions} preguntas fáciles · premio {formatPrice(auto.prize)}
+              <strong>{auto.title}</strong>: la sala abre {formatWhen(auto.doorsAt)} y la primera pregunta sale a las {hhmm(auto.startsAt)} · {auto.questions} preguntas de cultura sneaker y de Pitsneakers · premio {formatPrice(auto.prize)}
               {auto.perfectPrize > auto.prize ? <>; quien acierte todas se lleva {formatPrice(auto.perfectPrize)}</> : null}
               {auto.maxWinners > 0 ? ` (máximo ${auto.maxWinners} ganadores)` : ""}. <Link className="underline" href={`/admin/trivia?juego=${auto.id}`}>Ver las preguntas</Link>
             </p>

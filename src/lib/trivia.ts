@@ -95,7 +95,10 @@ export async function ensureWeeklyGame(): Promise<void> {
       sql: "INSERT OR IGNORE INTO trivia_games (title, starts_at, seconds, gap, prize, perfect_prize, max_winners, min_correct, published, auto, created_at) VALUES (?,?,?,?,?,?,?,?,1,1,?)",
       args: [W.title, start, W.seconds, W.gap, W.prize, W.perfectPrize, W.maxWinners, W.minCorrect, now],
     });
-    if (ins.rowsAffected === 0) return;
+    if (ins.rowsAffected === 0) {
+      await refreshWeeklyQuestions(start, now);
+      return;
+    }
     const house = Math.min(W.houseQuestions, W.questions);
     await fillFromBank(Number(ins.lastInsertRowid), [
       { pool: await houseQuestions(), count: house },
@@ -104,6 +107,47 @@ export async function ensureWeeklyGame(): Promise<void> {
   } catch (e) {
     console.error("[trivia] no se pudo crear la trivia semanal:", e);
   }
+}
+
+/**
+ * Si el banco cambió después de crear la próxima trivia semanal, cambia las preguntas que ya no están en el banco de la
+ * semanal por otras que sí. Solo antes de que abra la sala y si nadie ha respondido; las que se escribieron a mano en el
+ * panel (sin clave de banco) no se tocan. Devuelve cuántas cambió.
+ */
+export async function refreshWeeklyQuestions(start: number, now: number): Promise<number> {
+  if (now >= start - W.warmup * 60_000) return 0;
+  const db = await getDb();
+  const g = await db.execute({
+    sql: `SELECT id FROM trivia_games WHERE starts_at = ? AND auto = 1 AND finalized = 0
+          AND id NOT IN (SELECT DISTINCT game_id FROM trivia_answers)`,
+    args: [start],
+  });
+  if (g.rows.length === 0) return 0;
+  const gameId = Number(g.rows[0].id);
+  const rows = (await db.execute({ sql: "SELECT id, bank_key FROM trivia_questions WHERE game_id = ? ORDER BY position, id", args: [gameId] })).rows;
+  const keyed = (pool: BankQuestion[]) => pool.map((q) => ({ q, key: hashKey(q[0]) }));
+  const easy = keyed(TRIVIA_EASY);
+  const valid = new Set([...easy, ...keyed(await houseQuestions())].map((b) => b.key));
+  const stale = rows.filter((r) => String(r.bank_key) !== "" && !valid.has(String(r.bank_key)));
+  if (stale.length === 0) return 0;
+  const inGame = new Set(rows.map((r) => String(r.bank_key)));
+  const used = await db.execute("SELECT bank_key FROM trivia_questions WHERE bank_key != '' ORDER BY id DESC LIMIT 600");
+  const recent = new Set(used.rows.map((r) => String(r.bank_key)));
+  const free = easy.filter((b) => !inGame.has(b.key));
+  const picks = [...shuffled(free.filter((b) => !recent.has(b.key))), ...shuffled(free.filter((b) => recent.has(b.key)))];
+  let changed = 0;
+  for (const r of stale) {
+    const pick = picks[changed];
+    if (!pick) break;
+    const options = shuffled([pick.q[1], ...pick.q[2]]);
+    await db.execute({
+      sql: "UPDATE trivia_questions SET text = ?, options = ?, correct = ?, bank_key = ? WHERE id = ?",
+      args: [pick.q[0], JSON.stringify(options), options.indexOf(pick.q[1]), pick.key, Number(r.id)],
+    });
+    changed++;
+  }
+  console.log(`[trivia] se cambiaron ${changed} preguntas de la trivia semanal (juego ${gameId}) por el banco nuevo`);
+  return changed;
 }
 
 /**

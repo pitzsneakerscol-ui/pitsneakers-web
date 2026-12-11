@@ -93,7 +93,7 @@ export function triviaSoonEmail(o: ReminderInfo, minutesBefore: number): { subje
     body: [
       `# La trivia empieza ==en ${minutesBefore} minutos==`,
       "",
-      `Hoy a las **${clock(o.doorsAt)}** jugamos la trivia en vivo de Pitsneakers: **${o.questions} preguntas fáciles** de sneakers, streetwear y Pitsneakers, con ${o.seconds} segundos para cada una.`,
+      `Hoy a las **${clock(o.doorsAt)}** jugamos la trivia en vivo de Pitsneakers: **${o.questions} preguntas** de cultura sneaker y de Pitsneakers, con ${o.seconds} segundos para cada una.`,
       "",
       ...prizeLines(o),
       "",
@@ -114,7 +114,7 @@ export function triviaLiveEmail(o: ReminderInfo): { subject: string; body: strin
     body: [
       `# Entra ya: ==empezamos en ${wait} minutos==`,
       "",
-      `La sala de **${o.title}** ya está abierta. Son ${o.questions} preguntas fáciles y puedes ganar hasta **${top(o)}** de crédito para comprar en Pitsneakers.`,
+      `La sala de **${o.title}** ya está abierta. Son ${o.questions} preguntas de cultura sneaker y de Pitsneakers, y puedes ganar hasta **${top(o)}** de crédito para comprar en Pitsneakers.`,
       "",
       ...prizeLines(o),
       "",
