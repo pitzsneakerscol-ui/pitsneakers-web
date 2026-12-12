@@ -5419,5 +5419,19 @@
     "price": 350000,
     "condition": "nuevo",
     "image": "/products/ADIDAS-18.99e61347.webp"
+  },
+  {
+    "seller": "Andres Campbell Miranda",
+    "slug": "nike-air-max-90-black-purple",
+    "name": "Air Max 90 Black / Purple",
+    "brand": "Nike",
+    "colorway": "",
+    "sku": "AM90-03",
+    "sizes": [
+      "9"
+    ],
+    "price": 520000,
+    "condition": "nuevo",
+    "image": "/products/AM90-03.bfae6f1d.webp"
   }
 ]

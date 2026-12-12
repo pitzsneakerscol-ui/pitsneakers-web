@@ -14054,5 +14054,25 @@
     "featured": false,
     "isNew": false,
     "dateAdded": "1970-01-01T11:21:00.000Z"
+  },
+  {
+    "id": "AM90-03",
+    "slug": "nike-air-max-90-black-purple",
+    "name": "Air Max 90 Black / Purple",
+    "brand": "Nike",
+    "category": "sneakers",
+    "price": 520000,
+    "promo": false,
+    "sizes": [
+      "9"
+    ],
+    "condition": "nuevo",
+    "description": "Nuevo. Código de estilo DM0029-021. Comisión incluida en el precio.",
+    "images": [
+      "/products/AM90-03.bfae6f1d.webp"
+    ],
+    "featured": false,
+    "isNew": false,
+    "dateAdded": "1970-01-01T11:22:00.000Z"
   }
 ]
