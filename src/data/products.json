@@ -14074,5 +14074,25 @@
     "featured": false,
     "isNew": false,
     "dateAdded": "1970-01-01T11:22:00.000Z"
+  },
+  {
+    "id": "VANS-02",
+    "slug": "vans-skate-old-skool-36-atiba-solar",
+    "name": "Skate Old Skool 36 + Atiba Solar",
+    "brand": "Vans",
+    "category": "sneakers",
+    "price": 390000,
+    "promo": false,
+    "sizes": [
+      "9"
+    ],
+    "condition": "nuevo",
+    "description": "Nuevo. Código de estilo VN000D5R12Q. Comisión incluida en el precio.",
+    "images": [
+      "/products/VANS-02.3e39c540.webp"
+    ],
+    "featured": false,
+    "isNew": false,
+    "dateAdded": "1970-01-01T11:23:00.000Z"
   }
 ]
