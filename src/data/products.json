@@ -13974,5 +13974,45 @@
     "featured": false,
     "isNew": false,
     "dateAdded": "1970-01-01T11:17:00.000Z"
+  },
+  {
+    "id": "YZY450-04",
+    "slug": "adidas-yeezy-450-stone-teal",
+    "name": "Yeezy 450 Stone Teal",
+    "brand": "Adidas",
+    "category": "sneakers",
+    "price": 310000,
+    "promo": false,
+    "sizes": [
+      "11.5"
+    ],
+    "condition": "usado",
+    "description": "Usado con caja. Según el vendedor, usados una sola vez. Comisión incluida en el precio.",
+    "images": [
+      "/products/YZY450-04.bea75193.webp"
+    ],
+    "featured": false,
+    "isNew": false,
+    "dateAdded": "1970-01-01T11:18:00.000Z"
+  },
+  {
+    "id": "ADIFOAM-04",
+    "slug": "adidas-adifoam-q-wonder-white",
+    "name": "Adifoam Q Wonder White",
+    "brand": "Adidas",
+    "category": "sneakers",
+    "price": 290000,
+    "promo": false,
+    "sizes": [
+      "10.5"
+    ],
+    "condition": "usado",
+    "description": "Usado con caja. Según el vendedor, leves marcas de uso, sobre todo en la suela. Comisión incluida en el precio.",
+    "images": [
+      "/products/ADIFOAM-04.2f5b937a.webp"
+    ],
+    "featured": false,
+    "isNew": false,
+    "dateAdded": "1970-01-01T11:19:00.000Z"
   }
 ]

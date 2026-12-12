@@ -5363,5 +5363,33 @@
     "price": 1050000,
     "condition": "nuevo",
     "image": "/products/AJ3-12.285e633e.webp"
+  },
+  {
+    "seller": "dcrishr_",
+    "slug": "adidas-yeezy-450-stone-teal",
+    "name": "Yeezy 450 Stone Teal",
+    "brand": "Adidas",
+    "colorway": "",
+    "sku": "YZY450-04",
+    "sizes": [
+      "11.5"
+    ],
+    "price": 310000,
+    "condition": "usado",
+    "image": "/products/YZY450-04.bea75193.webp"
+  },
+  {
+    "seller": "dcrishr_",
+    "slug": "adidas-adifoam-q-wonder-white",
+    "name": "Adifoam Q Wonder White",
+    "brand": "Adidas",
+    "colorway": "",
+    "sku": "ADIFOAM-04",
+    "sizes": [
+      "10.5"
+    ],
+    "price": 290000,
+    "condition": "usado",
+    "image": "/products/ADIFOAM-04.2f5b937a.webp"
   }
 ]
