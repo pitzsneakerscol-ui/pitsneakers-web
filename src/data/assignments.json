@@ -5391,5 +5391,33 @@
     "price": 290000,
     "condition": "usado",
     "image": "/products/ADIFOAM-04.2f5b937a.webp"
+  },
+  {
+    "seller": "Supply Kicks",
+    "slug": "nike-mind-001-flyknit-hyper-royal-black",
+    "name": "Mind 001 Flyknit Hyper Royal Black",
+    "brand": "Nike",
+    "colorway": "",
+    "sku": "MIND001-23",
+    "sizes": [
+      "8"
+    ],
+    "price": 850000,
+    "condition": "nuevo",
+    "image": "/products/MIND001-23.c1aac11e.webp"
+  },
+  {
+    "seller": "Santiago Rueda",
+    "slug": "adidas-adistar-xlg-2-0-white-hi-res-blue",
+    "name": "Adistar XLG 2.0 White Hi-Res Blue",
+    "brand": "Adidas",
+    "colorway": "",
+    "sku": "ADIDAS-18",
+    "sizes": [
+      "8"
+    ],
+    "price": 350000,
+    "condition": "nuevo",
+    "image": "/products/ADIDAS-18.99e61347.webp"
   }
 ]
