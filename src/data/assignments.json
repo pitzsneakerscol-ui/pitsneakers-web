@@ -5335,5 +5335,19 @@
     "price": 320000,
     "condition": "nuevo",
     "image": "/products/CORTEZ-01.1c238d79.webp"
+  },
+  {
+    "seller": "streetmerch",
+    "slug": "nike-dunk-low-white-and-sail",
+    "name": "Dunk Low White and Sail",
+    "brand": "Nike",
+    "colorway": "",
+    "sku": "DUNK-39",
+    "sizes": [
+      "6.5"
+    ],
+    "price": 650000,
+    "condition": "nuevo",
+    "image": "/products/DUNK-39.ca4c5b75.webp"
   }
 ]
