@@ -14094,5 +14094,65 @@
     "featured": false,
     "isNew": false,
     "dateAdded": "1970-01-01T11:23:00.000Z"
+  },
+  {
+    "id": "BIGNIKE-01",
+    "slug": "nike-big-nike-low-white-wolf-grey",
+    "name": "Big Nike Low White / Wolf Grey",
+    "brand": "Nike",
+    "category": "sneakers",
+    "price": 380000,
+    "promo": false,
+    "sizes": [
+      "9.5"
+    ],
+    "condition": "nuevo",
+    "description": "Nuevo. Código de estilo 355152-106. Comisión incluida en el precio.",
+    "images": [
+      "/products/BIGNIKE-01.332c1d29.webp"
+    ],
+    "featured": false,
+    "isNew": false,
+    "dateAdded": "1970-01-01T11:24:00.000Z"
+  },
+  {
+    "id": "VANS-03",
+    "slug": "vans-rowley-classic-suede-demitasse",
+    "name": "Rowley Classic Suede Demitasse",
+    "brand": "Vans",
+    "category": "sneakers",
+    "price": 420000,
+    "promo": false,
+    "sizes": [
+      "10"
+    ],
+    "condition": "nuevo",
+    "description": "Nuevo. Código de estilo VN000SF43N1. Comisión incluida en el precio.",
+    "images": [
+      "/products/VANS-03.2bae92b9.webp"
+    ],
+    "featured": false,
+    "isNew": false,
+    "dateAdded": "1970-01-01T11:25:00.000Z"
+  },
+  {
+    "id": "VANS-04",
+    "slug": "vans-lx-old-skool-36-gemstone-mushroom",
+    "name": "LX Old Skool 36 Gemstone Mushroom",
+    "brand": "Vans",
+    "category": "sneakers",
+    "price": 910000,
+    "promo": false,
+    "sizes": [
+      "9.5"
+    ],
+    "condition": "nuevo",
+    "description": "Nuevo. Código de estilo VN000EHD7D6. Comisión incluida en el precio.",
+    "images": [
+      "/products/VANS-04.8e61045d.webp"
+    ],
+    "featured": false,
+    "isNew": false,
+    "dateAdded": "1970-01-01T11:26:00.000Z"
   }
 ]

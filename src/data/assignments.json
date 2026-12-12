@@ -5447,5 +5447,47 @@
     "price": 390000,
     "condition": "nuevo",
     "image": "/products/VANS-02.3e39c540.webp"
+  },
+  {
+    "seller": "Andres Campbell Miranda",
+    "slug": "nike-big-nike-low-white-wolf-grey",
+    "name": "Big Nike Low White / Wolf Grey",
+    "brand": "Nike",
+    "colorway": "",
+    "sku": "BIGNIKE-01",
+    "sizes": [
+      "9.5"
+    ],
+    "price": 380000,
+    "condition": "nuevo",
+    "image": "/products/BIGNIKE-01.332c1d29.webp"
+  },
+  {
+    "seller": "Andres Campbell Miranda",
+    "slug": "vans-rowley-classic-suede-demitasse",
+    "name": "Rowley Classic Suede Demitasse",
+    "brand": "Vans",
+    "colorway": "",
+    "sku": "VANS-03",
+    "sizes": [
+      "10"
+    ],
+    "price": 420000,
+    "condition": "nuevo",
+    "image": "/products/VANS-03.2bae92b9.webp"
+  },
+  {
+    "seller": "Andres Campbell Miranda",
+    "slug": "vans-lx-old-skool-36-gemstone-mushroom",
+    "name": "LX Old Skool 36 Gemstone Mushroom",
+    "brand": "Vans",
+    "colorway": "",
+    "sku": "VANS-04",
+    "sizes": [
+      "9.5"
+    ],
+    "price": 910000,
+    "condition": "nuevo",
+    "image": "/products/VANS-04.8e61045d.webp"
   }
 ]
