@@ -5349,5 +5349,19 @@
     "price": 650000,
     "condition": "nuevo",
     "image": "/products/DUNK-39.ca4c5b75.webp"
+  },
+  {
+    "seller": "Born_in_90_s",
+    "slug": "jordan-jordan-3-black-cement",
+    "name": "Jordan 3 Black Cement",
+    "brand": "Jordan",
+    "colorway": "",
+    "sku": "AJ3-12",
+    "sizes": [
+      "9"
+    ],
+    "price": 1050000,
+    "condition": "nuevo",
+    "image": "/products/AJ3-12.285e633e.webp"
   }
 ]
