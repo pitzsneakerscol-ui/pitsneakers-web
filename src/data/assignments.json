@@ -5321,5 +5321,19 @@
     "price": 450000,
     "condition": "nuevo",
     "image": "/products/YS01-02.b143eb81.webp"
+  },
+  {
+    "seller": "Andres fc",
+    "slug": "nike-cortez-blanco-con-azul-navy",
+    "name": "Cortez Blanco con Azul Navy",
+    "brand": "Nike",
+    "colorway": "",
+    "sku": "CORTEZ-01",
+    "sizes": [
+      "6"
+    ],
+    "price": 320000,
+    "condition": "nuevo",
+    "image": "/products/CORTEZ-01.1c238d79.webp"
   }
 ]

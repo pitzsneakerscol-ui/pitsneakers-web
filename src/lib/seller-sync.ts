@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import assignmentsJson from "@/data/assignments.json";
+import aliasesJson from "@/data/catalog-aliases.json";
 import productsJson from "@/data/products.json";
 import { getDb } from "@/lib/db";
 import { createNotification } from "@/lib/notifications";
@@ -10,7 +11,7 @@ import { insertItems } from "@/lib/reseller";
 import { pruneRemoved, removedByUser } from "@/lib/removed-pairs";
 import { kindsPhrase, todayBogota, type ItemKind } from "@/lib/reseller-shared";
 import { catalogIndex } from "@/lib/catalog-index";
-import { fullTitle } from "@/lib/catalog-match";
+import { fullTitle, looseKey } from "@/lib/catalog-match";
 import type { SellerAssignment } from "@/lib/sheet-source";
 import type { Product } from "@/types/product";
 
@@ -59,19 +60,37 @@ function sameName(a: string, b: string): boolean {
 
 const catalog = catalogIndex(productsJson as unknown as Product[]);
 
+/** Equivalencias que decide el dueño (src/data/catalog-aliases.json): un par escrito con este nombre es este modelo. */
+const aliasSlugByName = new Map((aliasesJson as { name: string; slug: string }[]).map((a) => [looseKey(a.name), a.slug]));
+
+/**
+ * El modelo que dice lo que escribió el vendedor (equivalencia del dueño, código de estilo o nombre). `safe` = alcanza para
+ * corregir un enlace que ya existe: equivalencia, mismo código o mismas palabras (igual que en catalog-sync).
+ */
+function typedGroup(r: { name: string; brand: string; colorway: string; sku: string }): { group: string; safe: boolean } {
+  const aliasSlug = aliasSlugByName.get(looseKey(fullTitle(r.name, r.colorway))) ?? aliasSlugByName.get(looseKey(r.name));
+  const aliasGroup = aliasSlug ? catalog.groupOf(aliasSlug)?.groupSlug : undefined;
+  if (aliasGroup) return { group: aliasGroup, safe: true };
+  const hit = catalog.matcher.resolve(r);
+  return { group: hit?.model.slug ?? "", safe: !!hit && (hit.how === "codigo" || hit.how === "nombre") };
+}
+
 /**
  * Cuántas unidades de cada par asignado tiene ya el vendedor en su inventario, por "slug|talla" (cualquier estado, incluido
  * "vendido", para no volver a cargar lo que ya vendió). Evita cargar dos veces lo que el vendedor ya metió a mano:
  *  1. Los artículos enlazados a ese par exacto.
  *  2. Los enlazados al mismo modelo por otro slug (el del modelo, que es lo que elige el vendedor al cargar).
- *  3. Los que no tienen enlace pero son ese modelo por su código de estilo o por su nombre completo (modelo + colorway).
+ *  2b. Los enlazados a otro modelo cuando lo que escribió el vendedor es, sin duda, este (equivalencia, código o nombre exacto):
+ *      un par cargado antes de que existiera su modelo, que quedó en el modelo base. No aplica a los que cargó la plataforma
+ *      ni a los que el dueño confirmó a mano.
+ *  3. Los que no tienen enlace pero son ese modelo por una equivalencia del dueño, su código de estilo o su nombre completo.
  *  4. Los que no se reconocen del todo pero se llaman parecido: ocupan el cupo para no duplicar, y solo se enlazan si no hay duda.
  * Con apply=true los de 2 y 3 quedan enlazados al par (y traen la foto si no tenían).
  */
 async function reconcile(userId: number, list: SellerAssignment[], apply: boolean): Promise<Map<string, number>> {
   const db = await getDb();
   const rows = (
-    await db.execute({ sql: "SELECT id, name, brand, colorway, sku, size, image_url, catalog_slug FROM items WHERE user_id = ?", args: [userId] })
+    await db.execute({ sql: "SELECT id, name, brand, colorway, sku, size, image_url, catalog_slug, source, link_confirmed FROM items WHERE user_id = ?", args: [userId] })
   ).rows.map((r) => ({
     id: Number(r.id),
     name: String(r.name),
@@ -80,6 +99,7 @@ async function reconcile(userId: number, list: SellerAssignment[], apply: boolea
     sku: String(r.sku ?? ""),
     size: normSize(String(r.size)),
     slug: String(r.catalog_slug),
+    locked: String(r.source ?? "") === "Cargado por Pitsneakers" || Number(r.link_confirmed ?? 0) === 1,
   }));
 
   const have = new Map<string, number>();
@@ -106,16 +126,29 @@ async function reconcile(userId: number, list: SellerAssignment[], apply: boolea
   const mine = new Set(list.map((a) => a.slug));
   for (const r of rows) if (mine.has(r.slug)) have.set(`${r.slug}|${r.size}`, (have.get(`${r.slug}|${r.size}`) ?? 0) + 1);
 
+  // 2b. Enlazados a otro modelo, pero lo que escribió el vendedor es este sin duda.
+  const moved = new Set<number>();
+  for (const r of rows) {
+    if (!r.slug || mine.has(r.slug) || r.locked) continue;
+    const linked = catalog.groupOf(r.slug)?.groupSlug;
+    const typed = typedGroup(r);
+    if (!typed.safe || !typed.group || typed.group === linked) continue;
+    const slot = slots.find((x) => x.group === typed.group && x.size === r.size && left(x) > 0);
+    if (!slot) continue;
+    moved.add(r.id);
+    await link(slot, r.id);
+  }
+
   // 2. Enlazados al mismo modelo por otro slug.
   for (const r of rows) {
-    if (!r.slug || mine.has(r.slug)) continue;
+    if (!r.slug || mine.has(r.slug) || moved.has(r.id)) continue;
     const group = catalog.groupOf(r.slug)?.groupSlug;
     const slot = group ? slots.find((x) => x.group === group && x.size === r.size && left(x) > 0) : undefined;
     if (slot) await link(slot, r.id);
   }
 
-  // 3. Sin enlace, pero el código o el nombre completo dicen qué modelo es.
-  const free = rows.filter((r) => !r.slug).map((r) => ({ ...r, group: catalog.matcher.resolve(r)?.model.slug ?? "" }));
+  // 3. Sin enlace, pero una equivalencia, el código o el nombre completo dicen qué modelo es.
+  const free = rows.filter((r) => !r.slug).map((r) => ({ ...r, group: typedGroup(r).group }));
   const used = new Set<number>();
   for (const slot of slots) {
     while (slot.group && left(slot) > 0) {
