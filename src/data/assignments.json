@@ -5293,5 +5293,19 @@
     "price": 750000,
     "condition": "nuevo",
     "image": ""
+  },
+  {
+    "seller": "karoll.martinez",
+    "slug": "adidas-x-bad-bunny-bad-bunny-badbo-azul",
+    "name": "Bad Bunny Badbo Azul",
+    "brand": "Adidas x Bad Bunny",
+    "colorway": "",
+    "sku": "ADI-BB-47",
+    "sizes": [
+      "9.5"
+    ],
+    "price": 720000,
+    "condition": "nuevo",
+    "image": "/products/ADI-BB-47.102dc410.webp"
   }
 ]

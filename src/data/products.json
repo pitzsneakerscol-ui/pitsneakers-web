@@ -13874,5 +13874,25 @@
     "featured": false,
     "isNew": false,
     "dateAdded": "1970-01-01T11:12:00.000Z"
+  },
+  {
+    "id": "ADI-BB-47",
+    "slug": "adidas-x-bad-bunny-bad-bunny-badbo-azul",
+    "name": "Bad Bunny Badbo Azul",
+    "brand": "Adidas x Bad Bunny",
+    "category": "sneakers",
+    "price": 720000,
+    "promo": false,
+    "sizes": [
+      "9.5"
+    ],
+    "condition": "nuevo",
+    "description": "Nuevo con caja. Comisión incluida en el precio.",
+    "images": [
+      "/products/ADI-BB-47.102dc410.webp"
+    ],
+    "featured": false,
+    "isNew": false,
+    "dateAdded": "1970-01-01T11:13:00.000Z"
   }
 ]
