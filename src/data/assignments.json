@@ -5503,5 +5503,19 @@
     "price": 483000,
     "condition": "nuevo",
     "image": "/products/CORTEZ-02.c013f16b.webp"
+  },
+  {
+    "seller": "Brayan santamaria",
+    "slug": "asics-gel-kayano-12-1-x-pace-cream-black",
+    "name": "Gel Kayano 12.1 x Pace Cream/Black",
+    "brand": "Asics",
+    "colorway": "",
+    "sku": "ASICS-22",
+    "sizes": [
+      "9.5"
+    ],
+    "price": 850000,
+    "condition": "usado",
+    "image": "/products/ASICS-22.12ff8c9e.webp"
   }
 ]

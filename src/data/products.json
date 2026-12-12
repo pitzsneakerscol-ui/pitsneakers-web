@@ -14174,5 +14174,25 @@
     "featured": false,
     "isNew": false,
     "dateAdded": "1970-01-01T11:27:00.000Z"
+  },
+  {
+    "id": "ASICS-22",
+    "slug": "asics-gel-kayano-12-1-x-pace-cream-black",
+    "name": "Gel Kayano 12.1 x Pace Cream/Black",
+    "brand": "Asics",
+    "category": "sneakers",
+    "price": 850000,
+    "promo": false,
+    "sizes": [
+      "9.5"
+    ],
+    "condition": "usado",
+    "description": "Usado. Comisión incluida en el precio.",
+    "images": [
+      "/products/ASICS-22.12ff8c9e.webp"
+    ],
+    "featured": false,
+    "isNew": false,
+    "dateAdded": "1970-01-01T11:28:00.000Z"
   }
 ]
