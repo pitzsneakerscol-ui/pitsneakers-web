@@ -5489,5 +5489,19 @@
     "price": 910000,
     "condition": "nuevo",
     "image": "/products/VANS-04.8e61045d.webp"
+  },
+  {
+    "seller": "Andres Campbell Miranda",
+    "slug": "nike-cortez-prm-seaweed-sail-green",
+    "name": "Cortez PRM Seaweed Sail Green",
+    "brand": "Nike",
+    "colorway": "",
+    "sku": "CORTEZ-02",
+    "sizes": [
+      "10"
+    ],
+    "price": 483000,
+    "condition": "nuevo",
+    "image": "/products/CORTEZ-02.c013f16b.webp"
   }
 ]
