@@ -5307,5 +5307,19 @@
     "price": 720000,
     "condition": "nuevo",
     "image": "/products/ADI-BB-47.102dc410.webp"
+  },
+  {
+    "seller": "juanpuribe",
+    "slug": "adidas-ys-01-cream",
+    "name": "YS-01 Cream",
+    "brand": "Adidas",
+    "colorway": "",
+    "sku": "YS01-02",
+    "sizes": [
+      "11"
+    ],
+    "price": 450000,
+    "condition": "nuevo",
+    "image": "/products/YS01-02.b143eb81.webp"
   }
 ]
