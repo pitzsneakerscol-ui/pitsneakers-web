@@ -33,6 +33,7 @@ export async function saveGame(_prev: ActionState, fd: FormData): Promise<Action
   const gap = num(fd, "gap", 3, 30, 6);
   const prize = num(fd, "prize", 1000, 1_000_000, 10000);
   const perfectPrize = num(fd, "perfect_prize", 0, 1_000_000, 0);
+  const perfectCap = num(fd, "perfect_cap", 0, 500, 0);
   const maxWinners = num(fd, "max_winners", 0, 500, 10);
   const minCorrect = num(fd, "min_correct", 0, 100, 0);
   const published = fd.get("published") === "1" ? 1 : 0;
@@ -41,9 +42,9 @@ export async function saveGame(_prev: ActionState, fd: FormData): Promise<Action
   if (id) {
     const cur = await db.execute({ sql: "SELECT finalized FROM trivia_games WHERE id = ?", args: [id] });
     if (cur.rows[0] && Number(cur.rows[0].finalized) === 1) return { error: "Este juego ya terminó y se repartieron los premios. Crea uno nuevo." };
-    await db.execute({ sql: "UPDATE trivia_games SET title=?, starts_at=?, seconds=?, gap=?, prize=?, perfect_prize=?, max_winners=?, min_correct=?, published=? WHERE id=?", args: [title, startsAt, seconds, gap, prize, perfectPrize, maxWinners, minCorrect, published, id] });
+    await db.execute({ sql: "UPDATE trivia_games SET title=?, starts_at=?, seconds=?, gap=?, prize=?, perfect_prize=?, perfect_cap=?, max_winners=?, min_correct=?, published=? WHERE id=?", args: [title, startsAt, seconds, gap, prize, perfectPrize, perfectCap, maxWinners, minCorrect, published, id] });
   } else {
-    await db.execute({ sql: "INSERT INTO trivia_games (title, starts_at, seconds, gap, prize, perfect_prize, max_winners, min_correct, published, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)", args: [title, startsAt, seconds, gap, prize, perfectPrize, maxWinners, minCorrect, published, Date.now()] });
+    await db.execute({ sql: "INSERT INTO trivia_games (title, starts_at, seconds, gap, prize, perfect_prize, perfect_cap, max_winners, min_correct, published, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)", args: [title, startsAt, seconds, gap, prize, perfectPrize, perfectCap, maxWinners, minCorrect, published, Date.now()] });
   }
   refresh();
   return { ok: true, message: "Juego guardado." };

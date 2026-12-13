@@ -59,6 +59,8 @@ export interface ReminderInfo {
   startsAt: number;
   prize: number;
   perfectPrize: number;
+  /** cuántos se llevan el bono por acertar todas (0 = todos los que lo logren) */
+  perfectCap: number;
   questions: number;
   seconds: number;
   minCorrect: number;
@@ -72,15 +74,17 @@ const prizeLines = (o: ReminderInfo): string[] => {
   const cap = o.maxWinners === 1 ? " Solo hay un ganador: el mejor puntaje; si hay empate, gana quien respondió más rápido." : o.maxWinners > 0 ? ` Ganan los ${o.maxWinners} mejores puntajes; si hay empate, gana quien respondió más rápido.` : "";
   if (o.perfectPrize > o.prize && need < o.questions) {
     return [
-      `> **Si aciertas las ${o.questions}:** bono de ${formatPrice(o.perfectPrize)} para comprar en Pitsneakers.`,
-      `> **Con ${need === o.questions - 1 ? need : need === o.questions - 2 ? `${need} o ${need + 1}` : `${need} a ${o.questions - 1}`} aciertos:** ${formatPrice(o.prize)} de crédito.${cap}`,
+      o.perfectCap === 1
+        ? `> **El más rápido en acertar las ${o.questions}:** bono de ${formatPrice(o.perfectPrize)} para comprar en Pitsneakers.`
+        : `> **Si aciertas las ${o.questions}:** bono de ${formatPrice(o.perfectPrize)} para comprar en Pitsneakers.`,
+      `> **Con ${need} o más aciertos:** ${formatPrice(o.prize)} de crédito.${cap}`,
     ];
   }
   return [`> **Premio:** ${formatPrice(Math.max(o.prize, o.perfectPrize))} de crédito con ${need === o.questions ? "todas las respuestas buenas" : `${need} o más aciertos`}.${cap}`];
 };
 
 const howToEnter = (o: ReminderInfo): string[] => [
-  "- Entra directo desde el botón: ya no necesitas pase ni código.",
+  "- Entra directo desde el botón: ya no necesitas pase ni código. Solo escribes tu nombre antes de empezar.",
   `- La sala abre a las ${clock(o.doorsAt)} y la primera pregunta sale a las ${clock(o.startsAt)} en punto. Quien llega tarde pierde preguntas.`,
 ];
 

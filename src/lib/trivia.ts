@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { getDb } from "@/lib/db";
 import { isEmailConfigured, sendEmail } from "@/lib/email";
 import { maskEmail } from "@/lib/auction-shared";
-import { phaseAt, endsAt, openAt, type GameTiming, type TriviaGameView, type TriviaQuestionView, type TriviaResult, type TriviaState } from "@/lib/trivia-shared";
+import { maskName, phaseAt, endsAt, openAt, type GameTiming, type TriviaGameView, type TriviaQuestionView, type TriviaResult, type TriviaState } from "@/lib/trivia-shared";
 import { creditWinnerEmail } from "@/lib/trivia-emails";
 import { retiredWeeklyTitles, weeklyTrivia as W } from "@/config/trivia";
 import { TRIVIA_BANK, TRIVIA_EASY, type BankQuestion } from "@/data/trivia-bank";
@@ -16,8 +16,24 @@ import { joinWaitlist } from "@/lib/waitlist";
  * (null = invitado que aún no lo ha dejado).
  */
 export const playerJoin = (col: string): string =>
-  `LEFT JOIN waitlist w ON w.id = ${col} LEFT JOIN trivia_guests tg ON tg.id = -${col} LEFT JOIN waitlist gw ON gw.id = tg.waitlist_id`;
+  `LEFT JOIN waitlist w ON w.id = ${col} LEFT JOIN trivia_guests tg ON tg.id = -${col} LEFT JOIN waitlist gw ON gw.id = tg.waitlist_id LEFT JOIN trivia_names tn ON tn.player_key = ${col}`;
 export const PLAYER_EMAIL = "COALESCE(w.email, gw.email)";
+/** Nombre que escribió el jugador antes de empezar (null en partidas anteriores a pedirlo). */
+export const PLAYER_NAME = "tn.name";
+
+/** Nombre con el que juega esta clave (null si aún no lo ha escrito). */
+export async function playerName(key: number): Promise<string | null> {
+  if (key === 0) return null;
+  const db = await getDb();
+  const r = await db.execute({ sql: "SELECT name FROM trivia_names WHERE player_key = ?", args: [key] });
+  return r.rows[0] ? String(r.rows[0].name) : null;
+}
+
+/** Guarda el nombre del jugador (se le pide una vez, antes de jugar). */
+export async function savePlayerName(key: number, name: string): Promise<void> {
+  const db = await getDb();
+  await db.execute({ sql: "INSERT INTO trivia_names (player_key, name, created_at) VALUES (?, ?, ?) ON CONFLICT(player_key) DO UPDATE SET name = excluded.name", args: [key, name, Date.now()] });
+}
 
 /** Hora del servidor (las páginas no pueden llamar Date.now() directamente al renderizar). */
 export const triviaNow = (): number => Date.now();
@@ -30,6 +46,7 @@ const toView = (r: Record<string, unknown>, total: number): TriviaGameView => ({
   gap: Number(r.gap),
   prize: Number(r.prize),
   perfectPrize: Number(r.perfect_prize ?? 0),
+  perfectCap: Number(r.perfect_cap ?? 0),
   maxWinners: Number(r.max_winners),
   total,
 });
@@ -102,8 +119,8 @@ export async function ensureWeeklyGame(): Promise<void> {
       }
     }
     const ins = await db.execute({
-      sql: "INSERT OR IGNORE INTO trivia_games (title, starts_at, seconds, gap, prize, perfect_prize, max_winners, min_correct, published, auto, created_at) VALUES (?,?,?,?,?,?,?,?,1,1,?)",
-      args: [W.title, start, W.seconds, W.gap, W.prize, W.perfectPrize, W.maxWinners, W.minCorrect, now],
+      sql: "INSERT OR IGNORE INTO trivia_games (title, starts_at, seconds, gap, prize, perfect_prize, perfect_cap, max_winners, min_correct, published, auto, created_at) VALUES (?,?,?,?,?,?,?,?,?,1,1,?)",
+      args: [W.title, start, W.seconds, W.gap, W.prize, W.perfectPrize, W.perfectWinners, W.maxWinners, W.minCorrect, now],
     });
     if (ins.rowsAffected === 0) {
       await refreshWeeklyQuestions(start, now);
@@ -192,8 +209,8 @@ export async function createQuickGame(opts: { title: string; inMinutes: number; 
   const now = Date.now();
   const count = Math.max(3, Math.min(30, Math.round(opts.count)));
   const ins = await db.execute({
-    sql: "INSERT INTO trivia_games (title, starts_at, seconds, gap, prize, max_winners, min_correct, published, created_at) VALUES (?,?,?,?,?,?,?,1,?)",
-    args: [opts.title, now + Math.max(1, opts.inMinutes) * 60_000, opts.seconds, W.gap, W.prize, W.maxWinners, Math.min(W.minCorrect, count), now],
+    sql: "INSERT INTO trivia_games (title, starts_at, seconds, gap, prize, perfect_prize, perfect_cap, max_winners, min_correct, published, created_at) VALUES (?,?,?,?,?,?,?,?,?,1,?)",
+    args: [opts.title, now + Math.max(1, opts.inMinutes) * 60_000, opts.seconds, W.gap, W.prize, W.perfectPrize, W.perfectWinners, W.maxWinners, Math.min(W.minCorrect, count), now],
   });
   const gameId = Number(ins.lastInsertRowid);
   await fillFromBank(gameId, [{ pool: TRIVIA_BANK, count }]);
@@ -262,10 +279,15 @@ export async function finalizeGame(gameId: number): Promise<void> {
   if (cap > 0) ranked = ranked.slice(0, cap);
 
   const perfectPrize = Number(row.perfect_prize ?? 0);
+  const perfectCap = Number(row.perfect_cap ?? 0);
+  let perfects = 0;
+  // Van del mejor al último: más aciertos y, si empatan, el más rápido.
   for (const w of ranked) {
     const code = newCode();
-    // Quien acierta todas se lleva el bono (en vez del premio normal), si el juego tiene uno.
-    const perfect = perfectPrize > 0 && total > 0 && w.c >= total;
+    // Quien acierta todas se lleva el bono (en vez del premio normal), si el juego tiene uno. Con tope, solo los más
+    // rápidos en lograrlo; los demás que acertaron todas reciben el premio normal.
+    const perfect = perfectPrize > 0 && total > 0 && w.c >= total && (perfectCap === 0 || perfects < perfectCap);
+    if (perfect) perfects++;
     const amount = perfect ? perfectPrize : Number(row.prize);
     await db.execute({ sql: "INSERT INTO credit_codes (code, amount, waitlist_id, game_id, created_at) VALUES (?, ?, ?, ?, ?)", args: [code, amount, w.id, gameId, Date.now()] });
     if (isEmailConfigured()) {
@@ -289,17 +311,19 @@ async function resultFor(game: TriviaGameView & { minCorrect: number }, key: num
   const total = game.total;
   const required = game.minCorrect > 0 ? Math.min(game.minCorrect, total) : total;
   const agg = await db.execute({
-    sql: `SELECT a.waitlist_id AS id, ${PLAYER_EMAIL} AS email, SUM(a.correct) AS c, SUM(a.ms) AS t
+    sql: `SELECT a.waitlist_id AS id, ${PLAYER_EMAIL} AS email, ${PLAYER_NAME} AS name, SUM(a.correct) AS c, SUM(a.ms) AS t
           FROM trivia_answers a ${playerJoin("a.waitlist_id")} WHERE a.game_id = ? GROUP BY a.waitlist_id`,
     args: [game.id],
   });
   const ranked = agg.rows
-    .map((x) => ({ id: Number(x.id), who: x.email === null ? "Invitado" : maskEmail(String(x.email)), c: Number(x.c), t: Number(x.t) }))
+    .map((x) => ({ id: Number(x.id), who: x.name !== null ? maskName(String(x.name)) : x.email === null ? "Invitado" : maskEmail(String(x.email)), c: Number(x.c), t: Number(x.t) }))
     .sort((a, b) => b.c - a.c || a.t - b.t);
   const mineIdx = key === 0 ? -1 : ranked.findIndex((x) => x.id === key);
   const mine = mineIdx >= 0 ? ranked[mineIdx] : null;
   if (!hasEmail) return { correct: mine?.c ?? 0, total, required, rank: null, winner: false, code: null, amount: null, top: [], needsEmail: true, played: mine !== null };
-  const codeRow = await db.execute({ sql: "SELECT code, amount FROM credit_codes WHERE game_id = ? AND waitlist_id = ?", args: [game.id, key] });
+  const codes = await db.execute({ sql: "SELECT waitlist_id, code, amount FROM credit_codes WHERE game_id = ?", args: [game.id] });
+  const prizeOf = new Map(codes.rows.map((x) => [Number(x.waitlist_id), Number(x.amount)]));
+  const codeRow = { rows: codes.rows.filter((x) => Number(x.waitlist_id) === key) };
   return {
     needsEmail: false,
     played: mine !== null,
@@ -310,7 +334,7 @@ async function resultFor(game: TriviaGameView & { minCorrect: number }, key: num
     winner: codeRow.rows.length > 0,
     code: codeRow.rows[0] ? String(codeRow.rows[0].code) : null,
     amount: codeRow.rows[0] ? Number(codeRow.rows[0].amount) : null,
-    top: ranked.slice(0, 10).map((x) => ({ who: x.who, correct: x.c, seconds: Math.round(x.t / 100) / 10 })),
+    top: ranked.slice(0, 10).map((x) => ({ who: x.who, correct: x.c, seconds: Math.round(x.t / 100) / 10, prize: prizeOf.get(x.id) ?? null, me: x.id === key })),
   };
 }
 
@@ -320,12 +344,12 @@ export async function getState(player: { key: number; email: string | null } | n
   // Quien aún no ha respondido nada no tiene clave: 0 no coincide con ningún jugador.
   const waitlistId = player?.key ?? 0;
   const game = await getActiveGame();
-  const empty: TriviaState = { now, game: null, phase: "lobby", index: -1, until: null, question: null, mine: null, correct: null, score: 0, result: null };
+  const empty: TriviaState = { now, game: null, phase: "lobby", index: -1, until: null, question: null, mine: null, correct: null, score: 0, named: (await playerName(waitlistId)) !== null, result: null };
   if (!game) return empty;
   const timing: GameTiming = game;
   const ph = phaseAt(timing, now);
   const db = await getDb();
-  const base: TriviaState = { ...empty, game: { id: game.id, title: game.title, startsAt: game.startsAt, seconds: game.seconds, gap: game.gap, prize: game.prize, perfectPrize: game.perfectPrize, maxWinners: game.maxWinners, total: game.total }, phase: ph.phase, index: ph.index, until: ph.until };
+  const base: TriviaState = { ...empty, game: { id: game.id, title: game.title, startsAt: game.startsAt, seconds: game.seconds, gap: game.gap, prize: game.prize, perfectPrize: game.perfectPrize, perfectCap: game.perfectCap, maxWinners: game.maxWinners, total: game.total }, phase: ph.phase, index: ph.index, until: ph.until };
 
   // Aciertos en preguntas ya cerradas.
   const closedIdx = ph.phase === "open" ? ph.index : ph.phase === "reveal" ? ph.index + 1 : ph.phase === "ended" ? game.total : 0;

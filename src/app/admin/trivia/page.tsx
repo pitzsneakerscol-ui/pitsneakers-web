@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getDb } from "@/lib/db";
-import { ensureWeeklyGame, finalizeGame, PLAYER_EMAIL, playerJoin, triviaNow } from "@/lib/trivia";
+import { ensureWeeklyGame, finalizeGame, PLAYER_EMAIL, PLAYER_NAME, playerJoin, triviaNow } from "@/lib/trivia";
 import { endsAt, phaseAt } from "@/lib/trivia-shared";
 import { formatWhen, toLocalInput } from "@/lib/auction-shared";
 import { formatPrice } from "@/lib/format";
@@ -27,11 +27,11 @@ export default async function TriviaAdminPage({ searchParams }: { searchParams: 
   let players = 0;
   // key = clave del jugador (inscrito con pase o invitado). Un invitado que no ha dejado su correo sale sin correo.
   const NO_EMAIL = "Invitado (aún sin correo)";
-  let winners: { key: number; email: string; code: string; used: boolean; amount: number }[] = [];
-  let ranking: { key: number; email: string; correct: number; ms: number; answered: number }[] = [];
+  let winners: { key: number; name: string; email: string; code: string; used: boolean; amount: number }[] = [];
+  let ranking: { key: number; name: string; email: string; correct: number; ms: number; answered: number }[] = [];
   const loadWinners = async (gameId: number) => {
-    const w = await db.execute({ sql: `SELECT c.waitlist_id AS k, c.code, c.amount, c.used_at, ${PLAYER_EMAIL} AS email FROM credit_codes c ${playerJoin("c.waitlist_id")} WHERE c.game_id = ? ORDER BY c.amount DESC, c.id`, args: [gameId] });
-    return w.rows.map((x) => ({ key: Number(x.k), email: x.email === null ? NO_EMAIL : String(x.email), code: String(x.code), used: x.used_at !== null, amount: Number(x.amount) }));
+    const w = await db.execute({ sql: `SELECT c.waitlist_id AS k, c.code, c.amount, c.used_at, ${PLAYER_EMAIL} AS email, ${PLAYER_NAME} AS name FROM credit_codes c ${playerJoin("c.waitlist_id")} WHERE c.game_id = ? ORDER BY c.amount DESC, c.id`, args: [gameId] });
+    return w.rows.map((x) => ({ key: Number(x.k), name: x.name === null ? "—" : String(x.name), email: x.email === null ? NO_EMAIL : String(x.email), code: String(x.code), used: x.used_at !== null, amount: Number(x.amount) }));
   };
   if (sel) {
     const q = await db.execute({ sql: "SELECT id, text, options, correct FROM trivia_questions WHERE game_id = ? ORDER BY position, id", args: [Number(sel.id)] });
@@ -43,11 +43,11 @@ export default async function TriviaAdminPage({ searchParams }: { searchParams: 
     }
     winners = await loadWinners(Number(sel.id));
     const rk = await db.execute({
-      sql: `SELECT a.waitlist_id AS k, ${PLAYER_EMAIL} AS email, SUM(a.correct) AS c, SUM(a.ms) AS t, COUNT(*) AS n FROM trivia_answers a ${playerJoin("a.waitlist_id")}
+      sql: `SELECT a.waitlist_id AS k, ${PLAYER_EMAIL} AS email, ${PLAYER_NAME} AS name, SUM(a.correct) AS c, SUM(a.ms) AS t, COUNT(*) AS n FROM trivia_answers a ${playerJoin("a.waitlist_id")}
             WHERE a.game_id = ? GROUP BY a.waitlist_id ORDER BY c DESC, t ASC`,
       args: [Number(sel.id)],
     });
-    ranking = rk.rows.map((x) => ({ key: Number(x.k), email: x.email === null ? NO_EMAIL : String(x.email), correct: Number(x.c), ms: Number(x.t), answered: Number(x.n) }));
+    ranking = rk.rows.map((x) => ({ key: Number(x.k), name: x.name === null ? "—" : String(x.name), email: x.email === null ? NO_EMAIL : String(x.email), correct: Number(x.c), ms: Number(x.t), answered: Number(x.n) }));
   }
   const pendingAnnounce = sel ? Number((await db.execute({ sql: "SELECT COUNT(*) AS n FROM waitlist WHERE trivia_announced != ? AND mail_off = 0", args: [Number(sel.id)] })).rows[0].n) : 0;
   // Trivia automática que sigue y cómo van sus correos de aviso.
@@ -79,7 +79,7 @@ export default async function TriviaAdminPage({ searchParams }: { searchParams: 
           <div className="space-y-3 text-sm">
             <p>
               <strong>{auto.title}</strong>: la sala abre {formatWhen(auto.doorsAt)} y la primera pregunta sale a las {hhmm(auto.startsAt)} · {auto.questions} preguntas de cultura sneaker y de Pitsneakers · premio {formatPrice(auto.prize)}
-              {auto.perfectPrize > auto.prize ? <>; quien acierte todas se lleva {formatPrice(auto.perfectPrize)}</> : null}
+              {auto.perfectPrize > auto.prize ? <>; {auto.perfectCap === 1 ? "el más rápido en acertar todas" : "quien acierte todas"} se lleva {formatPrice(auto.perfectPrize)}</> : null}
               {auto.maxWinners > 0 ? ` (${auto.maxWinners === 1 ? "un solo ganador" : `máximo ${auto.maxWinners} ganadores`})` : ""}. <Link className="underline" href={`/admin/trivia?juego=${auto.id}`}>Ver las preguntas</Link>
             </p>
             <p className="text-muted">
@@ -123,6 +123,7 @@ export default async function TriviaAdminPage({ searchParams }: { searchParams: 
             gap: sel ? Number(sel.gap) : 6,
             prize: sel ? Number(sel.prize) : 10000,
             perfectPrize: sel ? Number(sel.perfect_prize ?? 0) : 0,
+            perfectCap: sel ? Number(sel.perfect_cap ?? 0) : 0,
             maxWinners: sel ? Number(sel.max_winners) : 10,
             minCorrect: sel ? Number(sel.min_correct) : 0,
             published: sel ? Number(sel.published) === 1 : false,
@@ -188,12 +189,13 @@ export default async function TriviaAdminPage({ searchParams }: { searchParams: 
               <h2 className="mb-3 font-display text-2xl tracking-wide">Ganadores ({winners.length}) · {formatPrice(winners.reduce((s, w) => s + w.amount, 0))} en créditos</h2>
               <table className="w-full min-w-[26rem] text-left text-sm">
                 <thead className="text-[11px] uppercase tracking-wider text-muted">
-                  <tr><th className="py-2 pr-3 font-semibold">Correo</th><th className="px-3 py-2 font-semibold">Crédito</th><th className="px-3 py-2 font-semibold">Código</th><th className="px-3 py-2 font-semibold">Estado</th></tr>
+                  <tr><th className="py-2 pr-3 font-semibold">Nombre</th><th className="px-3 py-2 font-semibold">Correo</th><th className="px-3 py-2 font-semibold">Crédito</th><th className="px-3 py-2 font-semibold">Código</th><th className="px-3 py-2 font-semibold">Estado</th></tr>
                 </thead>
                 <tbody>
                   {winners.map((w) => (
                     <tr key={w.code} className="border-t border-line">
-                      <td className="py-2 pr-3">{w.email}</td>
+                      <td className="py-2 pr-3">{w.name}</td>
+                      <td className="px-3 py-2">{w.email}</td>
                       <td className="px-3 py-2 tabular-nums">{formatPrice(w.amount)}</td>
                       <td className="px-3 py-2 font-mono text-xs">{w.code}</td>
                       <td className="px-3 py-2 text-muted">{w.used ? "Usado" : "Sin usar"}</td>
@@ -210,7 +212,7 @@ export default async function TriviaAdminPage({ searchParams }: { searchParams: 
               <p className="mb-3 text-sm text-muted">Ordenados por aciertos y, si empatan, por rapidez. Para ganar hacían falta {Number(sel.min_correct) > 0 ? Number(sel.min_correct) : questions.length} aciertos{Number(sel.max_winners) > 0 ? ` (${Number(sel.max_winners) === 1 ? "un solo ganador" : `máximo ${Number(sel.max_winners)} ganadores`})` : ""}.</p>
               <table className="w-full min-w-[26rem] text-left text-sm">
                 <thead className="text-[11px] uppercase tracking-wider text-muted">
-                  <tr><th className="py-2 pr-3 font-semibold">#</th><th className="px-3 py-2 font-semibold">Correo</th><th className="px-3 py-2 font-semibold">Aciertos</th><th className="px-3 py-2 font-semibold">Tiempo</th><th className="px-3 py-2 font-semibold">Resultado</th></tr>
+                  <tr><th className="py-2 pr-3 font-semibold">#</th><th className="px-3 py-2 font-semibold">Nombre</th><th className="px-3 py-2 font-semibold">Correo</th><th className="px-3 py-2 font-semibold">Aciertos</th><th className="px-3 py-2 font-semibold">Tiempo</th><th className="px-3 py-2 font-semibold">Resultado</th></tr>
                 </thead>
                 <tbody>
                   {ranking.map((r, i) => {
@@ -218,6 +220,7 @@ export default async function TriviaAdminPage({ searchParams }: { searchParams: 
                     return (
                       <tr key={r.key} className="border-t border-line">
                         <td className="py-2 pr-3 text-muted">{i + 1}</td>
+                        <td className="px-3 py-2">{r.name}</td>
                         <td className="px-3 py-2">{r.email}</td>
                         <td className="px-3 py-2 tabular-nums">{r.correct}/{questions.length}</td>
                         <td className="px-3 py-2 tabular-nums text-muted">{(r.ms / 1000).toFixed(1)} s</td>

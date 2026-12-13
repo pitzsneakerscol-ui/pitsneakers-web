@@ -40,7 +40,24 @@ export interface TriviaGameView extends GameTiming {
   prize: number;
   /** crédito para quien acierta todas (0 = igual al premio) */
   perfectPrize: number;
+  /** cuántos se llevan ese bono (0 = todos los que acierten todas) */
+  perfectCap: number;
   maxWinners: number;
+}
+
+/** El nombre de un jugador como sale en la lista pública: tapado ("Santiago Rueda" → "Sa*** R."). */
+export function maskName(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "Jugador";
+  const first = Array.from(words[0]).slice(0, 2).join("");
+  const last = words.length > 1 ? ` ${Array.from(words[words.length - 1])[0].toUpperCase()}.` : "";
+  return `${first}***${last}`;
+}
+
+/** Deja el nombre listo para guardar: sin espacios de más ni símbolos raros. Devuelve "" si no sirve. */
+export function cleanName(raw: string): string {
+  const name = String(raw ?? "").replace(/[^\p{L}\p{N} .'-]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 30).trim();
+  return Array.from(name.replace(/[^\p{L}]/gu, "")).length >= 2 ? name : "";
 }
 
 export interface TriviaQuestionView {
@@ -62,7 +79,8 @@ export interface TriviaResult {
   code: string | null;
   /** valor del crédito que ganó (null si no ganó) */
   amount: number | null;
-  top: { who: string; correct: number; seconds: number }[];
+  /** los mejores, con el nombre tapado; prize = crédito que ganó (null si no ganó); me = soy yo */
+  top: { who: string; correct: number; seconds: number; prize: number | null; me: boolean }[];
 }
 
 export interface TriviaState {
@@ -78,5 +96,7 @@ export interface TriviaState {
   correct: number | null;
   /** aciertos míos en las preguntas ya cerradas */
   score: number;
+  /** ya escribí mi nombre (se pide antes de jugar) */
+  named: boolean;
   result: TriviaResult | null;
 }

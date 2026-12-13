@@ -19,12 +19,14 @@ export const weeklyTrivia = {
   seconds: 15,
   /** segundos entre preguntas (se muestra la respuesta) */
   gap: 6,
-  /** crédito para quien gane, en pesos */
+  /** crédito para cada ganador, en pesos */
   prize: 20000,
   /** crédito para quien acierte todas (en vez del premio normal) */
   perfectPrize: 50000,
-  /** máximo de ganadores por juego (0 = sin tope). Uno solo: el mejor puntaje; si empatan, el más rápido. */
-  maxWinners: 1,
+  /** cuántos se llevan ese bono (0 = todos los que acierten todas). Uno solo: el más rápido en acertarlas todas. */
+  perfectWinners: 1,
+  /** máximo de ganadores por juego (0 = sin tope): los mejores puntajes; si empatan, el más rápido */
+  maxWinners: 10,
   /** aciertos mínimos para ganar (0 = todas) */
   minCorrect: 8,
 };

@@ -33,7 +33,7 @@ export async function houseQuestions(): Promise<BankQuestion[]> {
   ];
   if (W.perfectPrize > W.prize) {
     const ok = formatPrice(W.perfectPrize);
-    qs.push(["¿Cuánto crédito gana quien acierta todas las preguntas de esta trivia?", ok, others(ok, [formatPrice(W.prize), formatPrice(W.perfectPrize * 2), formatPrice(Math.round(W.prize / 2))])]);
+    qs.push([W.perfectWinners === 1 ? "¿Cuánto crédito gana el más rápido en acertar todas las preguntas de esta trivia?" : "¿Cuánto crédito gana quien acierta todas las preguntas de esta trivia?", ok, others(ok, [formatPrice(W.prize), formatPrice(W.perfectPrize * 2), formatPrice(Math.round(W.prize / 2))])]);
   }
   const groups = siteConfig.stats.whatsappGroups;
   if (Number.isInteger(groups) && groups > 1) {

@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import TriviaPlayer from "@/components/trivia/TriviaPlayer";
 import { leaveAuction } from "@/app/subasta/actions";
-import { maskEmail } from "@/lib/auction-shared";
 import { isDbConfigured } from "@/lib/db";
-import { getState } from "@/lib/trivia";
+import { getState, playerName } from "@/lib/trivia";
 import { getPlayer } from "@/lib/trivia-player";
 
 export const metadata: Metadata = {
@@ -27,6 +26,7 @@ export default async function TriviaPage() {
   }
   const player = await getPlayer();
   const state = await getState(player);
+  const name = player ? await playerName(player.key) : null;
   return (
     <div className={shell}>
       <div className="pl-glow" aria-hidden="true" />
@@ -34,7 +34,7 @@ export default async function TriviaPage() {
       <header className="relative z-10 mx-auto flex max-w-3xl items-center justify-between gap-3 px-5 py-5">
         <span className="font-display text-2xl tracking-wide sm:text-3xl">PIT<span className="text-accent">SNEAKERS</span></span>
         <div className="flex items-center gap-3 text-xs text-white/60">
-          {player?.email ? <span className="hidden sm:inline">Juegas como {maskEmail(player.email)}</span> : <span>Juega sin código</span>}
+          {name ? <span className="max-w-[10rem] truncate">Juegas como {name}</span> : <span>Juega sin código</span>}
           {player?.pass ? (
             <form action={leaveAuction}>
               <button type="submit" className="rounded-full border border-white/20 px-4 py-2 font-semibold uppercase tracking-wider text-white/80 transition hover:border-white hover:text-white">Salir</button>

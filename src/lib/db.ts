@@ -332,6 +332,12 @@ const SCHEMA = [
     waitlist_id INTEGER,
     created_at INTEGER NOT NULL
   )`,
+  // Nombre con el que juega cada quien (lo escribe antes de empezar). player_key = su clave de jugador (pase o invitado).
+  `CREATE TABLE IF NOT EXISTS trivia_names (
+    player_key INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_trivia_start ON trivia_games(starts_at)`,
   `CREATE TABLE IF NOT EXISTS devices (
     token TEXT PRIMARY KEY,
@@ -622,6 +628,8 @@ const ADDED_COLUMNS: Record<string, [string, string][]> = {
     ["perfect_prize", "INTEGER NOT NULL DEFAULT 0"],
     // 1 = la creó sola la trivia semanal: es la única a la que se le programan los correos de aviso.
     ["auto", "INTEGER NOT NULL DEFAULT 0"],
+    // Cuántos se pueden llevar el bono por acertar todas (0 = todos los que acierten todas; 1 = solo el más rápido).
+    ["perfect_cap", "INTEGER NOT NULL DEFAULT 0"],
   ],
   catalog_orders: [
     ["credit_code", "TEXT NOT NULL DEFAULT ''"],

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { answerQuestion, leaveEmail } from "@/app/trivia/actions";
+import { answerQuestion, enterName, leaveEmail } from "@/app/trivia/actions";
 import { formatPrice } from "@/lib/format";
 import { haptic } from "@/lib/native";
 import type { TriviaState } from "@/lib/trivia-shared";
@@ -18,7 +18,10 @@ function clock(ms: number): string {
   return `${m}:${pad(sec)}`;
 }
 
-/** Al final, el invitado deja su correo para ver su puesto y si ganó. */
+const inputCls = "w-full rounded-full border border-white/20 bg-white/10 px-5 py-3.5 text-base text-white outline-none backdrop-blur transition placeholder:text-white/40 focus:border-accent focus:ring-2 focus:ring-accent/30";
+const buttonCls = "pl-cta w-full rounded-full bg-accent px-7 py-3.5 text-xs font-semibold uppercase tracking-wide text-white transition hover:brightness-110 disabled:opacity-60";
+
+/** Al final, el invitado deja su correo para ver la lista de ganadores y si ganó. */
 function EmailForm({ played, onDone }: { played: boolean; onDone: () => Promise<void> }) {
   const [email, setEmail] = useState("");
   const [website, setWebsite] = useState("");
@@ -39,14 +42,14 @@ function EmailForm({ played, onDone }: { played: boolean; onDone: () => Promise<
   return (
     <form onSubmit={submit} className="mx-auto mt-5 max-w-sm space-y-3 text-left">
       <p className="text-center text-sm text-white/80">
-        {played ? "Escribe tu correo para ver tu puesto y saber si ganaste. Si ganaste, ahí mismo te llega tu código." : "Déjanos tu correo y te avisamos cuando sea la próxima."}
+        {played ? "Escribe tu correo para ver la lista de ganadores y saber si ganaste. Si ganaste, ahí mismo te llega tu código." : "Déjanos tu correo y te avisamos cuando sea la próxima."}
       </p>
       <label htmlFor="trivia-email" className="sr-only">Tu correo</label>
-      <input id="trivia-email" name="email" type="email" required autoComplete="email" maxLength={120} placeholder="tu@correo.com" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full rounded-full border border-white/20 bg-white/10 px-5 py-3.5 text-base text-white outline-none backdrop-blur transition placeholder:text-white/40 focus:border-accent focus:ring-2 focus:ring-accent/30" />
+      <input id="trivia-email" name="email" type="email" required autoComplete="email" maxLength={120} placeholder="tu@correo.com" value={email} onChange={(e) => setEmail(e.target.value)} className={inputCls} />
       <input name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" value={website} onChange={(e) => setWebsite(e.target.value)} className="hidden" />
       {error && <p role="alert" className="rounded-lg bg-accent/15 px-4 py-3 text-sm text-white">{error}</p>}
-      <button type="submit" disabled={busy} className="pl-cta w-full rounded-full bg-accent px-7 py-3.5 text-xs font-semibold uppercase tracking-wide text-white transition hover:brightness-110 disabled:opacity-60">
-        {busy ? "Guardando…" : played ? "Ver mi resultado" : "Avisarme"}
+      <button type="submit" disabled={busy} className={buttonCls}>
+        {busy ? "Guardando…" : played ? "Ver los ganadores" : "Avisarme"}
       </button>
       <p className="text-center text-[11px] leading-relaxed text-white/50">
         Al dejar tu correo aceptas recibir novedades y promociones de Pitsneakers; puedes darte de baja cuando quieras. Tratamos tus datos según nuestras{" "}
@@ -54,6 +57,41 @@ function EmailForm({ played, onDone }: { played: boolean; onDone: () => Promise<
       </p>
     </form>
   );
+}
+
+/** Antes de jugar, cada quien escribe su nombre: sale tapado en la lista final. */
+function NameForm({ onDone }: { onDone: () => Promise<void> }) {
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    const r = await enterName(name);
+    if (r.ok) await onDone();
+    else setError(r.error ?? "No pudimos guardar tu nombre. Intenta de nuevo.");
+    setBusy(false);
+  }
+
+  return (
+    <form onSubmit={submit} className="mx-auto mt-5 max-w-sm space-y-3 text-left">
+      <label htmlFor="trivia-name" className="block text-center text-sm text-white/80">Para jugar, escribe tu nombre</label>
+      <input id="trivia-name" name="name" required autoComplete="given-name" minLength={2} maxLength={30} placeholder="Tu nombre" value={name} onChange={(e) => setName(e.target.value)} className={inputCls} />
+      {error && <p role="alert" className="rounded-lg bg-accent/15 px-4 py-3 text-sm text-white">{error}</p>}
+      <button type="submit" disabled={busy} className={buttonCls}>{busy ? "Guardando…" : "Entrar a jugar"}</button>
+      <p className="text-center text-[11px] leading-relaxed text-white/50">En la lista de ganadores tu nombre sale tapado (por ejemplo, Sa***).</p>
+    </form>
+  );
+}
+
+/** Cómo se reparten los premios de este juego, en una frase. */
+function prizeText(g: NonNullable<TriviaState["game"]>): string {
+  const who = g.maxWinners === 1 ? "El mejor puntaje gana" : g.maxWinners > 0 ? `Los ${g.maxWinners} mejores puntajes ganan` : "Los mejores puntajes ganan";
+  const bonus = g.perfectPrize > g.prize ? (g.perfectCap === 1 ? ` El más rápido en acertar las ${g.total} se lleva ${formatPrice(g.perfectPrize)}.` : ` Quien acierte las ${g.total} se lleva ${formatPrice(g.perfectPrize)}.`) : "";
+  return `${who} ${formatPrice(g.prize)} de crédito; si hay empate, gana quien respondió más rápido.${bonus}`;
 }
 
 /** Trivia en vivo: la pantalla se mueve sola al ritmo del servidor (cuenta regresiva local, consulta solo en cada cambio de fase). */
@@ -126,11 +164,29 @@ export default function TriviaPlayer({ initial }: { initial: TriviaState }) {
       <div className={`${card} mt-8`}>
         <span className="rounded-full border border-accent/40 bg-accent/10 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.25em] text-accent">🎮 Trivia en vivo</span>
         <h1 className="mt-4 font-display text-5xl leading-[1.02] tracking-wide sm:text-6xl">{g.title}</h1>
-        <p className="mt-3 text-white/70">{g.total} preguntas · {g.seconds} segundos cada una · gana <strong className="text-white">{formatPrice(g.prize)}</strong> de crédito{g.maxWinners === 1 ? " (un solo ganador: el mejor puntaje)" : g.maxWinners > 0 ? ` (los ${g.maxWinners} mejores)` : ""}.{g.perfectPrize > g.prize ? <> Si aciertas todas, el bono es de <strong className="text-white">{formatPrice(g.perfectPrize)}</strong>.</> : null}</p>
+        <p className="mt-3 text-white/70">{g.total} preguntas · {g.seconds} segundos cada una. {prizeText(g)}</p>
         <p className="mt-6 text-[11px] font-semibold uppercase tracking-[0.25em] text-white/50">Empieza en</p>
         <p className="font-display text-7xl tracking-wide text-accent tabular-nums">{clock(left)}</p>
-        <p className="mt-4 text-sm text-white/60">Deja esta pantalla abierta: la primera pregunta aparece sola.</p>
-        <p className="mt-1 text-sm text-white/60">Juega sin código ni registro. Al final dejas tu correo para ver si ganaste.</p>
+        {st.named ? (
+          <>
+            <p className="mt-4 text-sm text-white/60">Ya estás adentro. Deja esta pantalla abierta: la primera pregunta aparece sola.</p>
+            <p className="mt-1 text-sm text-white/60">Al final dejas tu correo para ver la lista de ganadores.</p>
+          </>
+        ) : (
+          <NameForm onDone={load} />
+        )}
+      </div>
+    );
+  }
+
+  // Juego en curso y todavía sin nombre: primero el nombre (las preguntas siguen corriendo para todos).
+  if (st.phase !== "ended" && !st.named) {
+    return (
+      <div className={`${card} mt-8`}>
+        <span className="rounded-full border border-accent/40 bg-accent/10 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.25em] text-accent">🎮 Ya empezó</span>
+        <h1 className="mt-4 font-display text-5xl leading-[1.02] tracking-wide sm:text-6xl">{g.title}</h1>
+        <p className="mt-3 text-white/70">Va la pregunta {st.index + 1} de {g.total}. Entra ya y responde las que quedan.</p>
+        <NameForm onDone={load} />
       </div>
     );
   }
@@ -153,16 +209,19 @@ export default function TriviaPlayer({ initial }: { initial: TriviaState }) {
                 <p className="mt-2 text-xs text-white/70">También te llegó por correo. Úsalo en <strong>Comprar ahora</strong> con el mismo correo.</p>
               </div>
             ) : (
-              <p className="mt-3 text-sm text-white/60">{r.correct >= r.required ? (g.maxWinners === 1 ? "Hiciste buen puntaje, pero solo gana el mejor." : "Hiciste buen puntaje, pero otros jugadores fueron más rápidos.") : `Para ganar había que acertar al menos ${r.required}.`} ¡Estate atento a la próxima!</p>
+              <p className="mt-3 text-sm text-white/60">{!r.played ? "No jugaste esta trivia." : r.correct >= r.required ? "Hiciste buen puntaje, pero otros jugadores fueron mejores o más rápidos." : `Para ganar había que acertar al menos ${r.required}.`} ¡Estate atento a la próxima!</p>
             )}
             {r.top.length > 0 && (
               <div className="mt-6 text-left">
-                <p className="text-center text-[11px] font-semibold uppercase tracking-[0.25em] text-white/50">Mejores resultados</p>
+                <p className="text-center text-[11px] font-semibold uppercase tracking-[0.25em] text-white/50">{r.top.some((t) => t.prize !== null) ? "Ganadores y mejores resultados" : "Mejores resultados"}</p>
                 <ol className="mt-2 divide-y divide-white/10 rounded-2xl border border-white/10">
                   {r.top.map((t, i) => (
-                    <li key={i} className="flex items-center justify-between px-4 py-2 text-sm">
-                      <span><span className="mr-2 text-white/40">{i + 1}.</span>{t.who}</span>
-                      <span className="text-white/70">{t.correct}/{r.total} · {t.seconds}s</span>
+                    <li key={i} className={`flex items-center justify-between gap-3 px-4 py-2 text-sm ${t.me ? "bg-accent/10" : ""}`}>
+                      <span className="min-w-0">
+                        <span className="block truncate"><span className="mr-2 text-white/40">{i + 1}.</span>{t.who}{t.me ? <span className="ml-1 text-white/50">(tú)</span> : null}</span>
+                        <span className="block text-xs text-white/50">{t.correct}/{r.total} · {t.seconds}s</span>
+                      </span>
+                      {t.prize !== null ? <strong className="shrink-0 whitespace-nowrap text-accent">🏆 {formatPrice(t.prize)}</strong> : null}
                     </li>
                   ))}
                 </ol>

@@ -96,6 +96,7 @@ export async function nextAutoGame(now = Date.now()): Promise<(Omit<ReminderInfo
     doorsAt: startsAt - W.warmup * 60_000,
     prize: Number(row.prize),
     perfectPrize: Number(row.perfect_prize ?? 0),
+    perfectCap: Number(row.perfect_cap ?? 0),
     questions,
     seconds: Number(row.seconds),
     minCorrect: Number(row.min_correct),

@@ -11,7 +11,7 @@ function Notice({ state }: { state: { ok?: boolean; error?: string; message?: st
   return null;
 }
 
-export function GameForm({ g }: { g: { id?: number; title: string; starts: string; seconds: number; gap: number; prize: number; perfectPrize: number; maxWinners: number; minCorrect: number; published: boolean } }) {
+export function GameForm({ g }: { g: { id?: number; title: string; starts: string; seconds: number; gap: number; prize: number; perfectPrize: number; perfectCap: number; maxWinners: number; minCorrect: number; published: boolean } }) {
   const [state, action, pending] = useActionState(saveGame, undefined);
   return (
     <form onSubmit={submitWith(action)} className="space-y-4">
@@ -40,6 +40,10 @@ export function GameForm({ g }: { g: { id?: number; title: string; starts: strin
         <div>
           <label htmlFor="tg-perfect" className={labelCls}>Bono si acierta todas (0 = sin bono)</label>
           <input id="tg-perfect" name="perfect_prize" inputMode="numeric" defaultValue={g.perfectPrize} className={inputCls} />
+        </div>
+        <div>
+          <label htmlFor="tg-pcap" className={labelCls}>Cuántos se llevan el bono (0 = todos los que acierten todas)</label>
+          <input id="tg-pcap" name="perfect_cap" inputMode="numeric" defaultValue={g.perfectCap} className={inputCls} />
         </div>
         <div>
           <label htmlFor="tg-max" className={labelCls}>Máximo de ganadores (0 = sin tope)</label>
