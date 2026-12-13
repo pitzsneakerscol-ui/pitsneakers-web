@@ -52,7 +52,7 @@ export function GameForm({ g }: { g: { id?: number; title: string; starts: strin
       </div>
       <label className="flex items-start gap-3 text-sm">
         <input type="checkbox" name="published" value="1" defaultChecked={g.published} className="mt-1 h-4 w-4 accent-[var(--color-accent)]" />
-        <span><strong>Publicado</strong>: los inscritos con pase ya ven la sala de espera con la cuenta regresiva.</span>
+        <span><strong>Publicado</strong>: quien abra el enlace ya ve la sala de espera con la cuenta regresiva.</span>
       </label>
       <Notice state={state} />
       <button type="submit" disabled={pending} className={btnPrimary}>{pending ? "Guardando…" : g.id ? "Guardar cambios" : "Crear juego"}</button>

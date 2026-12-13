@@ -50,6 +50,10 @@ export interface TriviaQuestionView {
 }
 
 export interface TriviaResult {
+  /** invitado que aún no deja su correo: solo ve sus aciertos (puesto, premio y podio salen cuando lo deja) */
+  needsEmail: boolean;
+  /** respondió al menos una pregunta de este juego */
+  played: boolean;
   correct: number;
   total: number;
   required: number;

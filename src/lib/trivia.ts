@@ -8,6 +8,16 @@ import { creditWinnerEmail } from "@/lib/trivia-emails";
 import { retiredWeeklyTitles, weeklyTrivia as W } from "@/config/trivia";
 import { TRIVIA_BANK, TRIVIA_EASY, type BankQuestion } from "@/data/trivia-bank";
 import { houseQuestions } from "@/lib/trivia-house";
+import { joinWaitlist } from "@/lib/waitlist";
+
+/**
+ * Las respuestas y los créditos guardan en waitlist_id la clave del jugador: positiva = inscrito con pase (id de la lista
+ * de espera); negativa = invitado (−id de trivia_guests). Estas dos piezas sacan su correo en una consulta
+ * (null = invitado que aún no lo ha dejado).
+ */
+export const playerJoin = (col: string): string =>
+  `LEFT JOIN waitlist w ON w.id = ${col} LEFT JOIN trivia_guests tg ON tg.id = -${col} LEFT JOIN waitlist gw ON gw.id = tg.waitlist_id`;
+export const PLAYER_EMAIL = "COALESCE(w.email, gw.email)";
 
 /** Hora del servidor (las páginas no pueden llamar Date.now() directamente al renderizar). */
 export const triviaNow = (): number => Date.now();
@@ -259,8 +269,9 @@ export async function finalizeGame(gameId: number): Promise<void> {
     const amount = perfect ? perfectPrize : Number(row.prize);
     await db.execute({ sql: "INSERT INTO credit_codes (code, amount, waitlist_id, game_id, created_at) VALUES (?, ?, ?, ?, ?)", args: [code, amount, w.id, gameId, Date.now()] });
     if (isEmailConfigured()) {
-      const e = await db.execute({ sql: "SELECT email FROM waitlist WHERE id = ?", args: [w.id] });
-      const to = e.rows[0] ? String(e.rows[0].email) : "";
+      // Un invitado que aún no ha dejado su correo recibe el código cuando lo deje (attachGuestEmail).
+      const e = await db.execute({ sql: `SELECT ${PLAYER_EMAIL} AS email FROM (SELECT ? AS k) x ${playerJoin("x.k")}`, args: [w.id] });
+      const to = e.rows[0] && e.rows[0].email !== null ? String(e.rows[0].email) : "";
       if (to) {
         const { subject, body } = creditWinnerEmail({ code, amount, title: String(row.title), perfect });
         void sendEmail({ to, subject, body }).catch(() => undefined);
@@ -269,23 +280,29 @@ export async function finalizeGame(gameId: number): Promise<void> {
   }
 }
 
-/** Resultado final del juego para un jugador (y el podio con correos enmascarados). */
-async function resultFor(game: TriviaGameView & { minCorrect: number }, waitlistId: number): Promise<TriviaResult> {
+/**
+ * Resultado final del juego para un jugador (y el podio con correos enmascarados). El invitado que no ha dejado su correo
+ * solo ve cuántas acertó: su puesto, si ganó y el podio aparecen cuando lo deja.
+ */
+async function resultFor(game: TriviaGameView & { minCorrect: number }, key: number, hasEmail: boolean): Promise<TriviaResult> {
   const db = await getDb();
   const total = game.total;
   const required = game.minCorrect > 0 ? Math.min(game.minCorrect, total) : total;
   const agg = await db.execute({
-    sql: `SELECT a.waitlist_id AS id, w.email AS email, SUM(a.correct) AS c, SUM(a.ms) AS t
-          FROM trivia_answers a JOIN waitlist w ON w.id = a.waitlist_id WHERE a.game_id = ? GROUP BY a.waitlist_id`,
+    sql: `SELECT a.waitlist_id AS id, ${PLAYER_EMAIL} AS email, SUM(a.correct) AS c, SUM(a.ms) AS t
+          FROM trivia_answers a ${playerJoin("a.waitlist_id")} WHERE a.game_id = ? GROUP BY a.waitlist_id`,
     args: [game.id],
   });
   const ranked = agg.rows
-    .map((x) => ({ id: Number(x.id), who: maskEmail(String(x.email)), c: Number(x.c), t: Number(x.t) }))
+    .map((x) => ({ id: Number(x.id), who: x.email === null ? "Invitado" : maskEmail(String(x.email)), c: Number(x.c), t: Number(x.t) }))
     .sort((a, b) => b.c - a.c || a.t - b.t);
-  const mineIdx = ranked.findIndex((x) => x.id === waitlistId);
+  const mineIdx = key === 0 ? -1 : ranked.findIndex((x) => x.id === key);
   const mine = mineIdx >= 0 ? ranked[mineIdx] : null;
-  const codeRow = await db.execute({ sql: "SELECT code, amount FROM credit_codes WHERE game_id = ? AND waitlist_id = ?", args: [game.id, waitlistId] });
+  if (!hasEmail) return { correct: mine?.c ?? 0, total, required, rank: null, winner: false, code: null, amount: null, top: [], needsEmail: true, played: mine !== null };
+  const codeRow = await db.execute({ sql: "SELECT code, amount FROM credit_codes WHERE game_id = ? AND waitlist_id = ?", args: [game.id, key] });
   return {
+    needsEmail: false,
+    played: mine !== null,
     correct: mine?.c ?? 0,
     total,
     required,
@@ -298,8 +315,10 @@ async function resultFor(game: TriviaGameView & { minCorrect: number }, waitlist
 }
 
 /** Foto del juego para un jugador: solo se entrega la pregunta que está abierta (y la respuesta correcta cuando ya se cerró). */
-export async function getState(waitlistId: number): Promise<TriviaState> {
+export async function getState(player: { key: number; email: string | null } | null): Promise<TriviaState> {
   const now = Date.now();
+  // Quien aún no ha respondido nada no tiene clave: 0 no coincide con ningún jugador.
+  const waitlistId = player?.key ?? 0;
   const game = await getActiveGame();
   const empty: TriviaState = { now, game: null, phase: "lobby", index: -1, until: null, question: null, mine: null, correct: null, score: 0, result: null };
   if (!game) return empty;
@@ -333,13 +352,14 @@ export async function getState(waitlistId: number): Promise<TriviaState> {
   }
   if (ph.phase === "ended") {
     if (!game.finalized) await finalizeGame(game.id);
-    base.result = await resultFor(game, waitlistId);
+    base.result = await resultFor(game, waitlistId, !!player?.email);
   }
   return base;
 }
 
 export type AnswerResult = { ok: true } | { ok: false; error: string };
 
+/** Guarda la respuesta de un jugador (`waitlistId` es su clave: inscrito con pase o invitado). */
 export async function recordAnswer(waitlistId: number, questionId: number, choice: number): Promise<AnswerResult> {
   if (!Number.isInteger(choice) || choice < 0 || choice > 3) return { ok: false, error: "Respuesta no válida." };
   const game = await getActiveGame();
@@ -358,6 +378,34 @@ export async function recordAnswer(waitlistId: number, questionId: number, choic
   return r.rowsAffected > 0 ? { ok: true } : { ok: false, error: "Ya respondiste esta pregunta." };
 }
 
+/**
+ * Un invitado deja su correo al final: entra a la lista de correos y queda unido a su partida (una sola vez).
+ * Si había ganado, en ese momento le llega su código. Devuelve false si ese invitado ya tenía correo.
+ */
+export async function attachGuestEmail(guestId: number, email: string): Promise<boolean> {
+  const db = await getDb();
+  const g = await db.execute({ sql: "SELECT waitlist_id FROM trivia_guests WHERE id = ?", args: [guestId] });
+  if (!g.rows[0] || g.rows[0].waitlist_id !== null) return false;
+  await joinWaitlist(email);
+  const w = await db.execute({ sql: "SELECT id FROM waitlist WHERE email = ?", args: [email] });
+  if (!w.rows[0]) throw new Error("No se pudo guardar el correo del invitado.");
+  const link = await db.execute({ sql: "UPDATE trivia_guests SET waitlist_id = ? WHERE id = ? AND waitlist_id IS NULL", args: [Number(w.rows[0].id), guestId] });
+  if (link.rowsAffected === 0) return false;
+  if (!isEmailConfigured()) return true;
+  const won = await db.execute({
+    sql: "SELECT c.code, c.amount, g.title, g.prize, g.perfect_prize FROM credit_codes c JOIN trivia_games g ON g.id = c.game_id WHERE c.waitlist_id = ? AND c.used_at IS NULL",
+    args: [-guestId],
+  });
+  for (const c of won.rows) {
+    const amount = Number(c.amount);
+    const perfect = Number(c.perfect_prize ?? 0) > 0 && amount === Number(c.perfect_prize) && amount !== Number(c.prize);
+    const { subject, body } = creditWinnerEmail({ code: String(c.code), amount, title: String(c.title), perfect });
+    const sent = await sendEmail({ to: email, subject, body });
+    if (!sent.ok) console.error("[trivia] no salió el correo del ganador invitado:", sent.error);
+  }
+  return true;
+}
+
 /* ---------- Crédito (códigos de premio) ---------- */
 
 const HOLD_MS = 2 * 60 * 60 * 1000;
@@ -368,18 +416,19 @@ export interface CreditCheck {
   amount?: number;
 }
 
-/** ¿Sirve este código para esta compra? Es personal: debe usarse con el correo con el que se inscribió el ganador. */
+/** ¿Sirve este código para esta compra? Es personal: debe usarse con el correo del ganador (el de su pase o el que dejó al final). */
 export async function checkCredit(code: string, email: string, ref: string): Promise<CreditCheck> {
   const db = await getDb();
   const r = await db.execute({
-    sql: `SELECT c.id, c.amount, c.used_at, c.reserved_ref, c.reserved_at, w.email AS email
-          FROM credit_codes c JOIN waitlist w ON w.id = c.waitlist_id WHERE c.code = ?`,
+    sql: `SELECT c.id, c.amount, c.used_at, c.reserved_ref, c.reserved_at, ${PLAYER_EMAIL} AS email
+          FROM credit_codes c ${playerJoin("c.waitlist_id")} WHERE c.code = ?`,
     args: [code.trim().toUpperCase()],
   });
   const x = r.rows[0];
   if (!x) return { ok: false, error: "Ese código no existe. Revisa que esté bien escrito." };
   if (x.used_at !== null) return { ok: false, error: "Ese código ya se usó." };
-  if (String(x.email).toLowerCase() !== email.trim().toLowerCase()) return { ok: false, error: "Ese código es personal: úsalo con el correo con el que juegas." };
+  if (x.email === null) return { ok: false, error: "Ese código aún no está activo: abre la trivia y deja tu correo para activarlo." };
+  if (String(x.email).toLowerCase() !== email.trim().toLowerCase()) return { ok: false, error: "Ese código es personal: úsalo con el correo que dejaste en la trivia." };
   const held = x.reserved_at !== null && Date.now() - Number(x.reserved_at) < HOLD_MS && String(x.reserved_ref) !== ref;
   if (held) return { ok: false, error: "Ese código está en otra compra en proceso. Intenta en un rato." };
   return { ok: true, amount: Number(x.amount) };

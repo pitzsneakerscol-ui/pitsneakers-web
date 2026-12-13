@@ -324,6 +324,14 @@ const SCHEMA = [
     UNIQUE(question_id, waitlist_id)
   )`,
   `CREATE INDEX IF NOT EXISTS idx_trivia_answers ON trivia_answers(game_id, waitlist_id)`,
+  // Invitados de la trivia (juegan sin pase ni registro; los reconoce una cookie). En trivia_answers y credit_codes
+  // su clave va en waitlist_id como −id. waitlist_id de aquí = inscrito al que quedó unido cuando dejó su correo.
+  `CREATE TABLE IF NOT EXISTS trivia_guests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    token_hash TEXT NOT NULL UNIQUE,
+    waitlist_id INTEGER,
+    created_at INTEGER NOT NULL
+  )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_trivia_start ON trivia_games(starts_at)`,
   `CREATE TABLE IF NOT EXISTS devices (
     token TEXT PRIMARY KEY,

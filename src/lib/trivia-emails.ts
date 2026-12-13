@@ -13,7 +13,7 @@ export function creditWinnerEmail(o: { code: string; amount: number; title: stri
       "",
       o.perfect
         ? `No fallaste ni una en **${o.title}** y te llevas el bono de **${formatPrice(o.amount)}** para tu próxima compra.`
-        : `Quedaste entre los mejores de **${o.title}** y te ganaste **${formatPrice(o.amount)}** para tu próxima compra.`,
+        : `Ganaste **${o.title}** y te llevas **${formatPrice(o.amount)}** para tu próxima compra.`,
       "",
       `> **Tu código:** ==${o.code}==`,
       `> Valor: ${formatPrice(o.amount)} de descuento. Es personal: úsalo con este mismo correo.`,
@@ -39,7 +39,7 @@ export function triviaAnnounceEmail(o: { title: string; startsAt: number; prize:
       "",
       `> **Empieza:** ${formatWhen(o.startsAt)} (hora de Colombia)`,
       "",
-      "- Entra con tu correo y tu **pase personal** unos minutos antes.",
+      "- Entra unos minutos antes: no necesitas código ni registro.",
       "- Cada pregunta tiene pocos segundos: responde rápido, el tiempo cuenta para el desempate.",
       "",
       `[boton: Entrar a la trivia | ${url()}]`,
@@ -63,13 +63,13 @@ export interface ReminderInfo {
   seconds: number;
   minCorrect: number;
   maxWinners: number;
-  /** pase personal de quien recibe el correo */
+  /** pase personal de quien recibe el correo (la trivia ya no lo pide; sigue sirviendo para la subasta) */
   pass: string;
 }
 
 const prizeLines = (o: ReminderInfo): string[] => {
   const need = o.minCorrect > 0 ? Math.min(o.minCorrect, o.questions) : o.questions;
-  const cap = o.maxWinners > 0 ? ` Ganan los ${o.maxWinners} mejores puntajes; si hay empate, gana quien respondió más rápido.` : "";
+  const cap = o.maxWinners === 1 ? " Solo hay un ganador: el mejor puntaje; si hay empate, gana quien respondió más rápido." : o.maxWinners > 0 ? ` Ganan los ${o.maxWinners} mejores puntajes; si hay empate, gana quien respondió más rápido.` : "";
   if (o.perfectPrize > o.prize && need < o.questions) {
     return [
       `> **Si aciertas las ${o.questions}:** bono de ${formatPrice(o.perfectPrize)} para comprar en Pitsneakers.`,
@@ -80,7 +80,7 @@ const prizeLines = (o: ReminderInfo): string[] => {
 };
 
 const howToEnter = (o: ReminderInfo): string[] => [
-  `- Entra con este correo y tu pase personal: **${o.pass}**`,
+  "- Entra directo desde el botón: ya no necesitas pase ni código.",
   `- La sala abre a las ${clock(o.doorsAt)} y la primera pregunta sale a las ${clock(o.startsAt)} en punto. Quien llega tarde pierde preguntas.`,
 ];
 

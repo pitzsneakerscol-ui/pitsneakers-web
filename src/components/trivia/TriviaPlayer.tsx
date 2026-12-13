@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { answerQuestion } from "@/app/trivia/actions";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { answerQuestion, leaveEmail } from "@/app/trivia/actions";
 import { formatPrice } from "@/lib/format";
 import { haptic } from "@/lib/native";
 import type { TriviaState } from "@/lib/trivia-shared";
@@ -15,6 +16,44 @@ function clock(ms: number): string {
   if (d > 0) return `${d}d ${h}h ${pad(m)}m`;
   if (h > 0) return `${h}:${pad(m)}:${pad(sec)}`;
   return `${m}:${pad(sec)}`;
+}
+
+/** Al final, el invitado deja su correo para ver su puesto y si ganó. */
+function EmailForm({ played, onDone }: { played: boolean; onDone: () => Promise<void> }) {
+  const [email, setEmail] = useState("");
+  const [website, setWebsite] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    const r = await leaveEmail(email, website);
+    if (r.ok) await onDone();
+    else setError(r.error ?? "No pudimos guardar tu correo. Intenta de nuevo.");
+    setBusy(false);
+  }
+
+  return (
+    <form onSubmit={submit} className="mx-auto mt-5 max-w-sm space-y-3 text-left">
+      <p className="text-center text-sm text-white/80">
+        {played ? "Escribe tu correo para ver tu puesto y saber si ganaste. Si ganaste, ahí mismo te llega tu código." : "Déjanos tu correo y te avisamos cuando sea la próxima."}
+      </p>
+      <label htmlFor="trivia-email" className="sr-only">Tu correo</label>
+      <input id="trivia-email" name="email" type="email" required autoComplete="email" maxLength={120} placeholder="tu@correo.com" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full rounded-full border border-white/20 bg-white/10 px-5 py-3.5 text-base text-white outline-none backdrop-blur transition placeholder:text-white/40 focus:border-accent focus:ring-2 focus:ring-accent/30" />
+      <input name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" value={website} onChange={(e) => setWebsite(e.target.value)} className="hidden" />
+      {error && <p role="alert" className="rounded-lg bg-accent/15 px-4 py-3 text-sm text-white">{error}</p>}
+      <button type="submit" disabled={busy} className="pl-cta w-full rounded-full bg-accent px-7 py-3.5 text-xs font-semibold uppercase tracking-wide text-white transition hover:brightness-110 disabled:opacity-60">
+        {busy ? "Guardando…" : played ? "Ver mi resultado" : "Avisarme"}
+      </button>
+      <p className="text-center text-[11px] leading-relaxed text-white/50">
+        Al dejar tu correo aceptas recibir novedades y promociones de Pitsneakers; puedes darte de baja cuando quieras. Tratamos tus datos según nuestras{" "}
+        <Link href="/politicas" className="underline underline-offset-2 hover:text-white">políticas</Link>.
+      </p>
+    </form>
+  );
 }
 
 /** Trivia en vivo: la pantalla se mueve sola al ritmo del servidor (cuenta regresiva local, consulta solo en cada cambio de fase). */
@@ -74,7 +113,7 @@ export default function TriviaPlayer({ initial }: { initial: TriviaState }) {
       <div className="mx-auto mt-10 max-w-lg rounded-3xl border border-white/10 bg-white/5 p-8 text-center backdrop-blur">
         <p className="text-4xl" aria-hidden="true">🎮</p>
         <h1 className="mt-2 font-display text-4xl tracking-wide">Aún no hay trivia</h1>
-        <p className="mt-2 text-white/70">Cuando programemos la próxima, te avisamos por correo.</p>
+        <p className="mt-2 text-white/70">Vuelve pronto: aquí mismo aparece la próxima.</p>
       </div>
     );
   }
@@ -87,10 +126,11 @@ export default function TriviaPlayer({ initial }: { initial: TriviaState }) {
       <div className={`${card} mt-8`}>
         <span className="rounded-full border border-accent/40 bg-accent/10 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.25em] text-accent">🎮 Trivia en vivo</span>
         <h1 className="mt-4 font-display text-5xl leading-[1.02] tracking-wide sm:text-6xl">{g.title}</h1>
-        <p className="mt-3 text-white/70">{g.total} preguntas · {g.seconds} segundos cada una · gana <strong className="text-white">{formatPrice(g.prize)}</strong> de crédito{g.maxWinners > 0 ? ` (los ${g.maxWinners} mejores)` : ""}.{g.perfectPrize > g.prize ? <> Si aciertas todas, el bono es de <strong className="text-white">{formatPrice(g.perfectPrize)}</strong>.</> : null}</p>
+        <p className="mt-3 text-white/70">{g.total} preguntas · {g.seconds} segundos cada una · gana <strong className="text-white">{formatPrice(g.prize)}</strong> de crédito{g.maxWinners === 1 ? " (un solo ganador: el mejor puntaje)" : g.maxWinners > 0 ? ` (los ${g.maxWinners} mejores)` : ""}.{g.perfectPrize > g.prize ? <> Si aciertas todas, el bono es de <strong className="text-white">{formatPrice(g.perfectPrize)}</strong>.</> : null}</p>
         <p className="mt-6 text-[11px] font-semibold uppercase tracking-[0.25em] text-white/50">Empieza en</p>
         <p className="font-display text-7xl tracking-wide text-accent tabular-nums">{clock(left)}</p>
         <p className="mt-4 text-sm text-white/60">Deja esta pantalla abierta: la primera pregunta aparece sola.</p>
+        <p className="mt-1 text-sm text-white/60">Juega sin código ni registro. Al final dejas tu correo para ver si ganaste.</p>
       </div>
     );
   }
@@ -103,15 +143,17 @@ export default function TriviaPlayer({ initial }: { initial: TriviaState }) {
         <h1 className="mt-2 font-display text-5xl tracking-wide">{r?.winner ? "¡Ganaste!" : "Trivia terminada"}</h1>
         {r && (
           <>
-            <p className="mt-2 text-white/80">Acertaste <strong className="text-white">{r.correct}</strong> de {r.total}{r.rank ? ` · puesto ${r.rank}` : ""}.</p>
-            {r.winner && r.code ? (
+            {(r.played || !r.needsEmail) && <p className="mt-2 text-white/80">Acertaste <strong className="text-white">{r.correct}</strong> de {r.total}{r.rank ? ` · puesto ${r.rank}` : ""}.</p>}
+            {r.needsEmail ? (
+              <EmailForm played={r.played} onDone={load} />
+            ) : r.winner && r.code ? (
               <div className="mx-auto mt-5 max-w-sm rounded-2xl border border-dashed border-accent bg-accent/10 p-5">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-accent">Tu crédito de {formatPrice(r.amount ?? g.prize)}</p>
                 <p className="mt-1 font-display text-3xl tracking-[0.15em] text-accent">{r.code}</p>
-                <p className="mt-2 text-xs text-white/70">También te llegó por correo. Úsalo en <strong>Comprar ahora</strong> con este mismo correo.</p>
+                <p className="mt-2 text-xs text-white/70">También te llegó por correo. Úsalo en <strong>Comprar ahora</strong> con el mismo correo.</p>
               </div>
             ) : (
-              <p className="mt-3 text-sm text-white/60">{r.correct >= r.required ? "Hiciste buen puntaje, pero otros jugadores fueron más rápidos." : `Para ganar había que acertar al menos ${r.required}.`} ¡Estate atento a la próxima!</p>
+              <p className="mt-3 text-sm text-white/60">{r.correct >= r.required ? (g.maxWinners === 1 ? "Hiciste buen puntaje, pero solo gana el mejor." : "Hiciste buen puntaje, pero otros jugadores fueron más rápidos.") : `Para ganar había que acertar al menos ${r.required}.`} ¡Estate atento a la próxima!</p>
             )}
             {r.top.length > 0 && (
               <div className="mt-6 text-left">

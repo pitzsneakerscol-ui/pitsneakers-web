@@ -130,7 +130,7 @@ export default function CheckoutForm({ productId, size, name, price, test, image
       <div>
         <label htmlFor="co-credit" className={labelCls}>Código de crédito (opcional)</label>
         <input id="co-credit" name="credit" autoComplete="off" autoCapitalize="characters" maxLength={20} placeholder="CRED-XXXXXXX" className={`${inputCls} font-mono tracking-wider`} />
-        <p className="mt-1 text-[11px] text-muted">Si ganaste en la trivia, escribe tu código con el mismo correo con el que juegas.</p>
+        <p className="mt-1 text-[11px] text-muted">Si ganaste en la trivia, escribe tu código y usa el mismo correo que dejaste al jugar.</p>
       </div>
       {/* Campo trampa para bots: las personas no lo ven. */}
       <div className="hidden" aria-hidden="true">

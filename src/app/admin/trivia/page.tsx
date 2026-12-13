@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getDb } from "@/lib/db";
-import { ensureWeeklyGame, finalizeGame, triviaNow } from "@/lib/trivia";
+import { ensureWeeklyGame, finalizeGame, PLAYER_EMAIL, playerJoin, triviaNow } from "@/lib/trivia";
 import { endsAt, phaseAt } from "@/lib/trivia-shared";
 import { formatWhen, toLocalInput } from "@/lib/auction-shared";
 import { formatPrice } from "@/lib/format";
@@ -25,11 +25,13 @@ export default async function TriviaAdminPage({ searchParams }: { searchParams: 
 
   let questions: { id: number; text: string; options: string[]; correct: number }[] = [];
   let players = 0;
-  let winners: { email: string; code: string; used: boolean; amount: number }[] = [];
-  let ranking: { email: string; correct: number; ms: number; answered: number }[] = [];
+  // key = clave del jugador (inscrito con pase o invitado). Un invitado que no ha dejado su correo sale sin correo.
+  const NO_EMAIL = "Invitado (aún sin correo)";
+  let winners: { key: number; email: string; code: string; used: boolean; amount: number }[] = [];
+  let ranking: { key: number; email: string; correct: number; ms: number; answered: number }[] = [];
   const loadWinners = async (gameId: number) => {
-    const w = await db.execute({ sql: "SELECT c.code, c.amount, c.used_at, w.email FROM credit_codes c JOIN waitlist w ON w.id = c.waitlist_id WHERE c.game_id = ? ORDER BY c.amount DESC, c.id", args: [gameId] });
-    return w.rows.map((x) => ({ email: String(x.email), code: String(x.code), used: x.used_at !== null, amount: Number(x.amount) }));
+    const w = await db.execute({ sql: `SELECT c.waitlist_id AS k, c.code, c.amount, c.used_at, ${PLAYER_EMAIL} AS email FROM credit_codes c ${playerJoin("c.waitlist_id")} WHERE c.game_id = ? ORDER BY c.amount DESC, c.id`, args: [gameId] });
+    return w.rows.map((x) => ({ key: Number(x.k), email: x.email === null ? NO_EMAIL : String(x.email), code: String(x.code), used: x.used_at !== null, amount: Number(x.amount) }));
   };
   if (sel) {
     const q = await db.execute({ sql: "SELECT id, text, options, correct FROM trivia_questions WHERE game_id = ? ORDER BY position, id", args: [Number(sel.id)] });
@@ -41,11 +43,11 @@ export default async function TriviaAdminPage({ searchParams }: { searchParams: 
     }
     winners = await loadWinners(Number(sel.id));
     const rk = await db.execute({
-      sql: `SELECT w.email AS email, SUM(a.correct) AS c, SUM(a.ms) AS t, COUNT(*) AS n FROM trivia_answers a JOIN waitlist w ON w.id = a.waitlist_id
+      sql: `SELECT a.waitlist_id AS k, ${PLAYER_EMAIL} AS email, SUM(a.correct) AS c, SUM(a.ms) AS t, COUNT(*) AS n FROM trivia_answers a ${playerJoin("a.waitlist_id")}
             WHERE a.game_id = ? GROUP BY a.waitlist_id ORDER BY c DESC, t ASC`,
       args: [Number(sel.id)],
     });
-    ranking = rk.rows.map((x) => ({ email: String(x.email), correct: Number(x.c), ms: Number(x.t), answered: Number(x.n) }));
+    ranking = rk.rows.map((x) => ({ key: Number(x.k), email: x.email === null ? NO_EMAIL : String(x.email), correct: Number(x.c), ms: Number(x.t), answered: Number(x.n) }));
   }
   const pendingAnnounce = sel ? Number((await db.execute({ sql: "SELECT COUNT(*) AS n FROM waitlist WHERE trivia_announced != ? AND mail_off = 0", args: [Number(sel.id)] })).rows[0].n) : 0;
   // Trivia automática que sigue y cómo van sus correos de aviso.
@@ -65,7 +67,7 @@ export default async function TriviaAdminPage({ searchParams }: { searchParams: 
         <div>
           <h1 className="font-display text-4xl tracking-wide sm:text-5xl">Trivia en vivo</h1>
           <p className="mt-2 max-w-2xl text-sm text-muted">
-            Los inscritos con pase juegan en <a className="underline" href={`${base}/trivia`} target="_blank" rel="noreferrer">{base}/trivia</a>. Todas las preguntas salen a la misma hora, con cuenta regresiva. Los mejores ganan crédito para comprar.
+            Cualquiera juega con el enlace, sin código ni registro: <a className="underline" href={`${base}/trivia`} target="_blank" rel="noreferrer">{base}/trivia</a>. Todas las preguntas salen a la misma hora, con cuenta regresiva. Al final cada jugador deja su correo para ver su resultado: queda en la lista de espera para tus correos.
           </p>
         </div>
         <Link href="/admin/trivia?nuevo=1" className={btnGhost}>+ Nuevo juego</Link>
@@ -212,9 +214,9 @@ export default async function TriviaAdminPage({ searchParams }: { searchParams: 
                 </thead>
                 <tbody>
                   {ranking.map((r, i) => {
-                    const won = winners.some((w) => w.email === r.email);
+                    const won = winners.some((w) => w.key === r.key);
                     return (
-                      <tr key={r.email} className="border-t border-line">
+                      <tr key={r.key} className="border-t border-line">
                         <td className="py-2 pr-3 text-muted">{i + 1}</td>
                         <td className="px-3 py-2">{r.email}</td>
                         <td className="px-3 py-2 tabular-nums">{r.correct}/{questions.length}</td>

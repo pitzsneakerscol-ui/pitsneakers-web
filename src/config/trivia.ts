@@ -23,8 +23,8 @@ export const weeklyTrivia = {
   prize: 20000,
   /** crédito para quien acierte todas (en vez del premio normal) */
   perfectPrize: 50000,
-  /** máximo de ganadores por juego (0 = sin tope) */
-  maxWinners: 10,
+  /** máximo de ganadores por juego (0 = sin tope). Uno solo: el mejor puntaje; si empatan, el más rápido. */
+  maxWinners: 1,
   /** aciertos mínimos para ganar (0 = todas) */
   minCorrect: 8,
 };

@@ -175,7 +175,7 @@ const sections: Section[] = [
           <B>Autorización.</B> Al inscribirte, comprar o crear una cuenta, autorizas el tratamiento de tus datos para las finalidades anteriores. No pedimos datos de menores de edad; si eres menor, usa el sitio con un adulto responsable.
         </P>
         <P>
-          <B>Cookies.</B> Usamos cookies necesarias para mantener tu sesión (revendedores y jugadores con pase) y guardamos en tu navegador tu preferencia de modo noche. No usamos cookies de publicidad.
+          <B>Cookies.</B> Usamos cookies necesarias para mantener tu sesión (revendedores y jugadores con pase) y para reconocer tu partida en la trivia y guardamos en tu navegador tu preferencia de modo noche. No usamos cookies de publicidad.
         </P>
       </>
     ),
@@ -185,7 +185,7 @@ const sections: Section[] = [
     title: "Subasta, trivia y créditos",
     body: (
       <>
-        <P><B>Quién participa.</B> La subasta y la trivia son para inscritos de la lista de espera con su <B>pase personal</B>. El pase es intransferible: no lo compartas.</P>
+        <P><B>Quién participa.</B> La subasta es para inscritos de la lista de espera con su <B>pase personal</B>, que es intransferible: no lo compartas. La trivia es abierta: cualquiera puede jugar con el enlace, sin registrarse.</P>
         <P><B>Subasta</B></P>
         <UL>
           <li>Pujar es un <B>compromiso de compra</B>: quien tenga la puja más alta al cierre debe pagar el par.</li>
@@ -196,7 +196,8 @@ const sections: Section[] = [
         <P><B>Trivia en vivo</B></P>
         <UL>
           <li>Se juega los {["domingos", "lunes", "martes", "miércoles", "jueves", "viernes", "sábados"][weeklyTrivia.weekday]} a las {weeklyTrivia.hour}:{String(weeklyTrivia.minute).padStart(2, "0")} a. m. (hora de Colombia): a esa hora abre la sala y la primera pregunta sale {weeklyTrivia.warmup} minutos después. Son {weeklyTrivia.questions} preguntas de {weeklyTrivia.seconds} segundos.</li>
-          <li>Gana quien acierte al menos {weeklyTrivia.minCorrect} preguntas y esté entre los {weeklyTrivia.maxWinners} mejores; en caso de empate gana quien respondió más rápido en total.</li>
+          <li>{weeklyTrivia.maxWinners === 1 ? <>Hay <B>un solo ganador</B> por trivia: el mejor puntaje, siempre que acierte al menos {weeklyTrivia.minCorrect} preguntas</> : <>Gana quien acierte al menos {weeklyTrivia.minCorrect} preguntas y esté entre los {weeklyTrivia.maxWinners} mejores</>}; en caso de empate gana quien respondió más rápido en total.</li>
+          <li>Para ver su resultado y recibir el premio, cada jugador deja su correo al terminar. Al dejarlo acepta recibir correos con novedades y promociones de Pitsneakers; cada correo trae un enlace para darse de baja.</li>
           <li>El premio es un crédito de <B>{cop(weeklyTrivia.prize)}</B> para comprar en Pitsneakers.{weeklyTrivia.perfectPrize > weeklyTrivia.prize ? <> Quien acierte las {weeklyTrivia.questions} preguntas recibe, en vez de ese crédito, un bono de <B>{cop(weeklyTrivia.perfectPrize)}</B>.</> : null}</li>
           <li>A los inscritos les avisamos por correo el día de la trivia. Cada correo trae un enlace para dejar de recibirlos.</li>
           <li>Está prohibido usar varias cuentas, programas automáticos o cualquier trampa. Pitsneakers puede anular resultados y créditos obtenidos de esa forma.</li>
