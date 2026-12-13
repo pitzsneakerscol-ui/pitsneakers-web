@@ -190,24 +190,32 @@ export async function createQuickGame(opts: { title: string; inMinutes: number; 
   return gameId;
 }
 
-/** El juego que ven los jugadores: el próximo o el que está en curso; si no hay, el último que terminó. */
+/** Tiempo que se sigue mostrando el resultado de un juego terminado, y qué tan cerca debe estar el siguiente para taparlo. */
+const RESULTS_MS = 12 * 60 * 60 * 1000;
+const SOON_MS = 60 * 60 * 1000;
+
+/** El juego que ven los jugadores: el que está en curso o por empezar; recién terminado uno, su resultado. */
 export async function getActiveGame(): Promise<(TriviaGameView & { minCorrect: number; finalized: boolean }) | null> {
   await ensureWeeklyGame();
   const db = await getDb();
   const r = await db.execute("SELECT * FROM trivia_games WHERE published = 1 ORDER BY starts_at");
   if (r.rows.length === 0) return null;
   const now = Date.now();
-  let pick: Record<string, unknown> | null = null;
-  let pickTotal = 0;
+  let last: { row: Record<string, unknown>; total: number; end: number } | null = null; // el último ya terminado
+  let next: { row: Record<string, unknown>; total: number; start: number } | null = null; // el que está en curso o por empezar
   for (const row of r.rows) {
     const total = await questionCount(Number(row.id));
     if (total === 0) continue;
     const g = toView(row, total);
-    if (endsAt(g) > now) { pick = row; pickTotal = total; break; }
-    pick = row; pickTotal = total; // el último ya terminado
+    if (endsAt(g) > now) { next = { row, total, start: g.startsAt }; break; }
+    last = { row, total, end: endsAt(g) };
   }
+  // El juego que acaba de terminar se sigue mostrando un rato (resultado y premio), aunque ya exista el de la próxima
+  // semana; solo cede el puesto si otro juego está en curso o empieza pronto.
+  const showLast = last !== null && (next === null || (now - last.end < RESULTS_MS && next.start - now > SOON_MS));
+  const pick = showLast ? last : next;
   if (!pick) return null;
-  return { ...toView(pick, pickTotal), minCorrect: Number(pick.min_correct), finalized: Number(pick.finalized) === 1 };
+  return { ...toView(pick.row, pick.total), minCorrect: Number(pick.row.min_correct), finalized: Number(pick.row.finalized) === 1 };
 }
 
 async function questionAt(gameId: number, index: number): Promise<(TriviaQuestionView & { correct: number }) | null> {
