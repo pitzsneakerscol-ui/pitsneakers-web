@@ -80,7 +80,7 @@ export default async function TriviaAdminPage({ searchParams }: { searchParams: 
             <p>
               <strong>{auto.title}</strong>: la sala abre {formatWhen(auto.doorsAt)} y la primera pregunta sale a las {hhmm(auto.startsAt)} · {auto.questions} preguntas de cultura sneaker y de Pitsneakers · premio {formatPrice(auto.prize)}
               {auto.perfectPrize > auto.prize ? <>; quien acierte todas se lleva {formatPrice(auto.perfectPrize)}</> : null}
-              {auto.maxWinners > 0 ? ` (máximo ${auto.maxWinners} ganadores)` : ""}. <Link className="underline" href={`/admin/trivia?juego=${auto.id}`}>Ver las preguntas</Link>
+              {auto.maxWinners > 0 ? ` (${auto.maxWinners === 1 ? "un solo ganador" : `máximo ${auto.maxWinners} ganadores`})` : ""}. <Link className="underline" href={`/admin/trivia?juego=${auto.id}`}>Ver las preguntas</Link>
             </p>
             <p className="text-muted">
               Correos automáticos a los inscritos: dos, a las {hhmm(auto.doorsAt - weeklyTrivia.remindBefore * 60_000)} y a las {hhmm(auto.doorsAt)} (se programan solos esa misma mañana).{" "}
@@ -207,7 +207,7 @@ export default async function TriviaAdminPage({ searchParams }: { searchParams: 
           {started && ranking.length > 0 && (
             <section className={`${cardCls} overflow-x-auto p-5 sm:p-6`}>
               <h2 className="mb-1 font-display text-2xl tracking-wide">Resultados ({ranking.length} jugadores)</h2>
-              <p className="mb-3 text-sm text-muted">Ordenados por aciertos y, si empatan, por rapidez. Para ganar hacían falta {Number(sel.min_correct) > 0 ? Number(sel.min_correct) : questions.length} aciertos{Number(sel.max_winners) > 0 ? ` (máximo ${Number(sel.max_winners)} ganadores)` : ""}.</p>
+              <p className="mb-3 text-sm text-muted">Ordenados por aciertos y, si empatan, por rapidez. Para ganar hacían falta {Number(sel.min_correct) > 0 ? Number(sel.min_correct) : questions.length} aciertos{Number(sel.max_winners) > 0 ? ` (${Number(sel.max_winners) === 1 ? "un solo ganador" : `máximo ${Number(sel.max_winners)} ganadores`})` : ""}.</p>
               <table className="w-full min-w-[26rem] text-left text-sm">
                 <thead className="text-[11px] uppercase tracking-wider text-muted">
                   <tr><th className="py-2 pr-3 font-semibold">#</th><th className="px-3 py-2 font-semibold">Correo</th><th className="px-3 py-2 font-semibold">Aciertos</th><th className="px-3 py-2 font-semibold">Tiempo</th><th className="px-3 py-2 font-semibold">Resultado</th></tr>
