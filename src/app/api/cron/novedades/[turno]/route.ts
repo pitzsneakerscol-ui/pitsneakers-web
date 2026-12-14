@@ -1,5 +1,6 @@
 import { isDbConfigured } from "@/lib/db";
 import { runDailyNews } from "@/lib/daily-news";
+import { extraSlot } from "@/lib/daily-news-content";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -15,7 +16,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ turn
   if (request.headers.get("authorization") !== `Bearer ${secret}`) return Response.json({ ok: false, error: "No autorizado." }, { status: 401 });
   if (!isDbConfigured()) return Response.json({ ok: false, error: "Base de datos sin configurar." }, { status: 503 });
   const { turno } = await params;
-  if (turno !== "am" && turno !== "pm") return Response.json({ ok: false, error: "Turno desconocido." }, { status: 404 });
-  const correo = await runDailyNews(turno, { budgetMs: 240_000 });
+  // "extra": el turno que hoy tiene una hora distinta (ver newsOverrides); un día sin cambios no hace nada.
+  const slot = turno === "extra" ? extraSlot(Date.now()) : turno;
+  if (slot === null) return Response.json({ ok: true, correo: null, nota: "Hoy no hay correo fuera de horario." });
+  if (slot !== "am" && slot !== "pm") return Response.json({ ok: false, error: "Turno desconocido." }, { status: 404 });
+  const correo = await runDailyNews(slot, { budgetMs: 240_000 });
   return Response.json({ ok: !correo.error, correo });
 }

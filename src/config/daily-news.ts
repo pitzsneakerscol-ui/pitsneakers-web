@@ -5,7 +5,7 @@
  */
 export const dailyNews = {
   /** Interruptor general: en false la tarea programada corre pero no envía nada. */
-  enabled: false,
+  enabled: true,
   /** Hora de Bogotá a la que debe llegar cada correo. */
   hours: { am: 10, pm: 19 },
   /**
@@ -20,3 +20,12 @@ export const dailyNews = {
 } as const;
 
 export type NewsSlot = keyof typeof dailyNews.hours;
+
+/**
+ * Cambios de hora para un día puntual (fecha de Bogotá → hora de ese turno). Ese día el turno lo dispara la tarea
+ * /api/cron/novedades/extra (ver vercel.json), no la de siempre.
+ * 14 dic 2026: el dueño encendió el correo a mediodía y pidió que el de la mañana saliera a las 2 p. m. solo ese día.
+ */
+export const newsOverrides: Record<string, Partial<Record<NewsSlot, number>>> = {
+  "2026-12-14": { am: 14 },
+};

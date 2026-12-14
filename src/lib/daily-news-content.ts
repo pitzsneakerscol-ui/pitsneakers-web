@@ -1,5 +1,5 @@
 // Arma el correo diario de novedades a partir del catálogo. Sin dependencias de servidor: sirve para enviar y para la vista previa.
-import { dailyNews, type NewsSlot } from "@/config/daily-news";
+import { dailyNews, newsOverrides, type NewsSlot } from "@/config/daily-news";
 import { groupConditions, groupPriceRange, groupPromo, groupSizes } from "@/lib/grouping";
 import { modelStoryOf } from "@/lib/model-stories";
 import type { ProductGroup } from "@/types/product";
@@ -27,8 +27,8 @@ export function newsPlan(slot: NewsSlot, now: number): NewsPlan {
   const midnight = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()) + BOGOTA_OFFSET;
   const at = (hour: number) => midnight + hour * HOUR;
   const lead = dailyNews.leadMinutes * 60_000;
-  const { am, pm } = dailyNews.hours;
   const dateKey = local.toISOString().slice(0, 10);
+  const { am, pm } = { ...dailyNews.hours, ...newsOverrides[dateKey] };
   return {
     slot,
     dateKey,
@@ -38,6 +38,12 @@ export function newsPlan(slot: NewsSlot, now: number): NewsPlan {
     windowStart: slot === "am" ? at(pm) - 24 * HOUR - lead : at(am) - lead,
     windowEnd: slot === "am" ? at(am) - lead : at(pm) - lead,
   };
+}
+
+/** El turno que hoy (fecha de Bogotá) tiene una hora distinta a la de siempre, o null si hoy no hay cambios. */
+export function extraSlot(now: number): NewsSlot | null {
+  const today = newsOverrides[new Date(now - BOGOTA_OFFSET).toISOString().slice(0, 10)];
+  return today ? ((Object.keys(today) as NewsSlot[])[0] ?? null) : null;
 }
 
 export interface NewsEmail {
