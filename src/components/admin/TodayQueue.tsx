@@ -20,11 +20,11 @@ export default async function TodayQueue() {
           No hay pedidos por despachar, ofertas por responder, cobros vencidos, consultas ni reseñas pendientes. 🎉
         </div>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {sections.map((s) => (
-            <article key={s.id} className={`${cardCls} p-4 sm:p-5 ${s.urgent ? "ring-1 ring-accent/60" : ""}`}>
+            <article key={s.id} className={`${cardCls} min-w-0 p-4 sm:p-5 ${s.urgent ? "ring-1 ring-accent/60" : ""}`}>
               <div className="flex items-start justify-between gap-3">
-                <h3 className="font-display text-xl tracking-wide">
+                <h3 className="min-w-0 font-display text-xl tracking-wide">
                   {s.title}{" "}
                   <span className={`ml-1 rounded-full px-2.5 py-0.5 align-middle text-xs font-bold ${s.urgent ? "bg-accent text-white" : "bg-line text-ink"}`}>{s.count}</span>
                 </h3>
@@ -34,8 +34,8 @@ export default async function TodayQueue() {
                 {s.items.map((it) => (
                   <li key={it.key} className="flex items-start justify-between gap-3 py-2.5">
                     <Link href={it.href} className="min-w-0 hover:underline">
-                      <span className={`block truncate font-medium ${it.tone === "bad" ? "text-accent" : ""}`}>{it.title}</span>
-                      <span className="block text-xs text-muted">{it.detail}</span>
+                      <span className={`block break-words font-medium sm:truncate ${it.tone === "bad" ? "text-accent" : ""}`}>{it.title}</span>
+                      <span className="block break-words text-xs text-muted">{it.detail}</span>
                     </Link>
                     {it.whatsapp ? (
                       <a href={it.whatsapp} target="_blank" rel="noreferrer" className="shrink-0 rounded-full border border-line px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide hover:border-ink">
