@@ -21,5 +21,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ turn
   if (slot === null) return Response.json({ ok: true, correo: null, nota: "Hoy no hay correo fuera de horario." });
   if (slot !== "am" && slot !== "pm") return Response.json({ ok: false, error: "Turno desconocido." }, { status: 404 });
   const correo = await runDailyNews(slot, { budgetMs: 240_000 });
+  // Queda en los registros de Vercel: campaña, asunto y cuántos correos salieron o fallaron (sin datos de nadie).
+  console.log("[novedades]", JSON.stringify(correo));
   return Response.json({ ok: !correo.error, correo });
 }
