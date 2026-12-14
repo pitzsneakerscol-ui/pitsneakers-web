@@ -90,7 +90,8 @@ export type BatchResult = { ok: true } | { ok: false; error: string; rejected: b
 /** Resend solo acepta direcciones con caracteres ASCII (sin tildes ni ñ). */
 export const isSendableEmail = (e: string) => /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(e) && e.length <= 120;
 
-export async function sendBatch(mails: CampaignMail[]): Promise<BatchResult> {
+/** `scheduledAt`: si se indica, Resend guarda los correos y los entrega a esa hora (en vez de enviarlos ya). */
+export async function sendBatch(mails: CampaignMail[], scheduledAt?: number): Promise<BatchResult> {
   if (!isEmailConfigured()) return { ok: false, error: "Correo no configurado.", rejected: false };
   const single = process.env.RESEND_API_URL || "https://api.resend.com/emails";
   const replyTo = process.env.EMAIL_REPLY_TO;
@@ -111,6 +112,7 @@ export async function sendBatch(mails: CampaignMail[]): Promise<BatchResult> {
             "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
           },
           ...(replyTo ? { reply_to: replyTo } : {}),
+          ...(scheduledAt ? { scheduled_at: new Date(scheduledAt).toISOString() } : {}),
         })),
       ),
       signal: AbortSignal.timeout(30000),
@@ -129,12 +131,12 @@ type Outcome = { ok: true } | { ok: false; error: string; rejected: boolean };
  * Resend rechaza el lote entero si una sola dirección es inválida. Si pasa, se parte el lote a la mitad
  * hasta aislar la dirección mala: las demás salen y solo la culpable queda marcada.
  */
-export async function sendIsolating(mails: CampaignMail[]): Promise<Outcome[]> {
-  const r = await sendBatch(mails);
+export async function sendIsolating(mails: CampaignMail[], scheduledAt?: number): Promise<Outcome[]> {
+  const r = await sendBatch(mails, scheduledAt);
   if (r.ok) return mails.map(() => ({ ok: true }) as Outcome);
   if (!r.rejected || mails.length === 1) return mails.map(() => r);
   const mid = Math.ceil(mails.length / 2);
-  return [...(await sendIsolating(mails.slice(0, mid))), ...(await sendIsolating(mails.slice(mid)))];
+  return [...(await sendIsolating(mails.slice(0, mid), scheduledAt)), ...(await sendIsolating(mails.slice(mid), scheduledAt))];
 }
 
 /* ---------- Campañas ---------- */
@@ -190,8 +192,9 @@ export interface SendReport {
 /**
  * Envía la campaña a hasta `limit` contactos pendientes. Antes de enviar "reserva" a cada uno en marketing_sends
  * (estado "enviando"): si se pulsa el botón dos veces o se corta la conexión, nadie recibe el mismo correo dos veces.
+ * Con `opts.scheduledAt` los correos quedan programados en Resend para esa hora (cuentan como enviados).
  */
-export async function sendCampaign(campaign: string, subject: string, body: string, limit: number): Promise<SendReport> {
+export async function sendCampaign(campaign: string, subject: string, body: string, limit: number, opts: { scheduledAt?: number } = {}): Promise<SendReport> {
   const db = await getDb();
   await ensureTokens();
   const run = newToken();
@@ -241,7 +244,7 @@ export async function sendCampaign(campaign: string, subject: string, body: stri
 
   for (let i = 0; i < good.length; i += BATCH_SIZE) {
     const chunk = good.slice(i, i + BATCH_SIZE);
-    const outcomes = await sendIsolating(chunk.map((c) => buildMail(subject, body, c)));
+    const outcomes = await sendIsolating(chunk.map((c) => buildMail(subject, body, c)), opts.scheduledAt);
     await db.batch(
       chunk.map((c, j) => {
         const o = outcomes[j];

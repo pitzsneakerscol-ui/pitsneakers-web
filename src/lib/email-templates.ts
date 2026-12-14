@@ -257,11 +257,14 @@ function blocks(body: string): string {
 
 /* ---------- Diseños limpios (estilo tienda premium) ----------
  *
- * Se activan con una línea [diseno: minimal], [diseno: grilla] o [diseno: noir] al principio del mensaje:
+ * TODOS los correos salen en el diseño "grilla" (el de las novedades): es el de la casa. Una línea [diseno: …] al principio
+ * del mensaje lo cambia solo para ese correo:
+ *   grilla   tarjeta blanca sobre gris, pares en cuadrícula con precio y sello de verificado (estilo StockX). El de siempre.
  *   minimal  fondo blanco, mucho aire, foto grande y botón negro (estilo GOAT)
- *   grilla   tarjeta blanca sobre gris, pares en cuadrícula con precio y sello de verificado (estilo StockX)
  *   noir     fondo negro, letra fina y botón blanco (versión oscura, de lujo)
- * Además del formato normal (# titular, ## subtítulo, párrafos, - viñetas, > nota, --- línea, [boton: …]) aceptan:
+ *   clasico  el diseño anterior (encabezado negro, franja de colores y titular en letras grandes)
+ * Además del formato normal (# titular, ## subtítulo, párrafos, - viñetas, > nota, --- línea, [boton: …], [producto: …],
+ * [paso: …] y [fotos: …]) aceptan:
  *   [imagen: https://foto | texto alternativo | https://enlace]      foto de borde a borde (enlace opcional)
  *   [etiqueta: NUEVO EN PITSNEAKERS]                                 línea chica sobre el titular
  *   [tarjeta: https://foto | TÍTULO | descripción | botón | https://enlace]   un par destacado, grande
@@ -269,6 +272,8 @@ function blocks(body: string): string {
  */
 
 type LuxTheme = "minimal" | "grilla" | "noir";
+/** El diseño de todos los correos que no piden otro. */
+const HOUSE_THEME: LuxTheme = "grilla";
 
 interface Look {
   outer: string; // fondo alrededor del correo
@@ -293,7 +298,7 @@ const LOOKS: Record<LuxTheme, Look> = {
 const LUX_FONT = "'Helvetica Neue',Helvetica,Arial,sans-serif";
 const VERIFIED = "#0a8f55";
 
-/** Nombre del diseño pedido en el mensaje, o null si el mensaje usa el diseño de siempre. "lanzamiento" y "editorial" son nombres antiguos de noir. */
+/** Diseño del mensaje: el de la casa si no pide otro; null solo si pide el anterior con [diseno: clasico]. "lanzamiento" y "editorial" son nombres antiguos de noir. */
 function luxThemeOf(lines: string[]): LuxTheme | null {
   for (const l of lines) {
     const m = l.trim().match(/^\[diseno:\s*(\w+)\s*\]$/i);
@@ -301,8 +306,9 @@ function luxThemeOf(lines: string[]): LuxTheme | null {
     const k = m[1].toLowerCase();
     if (k === "minimal" || k === "grilla" || k === "noir") return k;
     if (k === "lanzamiento" || k === "editorial") return "noir";
+    if (k === "clasico") return null;
   }
-  return null;
+  return HOUSE_THEME;
 }
 
 function luxRows(body: string, L: Look): string {
@@ -311,17 +317,68 @@ function luxRows(body: string, L: Look): string {
   let list: string[] = [];
   let quote: string[] = [];
   let tiles: string[] = [];
+  let steps: StepLine[] = [];
   const left = L.align === "left";
   const ta = L.align;
 
+  // Lo primero del correo (si no es una foto de borde a borde) lleva aire arriba para no quedar pegado al encabezado.
   const row = (inner: string, top = 0, bottom = 20, side = 40) =>
-    rows.push(`<tr><td align="${ta}" style="background:${L.bg};padding:${top}px ${side}px ${bottom}px;text-align:${ta}">${inner}</td></tr>`);
+    rows.push(`<tr><td align="${ta}" style="background:${L.bg};padding:${rows.length === 0 ? Math.max(top, 38) : top}px ${side}px ${bottom}px;text-align:${ta}">${inner}</td></tr>`);
+  const done = L === LOOKS.noir ? "#3ddc84" : VERIFIED;
+
+  /** Fila de un par (pedidos, ofertas, avisos): foto chica sobre el gris de las tarjetas, nombre, detalle y enlace. */
+  const productLine = (p: ProductLine) => {
+    const photo = p.img
+      ? `<td width="118" valign="middle" style="padding:0 16px 0 0"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:${L.tile};padding:6px"><img src="${esc(p.img)}" alt="${esc(p.name)}" width="90" style="display:block;width:90px;height:auto;border:0"></td></tr></table></td>`
+      : "";
+    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid ${L.line};border-bottom:1px solid ${L.line}"><tr>${photo}<td valign="middle" style="padding:16px 0;text-align:left;font-family:${LUX_FONT}"><div style="font-size:16px;font-weight:700;line-height:1.35;color:${L.ink}">${esc(p.name)}</div>${
+      p.detail ? `<div style="margin-top:5px;font-size:13px;line-height:1.5;color:${L.muted}">${esc(p.detail)}</div>` : ""
+    }${
+      p.url ? `<div style="margin-top:9px"><a href="${esc(p.url)}" style="font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:${L.ink};text-decoration:underline">Ver producto</a></div>` : ""
+    }</td></tr></table>`;
+  };
+
+  /** Línea de estados de un pedido: círculo con check si está hecho, aro si es el actual, vacío si falta. */
+  const flushSteps = () => {
+    if (!steps.length) return;
+    const trs = steps.map((s, i) => {
+      const last = i === steps.length - 1;
+      const circle =
+        s.state === "ok"
+          ? `background:${done};color:${L.bg};font-size:14px;font-weight:bold`
+          : s.state === "actual"
+            ? `background:${L.bg};border:3px solid ${done}`
+            : `background:${L.bg};border:2px solid ${L.line}`;
+      const color = last ? "" : s.state === "ok" && steps[i + 1].state === "ok" ? done : L.line;
+      const lineCss = color ? `background-image:linear-gradient(${color},${color});background-repeat:no-repeat;background-position:center top;background-size:2px 100%;` : "";
+      return `<tr><td width="40" valign="top" align="center" style="${lineCss}"><table role="presentation" cellpadding="0" cellspacing="0" align="center"><tr><td width="26" height="26" align="center" valign="middle" style="width:26px;height:26px;border-radius:13px;line-height:26px;${circle}">${s.state === "ok" ? "&#10003;" : "&nbsp;"}</td></tr></table></td><td valign="top" style="padding:2px 0 ${last ? 2 : 22}px 8px;text-align:left;font-family:${LUX_FONT}"><div style="font-size:16px;font-weight:700;line-height:1.3;color:${s.state === "no" ? L.muted : L.ink}">${esc(s.title)}</div>${
+        s.text ? `<div style="margin-top:4px;font-size:14px;line-height:1.6;color:${L.muted}">${wordInline(s.text)}</div>` : ""
+      }${s.extra ? `<div style="margin-top:4px;font-size:14px;font-weight:700;color:${L.ink}">${esc(s.extra)}</div>` : ""}</td></tr>`;
+    });
+    steps = [];
+    row(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${trs.join("")}</table>`, 6, 26);
+  };
+
+  /** Fotos del par del cliente, de a dos por fila (cada una abre en grande al tocarla). */
+  const photoRows = (urls: string[]) => {
+    const trs: string[] = [];
+    for (let i = 0; i < urls.length; i += 2) {
+      const tds = urls.slice(i, i + 2).map(
+        (u, j) =>
+          `<td width="50%" valign="top" style="padding:0 ${j === 0 ? "6px" : "0"} 12px ${j === 0 ? "0" : "6px"}"><a href="${esc(u)}"><img src="${esc(u)}" alt="Foto ${i + j + 1} de tu par" width="254" style="display:block;width:100%;height:auto;border:0;background:${L.tile}"></a></td>`,
+      );
+      if (tds.length === 1) tds.push(`<td width="50%">&nbsp;</td>`);
+      trs.push(`<tr>${tds.join("")}</tr>`);
+    }
+    row(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${trs.join("")}</table>`, 4, 14, 34);
+  };
   const button = (href: string, label: string) =>
     `<table role="presentation" cellpadding="0" cellspacing="0" ${left ? "" : 'align="center"'} style="margin:0 ${left ? "0" : "auto"}"><tr><td style="background:${L.btnBg}"><a href="${esc(href)}" style="display:inline-block;padding:16px 38px;font-family:${LUX_FONT};font-size:12px;font-weight:700;letter-spacing:2.5px;text-transform:uppercase;color:${L.btnFg};text-decoration:none">${esc(label)}</a></td></tr></table>`;
   const wordInline = (s: string) => inline(s, L.ink, L.ink);
 
   const flushTiles = () => {
     if (!tiles.length) return;
+    if (rows.length === 0) rows.push(`<tr><td style="background:${L.bg};font-size:0;line-height:0;height:30px">&nbsp;</td></tr>`);
     const trs: string[] = [];
     for (let i = 0; i < tiles.length; i += 2) {
       const pair = tiles.slice(i, i + 2);
@@ -333,6 +390,7 @@ function luxRows(body: string, L: Look): string {
     tiles = [];
   };
   const flush = () => {
+    flushSteps();
     if (para.length) {
       row(`<p style="margin:0;font-family:${LUX_FONT};font-size:16px;line-height:1.75;color:${L.soft}">${para.map((l) => inline(l, L.ink, L.ink)).join("<br>")}</p>`, 0, 22);
       para = [];
@@ -375,7 +433,19 @@ function luxRows(body: string, L: Look): string {
       continue;
     }
     flushTiles();
-    if (/^\[imagen:/i.test(t)) {
+    if (/^\[paso:/i.test(t)) {
+      if (para.length || quote.length || list.length) flush();
+      const s = parseStep(t);
+      if (s) steps.push(s);
+    } else if (/^\[producto:/i.test(t)) {
+      flush();
+      const p = parseProduct(t);
+      if (p) row(productLine(p), 4, 26);
+    } else if (/^\[fotos:/i.test(t)) {
+      flush();
+      const urls = cells(t).filter(isHttps).slice(0, 8);
+      if (urls.length) photoRows(urls);
+    } else if (/^\[imagen:/i.test(t)) {
       flush();
       const [src = "", alt = "", href = ""] = cells(t);
       if (isHttps(src)) {
@@ -461,9 +531,9 @@ export function renderEmailHtml(subject: string, body: string, opts?: { unsubscr
   const base = siteConfig.siteUrl.replace(/\/$/, "");
   const logo = base ? `${base}/email/logo.png` : "";
 
-  // Diseños limpios (minimal, grilla, noir): una línea [diseno: …] cambia todo el correo a otra presentación.
-  const lines = body.split(/\r?\n/);
-  const theme = luxThemeOf(lines);
+  // Todos los correos salen en el diseño de la casa (grilla) o en el que pidan con [diseno: …]; el de abajo queda solo para [diseno: clasico].
+  const lines = body.split(/\r?\n/).filter((l) => !/^\s*\[diseno:/i.test(l) || luxThemeOf([l]) !== null);
+  const theme = luxThemeOf(body.split(/\r?\n/));
   if (theme) return renderLuxHtml(subject, body, theme, opts);
 
   // El primer titular (# ...) sube a un bloque oscuro grande: lo primero que se ve al abrir el correo.
@@ -546,7 +616,7 @@ export function renderEmailText(body: string): string {
 /* ---------- Plantillas incluidas ---------- */
 
 /** Sube este número cuando cambies los textos de abajo: las plantillas que no editaste se actualizan solas. */
-export const TEMPLATE_VERSION = 11;
+export const TEMPLATE_VERSION = 12;
 
 const cop = (n: number) => `$${n.toLocaleString("es-CO")}`;
 
@@ -858,7 +928,7 @@ Si algo no te funciona, cuéntanos y lo mejoramos: {{whatsapp}}
     key: "oferta_par",
     name: "💰 Oferta por un par (revendedor)",
     subject: "💰 Oferta por tu {{concepto}}: {{monto}}",
-    body: `# Te =={{monto}}== por tu par
+    body: `# Te ofrecen =={{monto}}== por tu par
 
 Hola {{nombre}},
 

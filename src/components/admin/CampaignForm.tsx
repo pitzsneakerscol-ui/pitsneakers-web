@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { sendCampaignAction, sendCampaignTest } from "@/app/admin/contactos/campana/actions";
 import { renderEmailHtml, renderTemplate, siteVars } from "@/lib/email-templates";
-import { CAMPAIGN_TEMPLATES } from "@/lib/campaign-templates";
+import { CAMPAIGN_TEMPLATES, type CampaignTemplate } from "@/lib/campaign-templates";
 import { btnAccent, btnGhost, inputCls, labelCls, selectAutoCls, submitWith } from "@/components/reseller/ui";
 
 export interface CampaignDefaults {
@@ -12,11 +12,13 @@ export interface CampaignDefaults {
   body: string;
 }
 
-export default function CampaignForm({ defaults, active, configured }: { defaults: CampaignDefaults; active: number; configured: boolean }) {
+/** `extra`: plantillas armadas al abrir la página (el correo diario de novedades con el catálogo de hoy); van primero en la lista. */
+export default function CampaignForm({ defaults, active, configured, extra = [] }: { defaults: CampaignDefaults; active: number; configured: boolean; extra?: CampaignTemplate[] }) {
+  const templates = [...extra, ...CAMPAIGN_TEMPLATES];
   const [subject, setSubject] = useState(defaults.subject);
   const [body, setBody] = useState(defaults.body);
   const [campaign, setCampaign] = useState(defaults.campaign);
-  const [tplKey, setTplKey] = useState(CAMPAIGN_TEMPLATES.find((t) => t.subject === defaults.subject)?.key ?? "");
+  const [tplKey, setTplKey] = useState(templates.find((t) => t.subject === defaults.subject)?.key ?? "");
   const [limit, setLimit] = useState("30");
   const [testTo, setTestTo] = useState("");
   const [testState, testAction, testPending] = useActionState(sendCampaignTest, undefined);
@@ -26,9 +28,9 @@ export default function CampaignForm({ defaults, active, configured }: { default
   const preview = renderEmailHtml(renderTemplate(subject, vars), renderTemplate(body, vars), { unsubscribeUrl: "#" });
 
   // Un solo <form> con los campos del mensaje; los botones eligen la acción.
-  const tpl = CAMPAIGN_TEMPLATES.find((t) => t.key === tplKey);
+  const tpl = templates.find((t) => t.key === tplKey);
   const pickTemplate = (key: string) => {
-    const t = CAMPAIGN_TEMPLATES.find((x) => x.key === key);
+    const t = templates.find((x) => x.key === key);
     if (!t) return;
     setTplKey(key);
     setSubject(t.subject);
@@ -41,7 +43,7 @@ export default function CampaignForm({ defaults, active, configured }: { default
       <div>
         <label className={labelCls} htmlFor="cm-tpl">Plantilla</label>
         <select id="cm-tpl" value={tplKey} onChange={(e) => pickTemplate(e.target.value)} className={selectAutoCls}>
-          {CAMPAIGN_TEMPLATES.map((t) => (
+          {templates.map((t) => (
             <option key={t.key} value={t.key}>{t.name}</option>
           ))}
         </select>
@@ -55,8 +57,8 @@ export default function CampaignForm({ defaults, active, configured }: { default
         <label className={labelCls} htmlFor="cm-body">Mensaje</label>
         <textarea id="cm-body" name="body" value={body} onChange={(e) => setBody(e.target.value)} rows={14} maxLength={5000} required className={`${inputCls} font-mono text-xs leading-relaxed`} />
         <p className="mt-1.5 text-[11px] text-muted">
-          Formato: <code># Titular</code>, <code>**negrita**</code>, <code>&gt; caja destacada</code>, <code>- viñetas</code>, <code>[boton: Texto | https://…]</code>. <code>{"{{nombre}}"}</code> se cambia por el primer nombre de cada contacto.
-          {" "}Diseños limpios: empieza el mensaje con <code>[diseno: minimal]</code>, <code>[diseno: grilla]</code> o <code>[diseno: noir]</code> y usa <code>[imagen: foto | texto | enlace]</code>, <code>[etiqueta: TEXTO]</code>, <code>[tarjeta: foto | título | texto | botón | enlace]</code> y <code>[par: foto | marca | nombre | detalle | precio | enlace]</code> (los pares seguidos salen de a dos).
+          Todos los correos salen en el diseño de la casa (el de las novedades). Formato: <code># Titular</code>, <code>**negrita**</code>, <code>&gt; caja destacada</code>, <code>- viñetas</code>, <code>[boton: Texto | https://…]</code>. <code>{"{{nombre}}"}</code> se cambia por el primer nombre de cada contacto.
+          {" "}Otros diseños: empieza el mensaje con <code>[diseno: minimal]</code>, <code>[diseno: noir]</code> o <code>[diseno: clasico]</code>. Bloques: <code>[imagen: foto | texto | enlace]</code>, <code>[etiqueta: TEXTO]</code>, <code>[tarjeta: foto | título | texto | botón | enlace]</code> y <code>[par: foto | marca | nombre | detalle | precio | enlace]</code> (los pares seguidos salen de a dos).
         </p>
       </div>
     </>
