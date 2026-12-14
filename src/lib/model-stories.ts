@@ -73,6 +73,7 @@ export const MODEL_STORIES: ModelStory[] = [
   { key: "yeezy-quantum", name: "Yeezy Quantum", match: /\byeezy (quantum|qntm)\b/i, since: "2020", fact: "Debutó en Chicago durante el All-Star de la NBA de 2020, con una versión para cancha y otra de calle." },
   { key: "yeezy-knit", name: "Yeezy Knit Runner", match: /\bknit (rnr|runner)\b/i, since: "2021", fact: "El primero salió por sorpresa en septiembre de 2021, en color Sulfur." },
   { key: "yeezy-desert-boot", name: "Yeezy Desert Boot", match: /\byeezy desert boot\b/i, since: "2019", fact: "El color Rock salió en abril de 2019. La silueta viene de la bota Desert Rat de Yeezy Season 6." },
+  { key: "ys-01", name: "YZY YS-01", match: /\bys-?01\b/i, since: "2025", fact: "Es la chancla que Ye vende con su propia marca desde agosto de 2025, ya sin Adidas. Viene de la Yeezy Slide de 2019." },
   { key: "yeezy-foam", name: "Yeezy Foam Runner", match: /\bfoam (rnr|runner)\b/i, since: "2020", fact: "Salió en junio de 2020 con el color Ararat." },
   { key: "nb-550", name: "New Balance 550", match: /new balance.*\b550\b/i, since: "1989", designer: "Steven Smith", fact: "Nació como tenis de baloncesto y casi se olvida; volvió en 2020 de la mano de Aimé Leon Dore." },
   { key: "nb-990", name: "New Balance 990", match: /\b990(v\d)?\b/i, since: "1982", fact: "Fue el primer tenis de correr que costó 100 dólares." },
@@ -117,6 +118,7 @@ export const MODEL_STORIES: ModelStory[] = [
   { key: "mac-attack", name: "Nike Mac Attack", match: /\bmac attack\b/i, since: "1984", fact: "Fue el tenis de John McEnroe en 1984 y no se volvió a fabricar hasta 2023." },
   { key: "field-jaxx", name: "Nike Zoom Field Jaxx", match: /\bfield jaxx\b/i, since: "2024", fact: "El modelo de Travis Scott que mezcla el tenis de correr Zoom Spiridon con el guayo de béisbol Land Shark." },
   { key: "big-nike", name: "Nike Big Nike", match: /\bbig nike\b/i, since: "Años 80", fact: "Tenis de baloncesto de los 80, de la misma época del Dunk. La versión baja volvió en 2024." },
+  { key: "p-6000", name: "Nike P-6000", match: /\bp-?6000\b/i, since: "2019", fact: "Salió en 2019 y toma rasgos de los tenis de correr Pegasus de los años 2000." },
   { key: "gato", name: "Nike Gato", match: /\bnike gato\b/i, since: "2010", fact: "Nació en 2010 como tenis de fútbol sala; después Nike SB lo adaptó al skate." },
   { key: "sabrina-3", name: "Nike Sabrina 3", match: /\bsabrina 3\b/i, since: "2025", fact: "Es el tercer tenis propio de la basquetbolista Sabrina Ionescu." },
   // Al final: la historia de la colaboración o de la marca, para pares que no caen en ninguna silueta de arriba.
