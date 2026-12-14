@@ -26,6 +26,4 @@ export type NewsSlot = keyof typeof dailyNews.hours;
  * /api/cron/novedades/extra (ver vercel.json), no la de siempre.
  * 14 dic 2026: el dueño encendió el correo a mediodía y pidió que el de la mañana saliera a las 2 p. m. solo ese día.
  */
-export const newsOverrides: Record<string, Partial<Record<NewsSlot, number>>> = {
-  "2026-12-14": { am: 14 },
-};
+export const newsOverrides: Record<string, Partial<Record<NewsSlot, number>>> = {};
