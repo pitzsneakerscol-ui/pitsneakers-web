@@ -92,11 +92,16 @@ export default async function ProductPage({
       <MetaTrack event="ViewContent" params={productParams({ slug: group.groupSlug, name: `${group.brand} ${group.name}`, value: groupPriceRange(group).min, category: group.category })} />
       <div className="grid gap-10 lg:grid-cols-2 lg:gap-16">
         <ProductGallery group={group} spinCount={(spins as Record<string, number>)[group.groupSlug] ?? 0} />
-        <ProductPurchasePanel group={group} sticky payEnabled={isDbConfigured() && isWompiConfigured()} payTest={isWompiTest()} sellEnabled={isDbConfigured()} />
+        {/* La historia del par va dentro del panel, justo debajo de la descripción (solo con datos comprobados). */}
+        <ProductPurchasePanel
+          group={group}
+          sticky
+          payEnabled={isDbConfigured() && isWompiConfigured()}
+          payTest={isWompiTest()}
+          sellEnabled={isDbConfigured()}
+          story={<ModelStory group={group} className="mt-6" />}
+        />
       </div>
-
-      {/* La historia del modelo y la ficha técnica (solo con datos comprobados). */}
-      <ModelStory group={group} className="mt-10 sm:mt-14" />
 
       <AdminProductEditor
         slug={group.groupSlug}

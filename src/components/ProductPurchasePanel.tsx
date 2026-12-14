@@ -101,8 +101,11 @@ export default function ProductPurchasePanel({
   payEnabled: payEnabledProp = false,
   payTest: payTestProp = false,
   sellEnabled = false,
+  story,
 }: {
   group: ProductGroup;
+  /** "La historia de este par": se pinta justo debajo de la descripción (llega ya armada desde la página). */
+  story?: React.ReactNode;
   /** En celular, fija el botón de WhatsApp al borde inferior (página de producto). */
   sticky?: boolean;
   /** Pago en línea (Wompi) disponible: se muestra "Comprar ahora". */
@@ -469,6 +472,8 @@ export default function ProductPurchasePanel({
           </p>
         )}
       </div>
+
+      {story}
 
       {sticky && !paying && (
         <div
