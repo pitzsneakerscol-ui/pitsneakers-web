@@ -54,7 +54,7 @@ export default function PhotoPicker({ name = "photos", room }: { name?: string; 
 
   return (
     <div>
-      <input ref={ref} type="file" name={name} accept="image/*" multiple onChange={onChange} disabled={room <= 0} className="block w-full text-xs file:mr-3 file:rounded-full file:border-0 file:bg-ink file:px-4 file:py-2 file:text-xs file:font-semibold file:uppercase file:tracking-wide file:text-white" />
+      <input ref={ref} type="file" name={name} accept="image/*" multiple onChange={onChange} disabled={room <= 0} className="block w-full min-w-0 max-w-full text-xs file:mr-3 file:rounded-full file:border-0 file:bg-ink file:px-4 file:py-2 file:text-xs file:font-semibold file:uppercase file:tracking-wide file:text-white" />
       {info ? <p className="mt-1 text-xs text-muted" role="status">{info}</p> : room <= 0 ? <p className="mt-1 text-xs text-muted">Ya tiene el máximo de fotos.</p> : null}
     </div>
   );

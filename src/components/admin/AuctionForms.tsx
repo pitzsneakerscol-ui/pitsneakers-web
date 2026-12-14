@@ -21,7 +21,7 @@ export function AuctionForm({ id, title, starts, ends, published }: { id?: numbe
         <label htmlFor="au-title" className={labelCls}>Título</label>
         <input id="au-title" name="title" defaultValue={title} maxLength={80} className={inputCls} />
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <label htmlFor="au-start" className={labelCls}>Abre (hora de Colombia)</label>
           <input id="au-start" name="starts" type="datetime-local" required defaultValue={starts} className={inputCls} />
@@ -49,7 +49,7 @@ export function ItemForm({ auctionId }: { auctionId: number }) {
   return (
     <form onSubmit={submitWith(action)} className="space-y-4">
       <input type="hidden" name="auction_id" value={auctionId} />
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <label htmlFor="it-image" className={labelCls}>Foto: SKU del catálogo o enlace https</label>
           <input id="it-image" name="image" required placeholder="AJ1-08  o  https://i.postimg.cc/…" className={inputCls} />
@@ -100,7 +100,7 @@ export function EditItemForm({ item }: { item: { id: number; name: string; brand
   return (
     <form onSubmit={submitWith(action)} className="mt-3 space-y-4 border-t border-line pt-4">
       <input type="hidden" name="id" value={item.id} />
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <label htmlFor={f("image")} className={labelCls}>Foto: ruta, enlace https o SKU del catálogo</label>
           <input id={f("image")} name="image" defaultValue={item.image} className={inputCls} />

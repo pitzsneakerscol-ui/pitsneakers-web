@@ -11,7 +11,7 @@ export default function CustomerForm({ customer }: { customer?: Customer }) {
   return (
     <form onSubmit={submitWith(action)} className="space-y-4">
       {customer && <input type="hidden" name="id" value={customer.id} />}
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div>
           <label className={labelCls} htmlFor={`cf-name-${k}`}>Nombre *</label>
           <input id={`cf-name-${k}`} name="name" required maxLength={80} defaultValue={customer?.name} className={inputCls} />

@@ -110,7 +110,7 @@ export default async function StockNewsPage({ searchParams }: { searchParams: Pr
                   </div>
                 </summary>
 
-                <div className="mt-4 grid gap-6 border-t border-line pt-4 md:grid-cols-3">
+                <div className="mt-4 grid grid-cols-1 gap-6 border-t border-line pt-4 md:grid-cols-3">
                   <section>
                     <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">Novedad ({days} d)</h3>
                     <List items={r.recent} empty="No cargó pares en este periodo." />

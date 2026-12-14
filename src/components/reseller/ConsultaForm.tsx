@@ -37,7 +37,7 @@ export default function ConsultaForm({ suggestions }: { suggestions: string[] })
         </datalist>
       </div>
 
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <div>
           <label htmlFor="c-size" className={labelCls}>Talla (opcional)</label>
           <input id="c-size" name="size" list="c-tallas" autoComplete="off" placeholder="9, 9.5, 10…" className={inputCls} />

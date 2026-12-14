@@ -66,7 +66,7 @@ function VariantForm({ v }: { v: EditableVariant }) {
         {v.adjusted && <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white">Ajustado a mano</span>}
       </div>
 
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
           <label htmlFor={`ae-p-${v.id}`} className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-muted">Precio</label>
           <input id={`ae-p-${v.id}`} inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value)} className={inputCls} />
@@ -242,7 +242,7 @@ function AddVariantForm({ from }: { from: string }) {
     <div className="rounded-xl border border-dashed border-line bg-paper p-4">
       <p className="text-sm font-semibold">Agregar otras tallas con otro precio</p>
       <p className="mt-1 text-xs text-muted">Crea una opción nueva dentro de esta misma silueta. Varias tallas con el mismo precio se separan con espacios: 11 11.5 12.</p>
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <label htmlFor="ae-new-sizes" className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-muted">Tallas</label>
           <input id="ae-new-sizes" value={sizes} onChange={(e) => setSizes(e.target.value)} placeholder="Ej. 11 11.5" className={inputCls} />

@@ -178,7 +178,7 @@ export default function ResellerShell({
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-28 pt-6 sm:px-6 lg:px-10 lg:pb-12 lg:pt-8">{children}</main>
+        <main className="mx-auto w-full min-w-0 max-w-6xl flex-1 px-4 pb-28 pt-6 sm:px-6 lg:px-10 lg:pb-12 lg:pt-8">{children}</main>
       </div>
 
       {/* Barra de tareas inferior (celular) */}
@@ -209,7 +209,7 @@ export default function ResellerShell({
       {more && (
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Más opciones">
           <button type="button" aria-label="Cerrar" onClick={() => setMore(false)} className="absolute inset-0 bg-black/60" />
-          <div className="rsh-sheet absolute inset-x-0 bottom-0 rounded-t-3xl border-t border-line bg-paper-raised p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+          <div className="rsh-sheet absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto overscroll-contain rounded-t-3xl border-t border-line bg-paper-raised p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
             <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line" aria-hidden="true" />
             <div className="flex flex-col gap-1">
               {MORE.map((it) => link(it))}

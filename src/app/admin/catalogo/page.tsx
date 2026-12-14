@@ -97,7 +97,7 @@ export default async function CatalogSyncPage({ searchParams }: { searchParams: 
         </div>
 
         {changes > 0 && (
-          <div className="mt-5 grid gap-6 border-t border-line pt-5 md:grid-cols-2">
+          <div className="mt-5 grid grid-cols-1 gap-6 border-t border-line pt-5 md:grid-cols-2">
             <div>
               <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">Se publicarán ({toAdd.length})</h2>
               {toAdd.length === 0 ? <p className="text-sm text-muted">Ninguno.</p> : (

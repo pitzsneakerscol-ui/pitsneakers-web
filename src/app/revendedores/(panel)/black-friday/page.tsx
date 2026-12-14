@@ -26,7 +26,7 @@ export default async function BlackFridayPage() {
         </p>
       </header>
 
-      <ul className="grid gap-3 text-sm sm:grid-cols-3">
+      <ul className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
         <li className="rounded-xl border border-line bg-paper-raised p-4"><strong className="block">Más ventas</strong><span className="text-muted">Los pares con oferta salen en la página de Black Friday con su etiqueta de descuento.</span></li>
         <li className="rounded-xl border border-line bg-paper-raised p-4"><strong className="block">Misma comisión</strong><span className="text-muted">La comisión de Pitsneakers no cambia: recibes el precio que pongas menos esa comisión y el envío.</span></li>
         <li className="rounded-xl border border-line bg-paper-raised p-4"><strong className="block">Nosotros aprobamos</strong><span className="text-muted">Tu par queda “en revisión” hasta que lo aprobamos. Si cambias el precio, se revisa de nuevo. Te avisamos aquí en el panel.</span></li>

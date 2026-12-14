@@ -58,7 +58,7 @@ export default function AuthForms({ startOnLogin = false, next }: { startOnLogin
             <label htmlFor="r-user" className={labelCls}>Usuario *</label>
             <input id="r-user" name="username" autoComplete="username" required minLength={3} maxLength={40} placeholder="tu.usuario" className={inputCls} />
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="r-name" className={labelCls}>Nombre o tienda</label>
               <input id="r-name" name="displayName" maxLength={40} autoComplete="name" className={inputCls} />
@@ -73,7 +73,7 @@ export default function AuthForms({ startOnLogin = false, next }: { startOnLogin
             <input id="r-email" name="email" type="email" required autoComplete="email" maxLength={120} placeholder="tu@correo.com" className={inputCls} />
             <p className="mt-1.5 text-xs text-muted">Obligatorio: ahí te avisamos de tus pares y ofertas, y es con lo que recuperas tu contraseña.</p>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="r-pass" className={labelCls}>Contraseña *</label>
               <input id="r-pass" name="password" type="password" autoComplete="new-password" required minLength={8} className={inputCls} />

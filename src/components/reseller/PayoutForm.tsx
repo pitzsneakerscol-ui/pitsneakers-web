@@ -25,7 +25,7 @@ export default function PayoutForm({ initial, formId = "pago" }: { initial: Payo
         )}
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <label className={labelCls} htmlFor="po-method">¿Cómo quieres recibir el pago?</label>
           <select
@@ -58,7 +58,7 @@ export default function PayoutForm({ initial, formId = "pago" }: { initial: Payo
         )}
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <label className={labelCls} htmlFor="po-number">{wallet ? `Celular de tu ${method}` : "Número de cuenta"}</label>
           <input

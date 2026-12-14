@@ -38,7 +38,7 @@ export default function SellForm({
   const margin = digits(price) > 0 ? (profit / digits(price)) * 100 : null;
 
   return (
-    <form onSubmit={submitWith(action)} className="grid gap-4 sm:grid-cols-2">
+    <form onSubmit={submitWith(action)} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <input type="hidden" name="id" value={item.id} />
       <div>
         <label className={labelCls} htmlFor={`sp-${item.id}`}>Precio de venta (COP) *</label>

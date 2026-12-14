@@ -61,7 +61,7 @@ export default async function VentasPage({
             ))}
           </nav>
 
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {[
               ["Facturado", formatPrice(revenue), ""],
               ["Costo de lo vendido", formatPrice(cost), ""],

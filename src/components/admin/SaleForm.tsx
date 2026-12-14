@@ -145,7 +145,7 @@ export default function SaleForm({ products }: { products: SaleProduct[] }) {
             </div>
           )
         ) : (
-          <div className="grid gap-4 sm:grid-cols-[200px_1fr]">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-[200px_1fr]">
             <div>
               <input
                 ref={fileInput}
@@ -177,11 +177,11 @@ export default function SaleForm({ products }: { products: SaleProduct[] }) {
             </div>
             <div className="min-w-0 space-y-3">
               <p className="text-xs text-muted">Para un par que vendiste por fuera y no está publicado. La foto queda solo en este pedido (el cliente la ve en su seguimiento y en los correos): no se crea nada en el catálogo.</p>
-              <div className="grid gap-3 sm:grid-cols-[1fr_2fr]">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_2fr]">
                 <div><label className={labelCls} htmlFor="brand">Marca</label><input id="brand" name="brand" maxLength={60} autoComplete="off" placeholder="Nike" className={inputCls} required /></div>
                 <div><label className={labelCls} htmlFor="pname">Nombre del par</label><input id="pname" name="pname" minLength={3} maxLength={120} autoComplete="off" placeholder="Dunk Low Panda" className={inputCls} required /></div>
               </div>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className={labelCls} htmlFor="condition">Estado</label>
                   <select id="condition" name="condition" defaultValue="nuevo" className={`${selectAutoCls} w-full`}>
@@ -202,7 +202,7 @@ export default function SaleForm({ products }: { products: SaleProduct[] }) {
         )}
 
         {ready ? (
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className={labelCls} htmlFor="size">Talla</label>
               <input id="size" name="size" value={size} onChange={(e) => setSize(e.target.value)} list="sale-sizes" maxLength={20} autoComplete="off" placeholder="Ej. 9.5, 42, M" className={inputCls} required />
@@ -236,7 +236,7 @@ export default function SaleForm({ products }: { products: SaleProduct[] }) {
 
       <section className={`${cardCls} space-y-4 p-4 sm:p-5`}>
         <h2 className="text-sm font-semibold uppercase tracking-wider">2 · El cliente y el paso del pedido</h2>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label className={labelCls} htmlFor="channel">¿Por dónde fue la venta?</label>
             <select id="channel" name="channel" defaultValue={SALE_CHANNELS[0]} className={`${selectAutoCls} w-full`}>
@@ -281,7 +281,7 @@ export default function SaleForm({ products }: { products: SaleProduct[] }) {
       <section className={`${cardCls} space-y-4 p-4 sm:p-5`}>
         <h2 className="text-sm font-semibold uppercase tracking-wider">3 · Datos de envío</h2>
         <p className="text-xs text-muted">Déjalos de una vez y el pedido queda listo para la guía: en la lista te sale el botón <strong>Generar guía</strong> de Skydropx y la compras cuando quieras, sin volver a escribir nada. Si todavía no los tienes, déjalos vacíos: el pedido se crea igual y los agregas después desde la lista.</p>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div><label className={labelCls} htmlFor="phone">Celular de quien recibe</label><input id="phone" name="phone" inputMode="tel" autoComplete="off" placeholder="3001234567" className={inputCls} /></div>
           <div><label className={labelCls} htmlFor="document">Cédula (opcional)</label><input id="document" name="document" inputMode="numeric" autoComplete="off" maxLength={14} className={inputCls} /></div>
           <div>
@@ -305,6 +305,7 @@ export default function SaleForm({ products }: { products: SaleProduct[] }) {
 
       <div className="flex flex-wrap items-center gap-4">
         <button type="submit" disabled={pending || busy || !ready} className={btnPrimary}>{pending ? "Creando…" : "Crear el pedido"}</button>
+        {state.error ? <p role="alert" className="basis-full rounded-xl bg-accent/10 px-4 py-3 text-sm font-semibold text-accent">{state.error}</p> : null}
         <p className="text-xs text-muted">{ready ? "Queda en la lista de pedidos, ya pagado, con su enlace de seguimiento." : mode === "catalogo" ? "Primero elige el par." : "Primero sube la foto del par."}</p>
       </div>
     </form>

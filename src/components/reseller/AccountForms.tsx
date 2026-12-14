@@ -32,7 +32,7 @@ export function ProfileForm({
         <label className={labelCls} htmlFor="p-user">Usuario</label>
         <input id="p-user" value={username} disabled className={`${inputCls} opacity-60`} readOnly />
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <label className={labelCls} htmlFor="p-name">Nombre o tienda</label>
           <input id="p-name" name="displayName" maxLength={40} defaultValue={displayName} className={inputCls} />
@@ -71,7 +71,7 @@ export function PasswordForm() {
         <label className={labelCls} htmlFor="pw-cur">Contraseña actual</label>
         <input id="pw-cur" name="current" type="password" autoComplete="current-password" required className={inputCls} />
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <label className={labelCls} htmlFor="pw-new">Nueva contraseña</label>
           <input id="pw-new" name="next" type="password" autoComplete="new-password" required minLength={8} className={inputCls} />
@@ -98,7 +98,7 @@ export function DeleteAccountForm() {
       <p className="text-sm text-muted">
         Borramos tu cuenta y todo lo que hay en ella: inventario, avisos, preguntas, ofertas y accesos. No se puede deshacer. Descarga antes un respaldo desde Inventario si lo necesitas.
       </p>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <label className={labelCls} htmlFor="del-pw">Tu contraseña</label>
           <input id="del-pw" name="password" type="password" autoComplete="current-password" required className={inputCls} />

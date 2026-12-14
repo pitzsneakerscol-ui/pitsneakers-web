@@ -40,7 +40,7 @@ export default async function RevendedoresPage() {
     <>
       {/* Portada: promesa + formulario */}
       <section className="mx-auto max-w-7xl px-4 pb-14 pt-10 sm:px-6 sm:pb-20 sm:pt-16 lg:px-8">
-        <div className="grid gap-10 lg:grid-cols-[1.1fr_1fr] lg:items-start lg:gap-16">
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-[1.1fr_1fr] lg:items-start lg:gap-16">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.3em] text-muted">Vende con nosotros</p>
             <h1 className="mt-4 font-display text-5xl leading-[0.95] tracking-wide text-balance sm:text-7xl">
@@ -89,7 +89,7 @@ export default async function RevendedoresPage() {
 
       {/* Panel en vivo */}
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-24 lg:px-8">
-        <div className="grid items-center gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-14">
+        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-14">
           <div>
             <Heading eyebrow="Tu panel" title="Mira entrar cada venta" accent="en vivo." />
             <Reveal delay={120}>

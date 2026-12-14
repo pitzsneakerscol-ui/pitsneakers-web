@@ -127,7 +127,7 @@ function PhotoUpload({ group }: { group: PendingGroup }) {
           <p className="min-w-0 flex-1 text-xs text-muted">Una foto de perfil del par, mejor con fondo blanco. Le quito el fondo, la dejo del tamaño de las demás y con la punta hacia la derecha.</p>
         </div>
       ) : (
-        <form action={createModelFromPhoto} className="grid gap-4 sm:grid-cols-[220px_1fr]">
+        <form action={createModelFromPhoto} className="grid grid-cols-1 gap-4 sm:grid-cols-[220px_1fr]">
           <input type="hidden" name="ids" value={group.itemIds.join(",")} />
           <input type="hidden" name="photo" value={photo.name} />
           <input type="hidden" name="code" value={group.sku} />
@@ -152,7 +152,7 @@ function PhotoUpload({ group }: { group: PendingGroup }) {
                   : "Revisa que la punta quede a la derecha; si no, pulsa Voltear."}
               {photo.background === "conservado" ? " No pude quitarle el fondo: queda mejor con una foto de fondo blanco." : ""}
             </p>
-            <div className="grid gap-3 sm:grid-cols-[1fr_2fr]">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_2fr]">
               <label className="block">
                 <span className={labelCls}>Marca</span>
                 <input name="brand" required maxLength={60} defaultValue={tidyBrand(group.brand, startTitle)} className={inputCls} />
@@ -222,7 +222,7 @@ function Row({ group, catalog }: { group: PendingGroup; catalog: PendingModel[] 
       {group.suggestions.length > 0 && (
         <div className="mt-2.5">
           <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">¿Es alguno de estos?</p>
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {group.suggestions.map((m) => (
               <ModelButton key={m.slug} group={group} model={m} />
             ))}
@@ -235,7 +235,7 @@ function Row({ group, catalog }: { group: PendingGroup; catalog: PendingModel[] 
           <input value={q} onChange={(e) => setQ(e.target.value)} autoFocus placeholder="Escribe el modelo como está en el catálogo (ej: dunk panda)" aria-label={`Buscar el modelo de ${group.title}`} className={inputCls} />
           {q.trim() && found.length === 0 && <p className="mt-2 text-xs text-muted">Ese modelo no está en el catálogo todavía: súbelo con su foto.</p>}
           {found.length > 0 && (
-            <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {found.map((m) => (
                 <ModelButton key={m.slug} group={group} model={m} />
               ))}

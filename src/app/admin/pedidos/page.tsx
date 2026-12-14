@@ -154,7 +154,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
         </p>
         {!configured && <p className="mt-1 text-muted">Faltan las variables WOMPI_PUBLIC_KEY, WOMPI_INTEGRITY_SECRET y WOMPI_EVENTS_SECRET en Vercel.</p>}
         <p className="mt-2 text-muted">
-          URL de eventos para el panel de Wompi: <code className="rounded bg-paper px-1.5 py-0.5 text-xs text-ink">{base}/api/wompi/eventos</code>
+          URL de eventos para el panel de Wompi: <code className="break-all rounded bg-paper px-1.5 py-0.5 text-xs text-ink">{base}/api/wompi/eventos</code>
         </p>
       </section>
 
@@ -174,7 +174,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
         )}
       </section>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <div className={`${cardCls} p-4`}>
           <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">Por despachar</p>
           <p className="font-display text-4xl tracking-wide text-accent">{toShip.length}</p>
@@ -250,7 +250,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
             const isPaid = o.status === "pagado";
             const late48 = isPaid && isLate(o.fulfillment, o.paidAt, o.createdAt);
             return (
-              <li key={o.id} id={o.reference} className={`${cardCls} p-4 sm:p-5 ${late48 ? "ring-1 ring-accent/60" : ""}`}>
+              <li key={o.id} id={o.reference} className={`${cardCls} min-w-0 p-4 sm:p-5 ${late48 ? "ring-1 ring-accent/60" : ""}`}>
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="flex min-w-0 items-start gap-3">
                     <input type="checkbox" name="ids" value={o.id} form="borrar-seleccion" data-paid={isPaid ? "1" : "0"} data-guide={o.skyShipmentId && o.skyShipmentId !== "pending" && o.labelUrl ? "1" : "0"} data-ready={sky && !guideBlock(o) ? "1" : "0"} aria-label={`Seleccionar el pedido ${o.reference}`} title="Seleccionar (generar o descargar guías, o eliminar)" className="mt-1 h-4 w-4 shrink-0 accent-accent" />
@@ -272,7 +272,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                     {isPaid && o.sellerId && !o.sellerConfirmedAt ? <span className="rounded-full bg-amber-500 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white">Sin confirmar al revendedor</span> : null}
                   </div>
                 </div>
-                <p className="mt-2 text-sm">
+                <p className="mt-2 break-words text-sm">
                   {[o.buyerName, o.buyerCity].filter(Boolean).join(" · ")} · {o.buyerEmail ? <a className="underline" href={`mailto:${o.buyerEmail}`}>{o.buyerEmail}</a> : <span className="text-muted">sin correo</span>}
                   {o.buyerPhone ? <> · <a className="underline" target="_blank" rel="noreferrer" href={`https://wa.me/57${o.buyerPhone.replace(/\D/g, "").slice(-10)}`}>{o.buyerPhone}</a></> : null}
                   {o.paymentMethod ? <span className="text-muted"> · {o.paymentMethod}</span> : null}
@@ -398,7 +398,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                       ) : null}
                       <form action={verifyOrder} className="space-y-3">
                         <input type="hidden" name="id" value={o.id} />
-                        <fieldset className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
+                        <fieldset className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
                           <legend className="sr-only">Puntos de la verificación</legend>
                           {VERIF_CHECKS.map((c) => (
                             <label key={c.key} className="flex items-start gap-2 text-sm">
@@ -411,7 +411,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                             </label>
                           ))}
                         </fieldset>
-                        <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                           <label className="text-[11px] font-semibold uppercase tracking-wider text-muted">
                             Nota de la verificación
                             <input name="note" defaultValue={o.verifNote} maxLength={300} autoComplete="off" placeholder="Solo la ves tú. Ej: cordones cambiados" className={`${inputCls} mt-1 normal-case tracking-normal`} />
@@ -422,7 +422,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                           </div>
                         </div>
                         {o.sellerId ? (
-                          <div className="grid gap-3 rounded-lg bg-paper p-3 sm:grid-cols-2">
+                          <div className="grid grid-cols-1 gap-3 rounded-lg bg-paper p-3 sm:grid-cols-2">
                             <label className="text-[11px] font-semibold uppercase tracking-wider text-muted">
                               Conclusión para el revendedor
                               <select name="result" defaultValue={o.verifResult} className={`${inputCls} mt-1 normal-case tracking-normal`}>
@@ -511,7 +511,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                 })() : null}
 
                 {isPaid ? (
-                  <form action={saveFulfillment} className="mt-3 grid gap-2 rounded-lg border border-line p-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.2fr_1.4fr_auto] lg:items-end">
+                  <form action={saveFulfillment} className="mt-3 grid grid-cols-1 gap-2 rounded-lg border border-line p-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.2fr_1.4fr_auto] lg:items-end">
                     <input type="hidden" name="id" value={o.id} />
                     <label className="text-[11px] font-semibold uppercase tracking-wider text-muted">
                       Paso del envío

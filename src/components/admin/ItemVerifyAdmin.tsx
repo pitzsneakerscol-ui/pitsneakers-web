@@ -48,7 +48,7 @@ export default function ItemVerifyAdmin({ itemId, v }: { itemId: number; v: Sell
 
         <form onSubmit={submitWith(action)} className="space-y-3">
           <input type="hidden" name="itemId" value={itemId} />
-          <fieldset className="grid gap-x-4 gap-y-1.5 sm:grid-cols-2">
+          <fieldset className="grid grid-cols-1 gap-x-4 gap-y-1.5 sm:grid-cols-2">
             <legend className="sr-only">Puntos de la verificación</legend>
             {VERIF_CHECKS.map((c) => (
               <label key={c.key} className="flex items-start gap-2">

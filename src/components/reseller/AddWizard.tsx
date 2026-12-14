@@ -350,7 +350,7 @@ export default function AddWizard({
         })}
       </ol>
 
-      <div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.15fr_0.85fr]">
         <div>
           <div className="mb-4">
             <h3 className="font-display text-3xl tracking-wide">{steps[step].title}</h3>
@@ -462,7 +462,7 @@ export default function AddWizard({
                 )
               )}
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className={labelCls} htmlFor="aw-brand">Marca</label>
                   <input id="aw-brand" name="brand" maxLength={60} value={brand} onChange={(e) => setBrand(e.target.value)} placeholder={kind === "tenis" ? "Nike, Jordan, Adidas…" : "Supreme, Essentials, New Era…"} className={inputCls} />
@@ -544,7 +544,7 @@ export default function AddWizard({
               <div className="aw-panel space-y-5 border-t border-line pt-5" hidden={step !== 1}>
                 <div>
                   <p className={labelCls}>¿Cómo está el par?</p>
-                  <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Estado del par usado">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Estado del par usado">
                     {USED_WEAR.map((w) => (
                       <button
                         key={w.key}
@@ -659,7 +659,7 @@ export default function AddWizard({
 
             {/* Paso 4: detalles */}
             <div className="aw-panel space-y-4" hidden={step !== 3}>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className={labelCls} htmlFor="aw-date">Fecha de compra</label>
                   <input id="aw-date" name="purchaseDate" type="date" max={today} defaultValue={today} className={inputCls} />

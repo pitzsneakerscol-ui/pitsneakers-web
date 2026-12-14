@@ -39,7 +39,7 @@ export default function VerificationEvidence({ v, kind }: { v: SellerVerificatio
       ) : null}
 
       {v.checks.length > 0 ? (
-        <ul className="mt-3 grid gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
+        <ul className="mt-3 grid grid-cols-1 gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
           {VERIF_CHECKS.map((c) => {
             const ok = v.checks.includes(c.key);
             return (

@@ -285,7 +285,7 @@ export default function InventoryTable({
                           <p className="mt-0.5 text-xs text-muted">
                             Confirmada el {new Date(i.purchaseConfirmedAt).toLocaleDateString("es-CO", { day: "numeric", month: "long", timeZone: "America/Bogota" })}. El envío lo pagas tú por tu cuenta (no se descuenta). El pago se ve reflejado cuando el par pase todo el proceso de verificación.
                           </p>
-                          <div className="mt-3 grid gap-4 text-sm sm:grid-cols-2">
+                          <div className="mt-3 grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
                             <div>
                               <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">Déjalo aquí</p>
                               <address className="mt-1 not-italic leading-relaxed">

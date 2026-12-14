@@ -27,7 +27,7 @@ export default function PaymentForm({
   return (
     <form onSubmit={submitWith(action)} className="space-y-4">
       {payment && <input type="hidden" name="id" value={payment.id} />}
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <label className={labelCls} htmlFor={`pf-party-${payment?.id ?? "new"}`}>¿Quién debe? *</label>
           <select id={`pf-party-${payment?.id ?? "new"}`} name="party" defaultValue={party} required className={`${selectAutoCls} w-full`}>

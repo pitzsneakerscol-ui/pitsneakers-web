@@ -51,7 +51,7 @@ export default async function WhatsAppPage({ searchParams }: { searchParams: Pro
             {ready ? "Lista" : "Falta configurar"}
           </span>
         </div>
-        <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+        <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
           {ENV_ROWS.map((r) => (
             <li key={r.name} className="flex items-start gap-2 text-sm">
               <span aria-hidden="true">{env[r.key] ? "✅" : "⬜"}</span>
@@ -67,7 +67,7 @@ export default async function WhatsAppPage({ searchParams }: { searchParams: Pro
         </p>
       </section>
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className={`${cardCls} p-4`}>
           <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">Esperan a una persona</p>
           <p className={`font-display text-4xl tracking-wide ${counts.waiting > 0 ? "text-accent" : ""}`}>{counts.waiting}</p>
@@ -82,7 +82,7 @@ export default async function WhatsAppPage({ searchParams }: { searchParams: Pro
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[20rem_1fr]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[20rem_1fr]">
         <section className={`${cardCls} max-h-[40rem] overflow-y-auto`}>
           {convs.length === 0 ? (
             <p className="px-5 py-10 text-center text-sm text-muted">Todavía no ha escrito nadie.</p>

@@ -23,7 +23,7 @@ export default function NewResellerForm() {
       </div>
 
       {open && (
-        <form key={formKey} onSubmit={submitWith(action)} className="mt-5 grid gap-4 sm:grid-cols-2">
+        <form key={formKey} onSubmit={submitWith(action)} className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="nv-username" className={labelCls}>Usuario *</label>
             <input id="nv-username" name="username" required autoComplete="off" placeholder="sebastian.zon" className={inputCls} />

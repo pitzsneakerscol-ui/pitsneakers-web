@@ -55,7 +55,7 @@ export default async function OfertasPage() {
                   <span className={`rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-wider ${st.cls}`}>{st.label}</span>
                 </div>
 
-                <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <div className="rounded-xl border border-line bg-paper p-3">
                     <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">Te ofrecen</p>
                     <p className="font-display text-3xl tracking-wide text-accent">{formatPrice(o.amount)}</p>

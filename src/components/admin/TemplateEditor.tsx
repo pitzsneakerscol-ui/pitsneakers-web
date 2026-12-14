@@ -21,10 +21,10 @@ export default function TemplateEditor({ template }: { template?: TemplateData }
   const [body, setBody] = useState(template?.body ?? "");
   const k = template?.key ?? "new";
   return (
-    <form onSubmit={submitWith(action)} className="grid gap-6 lg:grid-cols-2">
+    <form onSubmit={submitWith(action)} className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       <div className="space-y-4">
         {template && <input type="hidden" name="key" value={template.key} />}
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label className={labelCls} htmlFor={`te-name-${k}`}>Nombre de la plantilla</label>
             <input id={`te-name-${k}`} name="name" required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} className={inputCls} />

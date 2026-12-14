@@ -123,7 +123,7 @@ export default function ComposeForm({
   );
 
   return (
-    <form onSubmit={submitWith(action)} className="grid gap-6 lg:grid-cols-[1fr_1fr]">
+    <form onSubmit={submitWith(action)} className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_1fr]">
       <input type="hidden" name="template" value={template} />
 
       <div className="space-y-6">
@@ -153,7 +153,7 @@ export default function ComposeForm({
               ))}
             </select>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <label className={labelCls} htmlFor="cp-monto">Monto</label>
               <input id="cp-monto" name="monto" inputMode="numeric" value={monto} onChange={(e) => setMonto(e.target.value)} placeholder="350000" className={inputCls} />

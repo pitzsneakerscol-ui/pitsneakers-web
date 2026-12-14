@@ -154,7 +154,7 @@ export default async function TriviaAdminPage({ searchParams }: { searchParams: 
                         </form>
                       )}
                     </div>
-                    <ul className="mt-2 grid gap-1 text-sm sm:grid-cols-2">
+                    <ul className="mt-2 grid grid-cols-1 gap-1 text-sm sm:grid-cols-2">
                       {q.options.map((o, oi) => (
                         <li key={oi} className={oi === q.correct ? "font-semibold text-emerald-700" : "text-muted"}>{oi === q.correct ? "✓ " : "· "}{o}</li>
                       ))}

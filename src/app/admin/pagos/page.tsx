@@ -47,7 +47,7 @@ export default async function PaymentsPage({
         <p className="mt-2 text-sm text-muted">Lo que te deben compradores y revendedores, y lo que ya cobraste.</p>
       </header>
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Kpi label="Pendiente" value={formatPrice(overview.pendingAmount)} hint={`${overview.pendingCount} pagos`} />
         <Kpi label="Vencido" value={formatPrice(overview.overdueAmount)} hint={`${overview.overdueCount} pagos`} tone={overview.overdueCount > 0 ? "bad" : undefined} />
         <Kpi label="Cobrado este mes" value={formatPrice(overview.collectedMonth)} tone="good" />

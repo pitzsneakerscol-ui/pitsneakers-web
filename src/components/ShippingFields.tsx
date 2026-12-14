@@ -9,7 +9,7 @@ export default function ShippingFields({ idPrefix, defaults = EMPTY_SHIPPING }: 
   return (
     <fieldset className="space-y-3 rounded-xl border border-line p-3.5">
       <legend className="px-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">Dirección de entrega</legend>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
           <label htmlFor={`${idPrefix}-dep`} className={labelCls}>Departamento</label>
           <select id={`${idPrefix}-dep`} name="department" required defaultValue={d.department} autoComplete="address-level1" className={inputCls}>
@@ -28,7 +28,7 @@ export default function ShippingFields({ idPrefix, defaults = EMPTY_SHIPPING }: 
         <label htmlFor={`${idPrefix}-addr`} className={labelCls}>Dirección</label>
         <input id={`${idPrefix}-addr`} name="address" required defaultValue={d.address} autoComplete="address-line1" maxLength={120} placeholder="Ej. Calle 45 # 12-30" className={inputCls} />
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
           <label htmlFor={`${idPrefix}-comp`} className={labelCls}>Barrio, apto o torre (opcional)</label>
           <input id={`${idPrefix}-comp`} name="complement" defaultValue={d.complement} autoComplete="address-line2" maxLength={80} placeholder="Ej. Barrio Laureles, Apto 301" className={inputCls} />

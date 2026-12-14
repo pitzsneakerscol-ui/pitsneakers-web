@@ -20,7 +20,7 @@ export function GameForm({ g }: { g: { id?: number; title: string; starts: strin
         <label htmlFor="tg-title" className={labelCls}>Título</label>
         <input id="tg-title" name="title" defaultValue={g.title} maxLength={80} className={inputCls} />
       </div>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <div>
           <label htmlFor="tg-start" className={labelCls}>Empieza (hora de Colombia)</label>
           <input id="tg-start" name="starts" type="datetime-local" required defaultValue={g.starts} className={inputCls} />
@@ -73,7 +73,7 @@ export function LaunchNowForm() {
         <label htmlFor="ln-title" className={labelCls}>Título</label>
         <input id="ln-title" name="title" defaultValue="Trivia relámpago" maxLength={80} className={inputCls} />
       </div>
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div>
           <label htmlFor="ln-min" className={labelCls}>Empieza en (minutos)</label>
           <input id="ln-min" name="minutes" inputMode="numeric" defaultValue={5} className={inputCls} />
@@ -102,7 +102,7 @@ export function QuestionForm({ gameId }: { gameId: number }) {
         <label htmlFor="tq-text" className={labelCls}>Pregunta</label>
         <input id="tq-text" name="text" required maxLength={200} placeholder="¿En qué año salió el Air Jordan 1?" className={inputCls} />
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {(["a", "b", "c", "d"] as const).map((k, i) => (
           <div key={k} className="flex items-center gap-2">
             <input type="radio" name="correct" value={i} required aria-label={`La opción ${k.toUpperCase()} es la correcta`} className="h-4 w-4 accent-[var(--color-accent)]" />

@@ -88,7 +88,7 @@ export default async function ResellerDetail({ params }: { params: Promise<{ id:
         <p className="rounded-lg bg-accent/10 px-4 py-3 text-sm text-accent">Esta cuenta está suspendida: no puede ingresar a su panel.</p>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Kpi label="En stock" value={String(r.stockCount)} hint={`${formatPrice(r.invested)} invertidos`} />
         <Kpi label="Valor esperado" value={formatPrice(r.expectedValue)} />
         <Kpi label="Ganancia realizada" value={formatPrice(r.profit)} hint={`${r.soldCount} vendidos · ${formatPrice(r.revenue)}`} tone={r.profit >= 0 ? "good" : "bad"} />

@@ -136,7 +136,7 @@ export default function ReviewForm({ orderRef, defaultName, defaultProduct }: Pr
 
       <div>
         <label htmlFor="rv-photo" className={labelCls}>Foto de tu compra</label>
-        <input id="rv-photo" name="photo" type="file" accept="image/*" onChange={onPick} className="block w-full text-sm text-muted file:mr-3 file:rounded-full file:border-0 file:bg-ink file:px-4 file:py-2 file:text-xs file:font-semibold file:uppercase file:tracking-wide file:text-white" />
+        <input id="rv-photo" name="photo" type="file" accept="image/*" onChange={onPick} className="block w-full min-w-0 max-w-full text-sm text-muted file:mr-3 file:rounded-full file:border-0 file:bg-ink file:px-4 file:py-2 file:text-xs file:font-semibold file:uppercase file:tracking-wide file:text-white" />
         {preview && (
           // Vista previa local de la foto elegida: no pasa por el optimizador de imágenes.
           // eslint-disable-next-line @next/next/no-img-element

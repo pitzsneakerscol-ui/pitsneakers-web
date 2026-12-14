@@ -8,7 +8,7 @@ export default function ContactImportForm() {
   const [state, action, pending] = useActionState(importContactsAction, undefined);
   return (
     <form onSubmit={submitWith(action)} className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <label className={labelCls} htmlFor="ci-file">Archivo CSV</label>
           <input id="ci-file" name="file" type="file" accept=".csv,text/csv" className={inputCls} />

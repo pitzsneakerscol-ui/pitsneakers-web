@@ -51,7 +51,7 @@ export default async function AvisosPage({ searchParams }: { searchParams: Promi
           <label className={labelCls} htmlFor="body">Mensaje (máx. 160)</label>
           <input id="body" name="body" maxLength={160} required autoComplete="off" placeholder="Ej. Pocas tallas. Míralo antes de que se agote." className={inputCls} />
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label className={labelCls} htmlFor="url">Qué abre al tocarlo (opcional)</label>
             <input id="url" name="url" autoComplete="off" placeholder="/sneakers  ·  /subasta  ·  /trivia" className={inputCls} />

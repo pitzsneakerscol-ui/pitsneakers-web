@@ -40,7 +40,7 @@ export default async function ReactivacionPage({ searchParams }: { searchParams:
 
       <section className={`${cardCls} p-4 sm:p-6`}>
         <h2 className="font-display text-2xl tracking-wide">1. ¿A quién?</h2>
-        <form className="mt-3 grid gap-3 sm:grid-cols-[1fr_8rem_auto] sm:items-end" method="get">
+        <form className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-[1fr_8rem_auto] sm:items-end" method="get">
           <div>
             <label className={labelCls} htmlFor="s">Lista</label>
             <select id="s" name="s" defaultValue={segment} className={`${selectAutoCls} w-full`}>
@@ -58,7 +58,7 @@ export default async function ReactivacionPage({ searchParams }: { searchParams:
         <p className="mt-2 text-xs text-muted">{SEGMENTS[segment].help.replace("N", String(days))}</p>
 
         {preview && (
-          <div className="mt-4 grid gap-3 sm:grid-cols-4">
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-4">
             <div className="rounded-lg border border-line p-3">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">Les llegaría</p>
               <p className="font-display text-3xl text-accent">{preview.eligible.length}</p>
@@ -105,7 +105,7 @@ export default async function ReactivacionPage({ searchParams }: { searchParams:
       <section className={`${cardCls} p-4 sm:p-6`}>
         <h2 className="font-display text-2xl tracking-wide">3. Enviar</h2>
         {!configured && <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">WhatsApp todavía no está configurado en Vercel (falta WHATSAPP_TOKEN y WHATSAPP_PHONE_ID). No se puede enviar.</p>}
-        <form action={broadcastAction} className="mt-3 grid gap-3 sm:grid-cols-2">
+        <form action={broadcastAction} className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <input type="hidden" name="segmento" value={segment} />
           <input type="hidden" name="dias" value={days} />
           <div>

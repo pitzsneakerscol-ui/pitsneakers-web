@@ -65,7 +65,7 @@ export default function CampaignForm({ defaults, active, configured, extra = [] 
   );
 
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       <div className="min-w-0 space-y-6">
         <form onSubmit={submitWith(testAction)} className="space-y-4">
           {fields}
@@ -89,7 +89,7 @@ export default function CampaignForm({ defaults, active, configured, extra = [] 
           <h3 className="font-display text-xl tracking-wide">2. Enviar a los contactos</h3>
           <input type="hidden" name="subject" value={subject} />
           <input type="hidden" name="body" value={body} />
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className={labelCls} htmlFor="cm-campaign">Nombre de la campaña</label>
               <input id="cm-campaign" name="campaign" value={campaign} onChange={(e) => setCampaign(e.target.value)} maxLength={40} required className={inputCls} />

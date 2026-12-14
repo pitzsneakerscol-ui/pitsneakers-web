@@ -45,7 +45,7 @@ export default async function ContactosPage({ searchParams }: { searchParams: Pr
         )}
       </header>
 
-      <div className="grid gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
         <div className={`${cardCls} p-4`}>
           <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">Contactos</p>
           <p className="font-display text-4xl tracking-wide">{stats.total}</p>

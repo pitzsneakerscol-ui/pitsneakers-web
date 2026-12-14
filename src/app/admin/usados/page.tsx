@@ -67,7 +67,7 @@ export default async function UsedReviewPage({ searchParams }: { searchParams: P
           )}
         </div>
 
-        <div className="mt-4 grid gap-4 md:grid-cols-[1fr_200px]">
+        <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-[1fr_200px]">
           <div>
             <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">
               Fotos del vendedor ({r.photoIds.length}

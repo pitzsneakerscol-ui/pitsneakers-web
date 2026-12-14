@@ -39,7 +39,7 @@ export default async function AdminHome() {
 
       <section aria-labelledby="k-pagos">
         <h2 id="k-pagos" className="mb-3 text-xs font-semibold uppercase tracking-[0.25em] text-muted">Pagos</h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Kpi label="Pendiente de cobro" value={formatPrice(o.pendingAmount)} hint={`${o.pendingCount} pago${o.pendingCount === 1 ? "" : "s"}`} />
           <Kpi label="Vencido" value={formatPrice(o.overdueAmount)} hint={`${o.overdueCount} pago${o.overdueCount === 1 ? "" : "s"} pasados de fecha`} tone={o.overdueCount > 0 ? "bad" : undefined} />
           <Kpi label="Cobrado este mes" value={formatPrice(o.collectedMonth)} tone="good" />
@@ -49,7 +49,7 @@ export default async function AdminHome() {
 
       <section aria-labelledby="k-red">
         <h2 id="k-red" className="mb-3 text-xs font-semibold uppercase tracking-[0.25em] text-muted">Red de revendedores</h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Kpi label="Revendedores" value={String(o.resellers)} hint={`${o.activeResellers30d} activos en 30 días${o.suspended ? ` · ${o.suspended} suspendidos` : ""}`} />
           <Kpi label="Pares en stock" value={String(o.stockPairs)} hint={`${formatPrice(o.invested)} invertidos`} />
           <Kpi label="Valor esperado" value={formatPrice(o.expectedValue)} hint="si todo se vende al precio fijado" />
@@ -57,7 +57,7 @@ export default async function AdminHome() {
         </div>
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <section className={`${cardCls} p-5 sm:p-6`}>
           <div className="flex items-baseline justify-between">
             <h2 className="font-display text-2xl tracking-wide">Pagos vencidos</h2>

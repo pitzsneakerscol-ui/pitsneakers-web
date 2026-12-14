@@ -76,7 +76,7 @@ export default function ItemFields({
   }
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <input type="hidden" name="catalogSlug" value={slug} />
 
       <div className="sm:col-span-2">

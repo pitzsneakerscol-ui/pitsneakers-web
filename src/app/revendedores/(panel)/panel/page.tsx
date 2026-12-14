@@ -110,7 +110,7 @@ export default async function PanelPage() {
 
       <section aria-label="Inventario actual">
         <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-[0.25em] text-muted">Lo que tienes ahora</h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Kpi label="Capital invertido" value={formatPrice(s.invested)} hint={`${s.stockCount} en stock · ${s.reservedCount} reservados`} />
           <Kpi label="Valor esperado" value={formatPrice(s.expectedValue)} hint={s.unpricedCount ? `${s.unpricedCount} par(es) sin precio esperado` : "Si vendes todo al precio esperado"} />
           <Kpi label="Utilidad esperada" value={formatPrice(s.expectedProfit)} tone={s.expectedProfit >= 0 ? "good" : "bad"} hint={s.expectedMargin !== null ? `Margen ${formatPercent(s.expectedMargin)}` : undefined} />
@@ -120,7 +120,7 @@ export default async function PanelPage() {
 
       <section aria-label="Ventas">
         <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-[0.25em] text-muted">Lo que has vendido</h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Kpi label="Ganancia este mes" value={formatPrice(s.monthProfit)} tone={s.monthProfit >= 0 ? "good" : "bad"} hint={`${s.monthCount} venta(s) · ${formatPrice(s.monthRevenue)} facturado`} />
           <Kpi label="Ganancia total" value={formatPrice(s.profitAll)} tone={s.profitAll >= 0 ? "good" : "bad"} hint={`${formatPrice(s.revenueAll)} facturado`} />
           <Kpi label="Retorno (ROI)" value={s.roiAll === null ? "—" : formatPercent(s.roiAll)} hint="Utilidad sobre lo invertido en lo vendido" />
@@ -131,7 +131,7 @@ export default async function PanelPage() {
       {(s.stale.length > 0 || s.lossRisk.length > 0 || s.unpricedCount > 0) && (
         <section aria-label="Alertas" className={`${cardCls} border-accent/30 p-5 sm:p-6`}>
           <h2 className="font-display text-2xl tracking-wide">Atención</h2>
-          <div className="mt-4 grid gap-6 lg:grid-cols-3">
+          <div className="mt-4 grid grid-cols-1 gap-6 lg:grid-cols-3">
             {s.stale.length > 0 && (
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-accent">Estancados (+{STALE_DAYS} días)</p>
@@ -171,7 +171,7 @@ export default async function PanelPage() {
         </section>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <section className={`${cardCls} p-5 sm:p-6`}>
           <h2 className="font-display text-2xl tracking-wide">Ganancia por mes</h2>
           <p className="mb-5 mt-1 text-xs text-muted">Últimos 6 meses</p>

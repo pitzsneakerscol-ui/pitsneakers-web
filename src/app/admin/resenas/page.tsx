@@ -48,7 +48,7 @@ export default async function ResenasPage({ searchParams }: { searchParams: Prom
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className={`${cardCls} p-4`}>
           <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">Por revisar</p>
           <p className="font-display text-4xl tracking-wide text-accent">{pending}</p>

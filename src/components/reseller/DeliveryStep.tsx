@@ -94,7 +94,7 @@ function DeliveryForm({ item }: { item: Item }) {
     <form onSubmit={onSubmit} className="mt-3 space-y-3 rounded-xl border border-line bg-paper-raised p-4">
       <input type="hidden" name="itemId" value={item.id} />
       <p className="font-semibold">Cuando ya lo tengas entregado, avísanos aquí</p>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {label("dropoff", "Lo dejé en el punto de verificación")}
         {label("envio", "Lo envié por transportadora")}
       </div>

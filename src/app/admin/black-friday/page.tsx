@@ -38,7 +38,7 @@ export default async function BlackFridayAdminPage({ searchParams }: { searchPar
         </p>
       </header>
 
-      <section className="grid gap-3 sm:grid-cols-4">
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-4">
         {([
           ["Por revisar", count("pendiente")],
           ["Aprobados", count("aprobado")],
