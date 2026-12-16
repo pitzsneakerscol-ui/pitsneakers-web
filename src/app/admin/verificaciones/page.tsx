@@ -89,6 +89,11 @@ export default async function VerificacionesPage({ searchParams }: { searchParam
           {m === "1" ? "Al cliente le llegó el correo con las fotos." : m === "0" ? (just && !just.buyerEmail ? "Este pedido no tiene correo del cliente, así que no se le mandó el aviso." : "El correo al cliente no salió.") : "Ya se le había avisado antes al cliente."}
           {m !== "1" && justWa ? <> <a href={justWa} target="_blank" rel="noreferrer" className="underline">Avisarle por WhatsApp</a></> : null}
         </p>
+      ) : ok && v === "2" ? (
+        <p role="status" className="rounded-xl bg-emerald-100 px-4 py-3 text-sm font-semibold text-emerald-800">
+          Fotos guardadas en <span className="font-mono">{ok}</span>: el cliente ya las ve en la página de su pedido. No se le mandó otro correo.
+          {justWa ? <> <a href={justWa} target="_blank" rel="noreferrer" className="underline">Avisarle por WhatsApp</a></> : null}
+        </p>
       ) : ok ? (
         <p role="status" className="rounded-xl bg-emerald-100 px-4 py-3 text-sm font-semibold text-emerald-800">
           Fotos guardadas en <span className="font-mono">{ok}</span>. Sigue en la lista hasta que lo des por verificado.
@@ -218,9 +223,10 @@ export default async function VerificacionesPage({ searchParams }: { searchParam
             {ready.map((o) => {
               const mail = (mails.get(o.id) ?? []).filter((x) => x.kind === "verificado").pop();
               const wa = waNotice(o);
-              const n = (photos.get(o.id) ?? []).length;
+              const ids = photos.get(o.id) ?? [];
+              const n = ids.length;
               return (
-                <li key={o.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-sm">
+                <li key={o.id} id={o.reference} className="flex scroll-mt-24 flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-sm">
                   <div className="min-w-0 flex-1 basis-56">
                     <p className="font-semibold leading-snug">{parName(o)}</p>
                     <p className="text-xs text-muted">
@@ -235,6 +241,32 @@ export default async function VerificacionesPage({ searchParams }: { searchParam
                     <Link href={`/pedido/${o.reference}`} target="_blank" className={btnGhost}>Ver lo que ve el cliente</Link>
                     <Link href={`/admin/pedidos?q=${o.reference}#${o.reference}`} className={btnGhost}>Despachar</Link>
                   </div>
+                  <details className={`basis-full rounded-lg border ${n === 0 ? "border-amber-400/70" : "border-line"}`}>
+                    <summary className={`cursor-pointer px-3 py-2 text-xs font-semibold uppercase tracking-wider ${n === 0 ? "" : "text-muted"}`}>
+                      {n === 0 ? "Quedó verificado sin fotos · agregar fotos" : n >= MAX_PHOTOS ? `Ver las ${n} fotos` : `Ver o agregar fotos (${n} de ${MAX_PHOTOS})`}
+                    </summary>
+                    <div className="space-y-3 border-t border-line p-3">
+                      {n > 0 ? (
+                        <ul className="flex flex-wrap gap-2" aria-label="Fotos ya guardadas">
+                          {ids.map((pid) => (
+                            <li key={pid} className="relative">
+                              <a href={`/admin/pedidos/foto/${pid}`} target="_blank" rel="noreferrer">
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img src={`/admin/pedidos/foto/${pid}`} alt="Foto guardada" loading="lazy" className="h-20 w-20 rounded-lg border border-line object-cover" />
+                              </a>
+                              <form action={removePhoto} className="absolute -right-1.5 -top-1.5">
+                                <input type="hidden" name="photo" value={pid} />
+                                <input type="hidden" name="ref" value={o.reference} />
+                                <input type="hidden" name="from" value="verificaciones" />
+                                <button type="submit" aria-label="Borrar foto" className="flex h-6 w-6 items-center justify-center rounded-full bg-ink text-xs font-bold text-white hover:bg-accent">×</button>
+                              </form>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
+                      <QuickVerifyForm key={`${o.id}:${n}`} orderId={o.id} room={MAX_PHOTOS - n} saved={n} buyerHasEmail={Boolean(o.buyerEmail)} verified />
+                    </div>
+                  </details>
                 </li>
               );
             })}

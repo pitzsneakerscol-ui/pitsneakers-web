@@ -148,7 +148,7 @@ export async function verifyOrder(fd: FormData): Promise<void> {
 
   revalidatePath("/admin", "layout");
   revalidatePath(`/pedido/${o.reference}`);
-  if (quick) redirect(`/admin/verificaciones?ok=${encodeURIComponent(o.reference)}&v=${mode === "ok" ? "1" : "0"}${emailed ? `&m=${emailed}` : ""}${autoGuide}`);
+  if (quick) redirect(`/admin/verificaciones?ok=${encodeURIComponent(o.reference)}&v=${mode === "ok" ? "1" : isVerified(o.verifChecks) ? "2" : "0"}${emailed ? `&m=${emailed}` : ""}${autoGuide}`);
   redirect(`/admin/pedidos?ok=${encodeURIComponent(o.reference)}&g=3${emailed ? `&m=${emailed}` : ""}${autoGuide}#${o.reference}`);
 }
 

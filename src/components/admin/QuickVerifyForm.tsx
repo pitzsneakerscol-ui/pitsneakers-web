@@ -17,8 +17,9 @@ interface Picked {
 /**
  * Verificación rápida de un pedido: se toman o eligen las fotos (se van sumando), y un botón lo da por verificado y le avisa
  * al cliente. Los seis puntos quedan marcados; se desmarca solo lo que no aplique.
+ * Con `verified` el par ya está verificado: solo se le agregan fotos (el cliente las ve en su pedido; no sale otro correo).
  */
-export default function QuickVerifyForm({ orderId, room, saved, buyerHasEmail }: { orderId: number; room: number; saved: number; buyerHasEmail: boolean }) {
+export default function QuickVerifyForm({ orderId, room, saved, buyerHasEmail, verified = false }: { orderId: number; room: number; saved: number; buyerHasEmail: boolean; verified?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
   const [picked, setPicked] = useState<Picked[]>([]);
   const [checks, setChecks] = useState<VerifKey[]>(VERIF_CHECKS.map((c) => c.key));
@@ -73,7 +74,8 @@ export default function QuickVerifyForm({ orderId, room, saved, buyerHasEmail }:
     fd.set("from", "verificaciones");
     fd.set("mode", mode);
     fd.set("notify", "on");
-    fd.set("notifySeller", "on");
+    // A un par ya verificado solo se le suman fotos: al revendedor ya se le avisó el resultado.
+    if (!verified) fd.set("notifySeller", "on");
     checks.forEach((k) => fd.append("check", k));
     picked.forEach((p) => fd.append("photos", p.file));
     start(() => verifyOrder(fd));
@@ -105,6 +107,15 @@ export default function QuickVerifyForm({ orderId, room, saved, buyerHasEmail }:
       </label>
       {info ? <p role="status" className="text-xs text-muted">{info}</p> : null}
 
+      {verified ? (
+        <>
+          <button type="button" disabled={pending || busy || picked.length === 0} onClick={() => send("fotos")} className={`${btnAccent} min-h-12 w-full`}>
+            {pending ? "Subiendo…" : picked.length > 1 ? `Guardar ${picked.length} fotos` : "Guardar foto"}
+          </button>
+          <p className="text-xs text-muted">El cliente las ve en la página de su pedido. No se le manda otro correo: si quieres que las mire, avísale por WhatsApp.</p>
+        </>
+      ) : (
+        <>
       <details className="rounded-lg border border-line text-sm">
         <summary className="cursor-pointer px-3 py-2 text-xs font-semibold uppercase tracking-wider text-muted">
           {checks.length} de {VERIF_CHECKS.length} puntos marcados · cambiar
@@ -138,6 +149,8 @@ export default function QuickVerifyForm({ orderId, room, saved, buyerHasEmail }:
       ) : !buyerHasEmail ? (
         <p className="text-xs text-muted">Este pedido no tiene correo del cliente: al verificarlo te sale el botón para avisarle por WhatsApp.</p>
       ) : null}
+        </>
+      )}
     </div>
   );
 }
