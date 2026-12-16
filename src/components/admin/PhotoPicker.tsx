@@ -6,7 +6,7 @@ const MAX_SIDE = 1200;
 const MAX_BYTES = 600_000;
 
 /** Reduce una foto del celular (varios MB) a un JPG de ~100–200 KB, suficiente para verla con detalle. */
-async function shrink(file: File): Promise<File> {
+export async function shrink(file: File): Promise<File> {
   const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
   const scale = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
   const canvas = document.createElement("canvas");

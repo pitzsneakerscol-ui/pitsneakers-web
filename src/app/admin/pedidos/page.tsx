@@ -138,6 +138,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="font-display text-4xl tracking-wide sm:text-5xl">Pedidos web</h1>
           <div className="flex flex-wrap gap-2">
+            <Link href="/admin/verificaciones" className={btnGhost}>Verificar pares</Link>
             <a href="#buscar" className={btnGhost}>Buscar un pedido</a>
             <Link href="/admin/pedidos/nuevo" className={btnPrimary}>Crear pedido de WhatsApp o Instagram</Link>
           </div>

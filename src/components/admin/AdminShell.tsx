@@ -11,6 +11,7 @@ const MailIcon = svg(<><rect x="3" y="5.5" width="18" height="13" rx="2" /><path
 const GiftIcon = svg(<><rect x="3.5" y="8.5" width="17" height="4" rx="1" /><path d="M5 12.5v7h14v-7M12 8.5v11M12 8.5c-2.5 0-4.5-.8-4.5-2.5S10 4 12 8.5c2-4.5 4.5-3.2 4.5-1.5s-2 2.5-4.5 2.5Z" /></>);
 const GavelIcon = svg(<><path d="m13.5 4.5 6 6M10 8l6 6M6.5 11.5l6 6" /><path d="m9 6.5 3-3 6 6-3 3M4 20.5h9M5.5 13l-2 2 5.5 5.5 2-2" /></>);
 const PlayIcon = svg(<><circle cx="12" cy="12" r="8.5" /><path d="m10 8.5 5.5 3.5-5.5 3.5v-7Z" /></>);
+const ShieldIcon = svg(<><path d="M12 3.5 5 6v5.5c0 4.2 2.9 7.3 7 9 4.1-1.7 7-4.8 7-9V6l-7-2.5Z" /><path d="m9 12 2.2 2.2 3.8-4" /></>);
 const ReceiptIcon = svg(<><path d="M5 3.5h14v17l-2.3-1.6-2.3 1.6-2.4-1.6-2.4 1.6-2.3-1.6L5 20.5v-17Z" /><path d="M8.5 8.5h7M8.5 12h7" /></>);
 
 interface Item {
@@ -26,6 +27,7 @@ const MAIN: Item[] = [
   { href: "/admin/consultas", label: "Consultas", Icon: ChatIcon },
 ];
 const MORE: Item[] = [
+  { href: "/admin/verificaciones", label: "Verificaciones", Icon: ShieldIcon },
   { href: "/admin/precios", label: "Catálogo y precios", Icon: TagIcon },
   { href: "/admin/usados", label: "Pares usados", Icon: BoxIcon },
   { href: "/admin/catalogo", label: "Actualizar catálogo", Icon: BoxIcon },
@@ -57,6 +59,7 @@ const TITLES: Record<string, string> = {
   ofertas: "Ofertas",
   "ofertas-clientes": "Ofertas de clientes",
   pedidos: "Pedidos web",
+  verificaciones: "Verificaciones",
   semana: "Resumen semanal",
   pagos: "Pagos",
   compradores: "Compradores",
@@ -80,7 +83,7 @@ function Badge({ n }: { n: number }) {
 }
 
 /** Panel del dueño: mismo estilo oscuro del panel de revendedores (barra lateral en computador, barra de tareas en celular). */
-export default function AdminShell({ pending, reviewsPending = 0, usedPending = 0, todayCount = 0, children }: { pending: number; reviewsPending?: number; usedPending?: number; todayCount?: number; children: React.ReactNode }) {
+export default function AdminShell({ pending, reviewsPending = 0, usedPending = 0, todayCount = 0, verifPending = 0, children }: { pending: number; reviewsPending?: number; usedPending?: number; todayCount?: number; verifPending?: number; children: React.ReactNode }) {
   const pathname = usePathname();
   const [more, setMore] = useState(false);
   const active = (href: string) => (href === "/admin" ? pathname === "/admin" : pathname === href || pathname.startsWith(`${href}/`));
@@ -106,6 +109,7 @@ export default function AdminShell({ pending, reviewsPending = 0, usedPending = 
       {it.href === "/admin/consultas" && <Badge n={pending} />}
       {it.href === "/admin/resenas" && <Badge n={reviewsPending} />}
       {it.href === "/admin/usados" && <Badge n={usedPending} />}
+      {it.href === "/admin/verificaciones" && <Badge n={verifPending} />}
     </Link>
   );
 
@@ -145,6 +149,19 @@ export default function AdminShell({ pending, reviewsPending = 0, usedPending = 
           </Link>
           <p className="hidden font-display text-2xl tracking-wide lg:block">{title}</p>
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
+            <Link
+              href="/admin/verificaciones"
+              aria-label={verifPending > 0 ? `Pares por verificar: ${verifPending}` : "Verificaciones"}
+              aria-current={active("/admin/verificaciones") ? "page" : undefined}
+              className={`relative flex h-10 w-10 items-center justify-center rounded-full border transition hover:border-ink ${active("/admin/verificaciones") ? "border-accent text-accent" : "border-line"}`}
+            >
+              <ShieldIcon className="h-5 w-5" />
+              {verifPending > 0 && (
+                <span className="rsh-badge absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[11px] font-bold leading-none text-white">
+                  {verifPending > 9 ? "9+" : verifPending}
+                </span>
+              )}
+            </Link>
             <Link
               href="/admin/consultas"
               aria-label={pending > 0 ? `Consultas pendientes: ${pending}` : "Consultas"}

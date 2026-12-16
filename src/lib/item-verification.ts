@@ -83,3 +83,57 @@ export async function getVerificationPhoto(kind: "pedido" | "par", id: number): 
   if (!row || !data || row.owner == null) return null;
   return { ownerId: Number(row.owner), mime: String(row.mime), data };
 }
+
+/** Par de inventario con compra confirmada que todavía no tiene conclusión de la verificación (para la pantalla "Verificaciones"). */
+export interface ItemToVerify {
+  id: number;
+  userId: number;
+  par: string;
+  size: string;
+  seller: string;
+  droppedAt: number | null;
+  receivedAt: number | null;
+  v: SellerVerification | null;
+}
+
+/** Pares comprados a vendedores que siguen sin conclusión y sin pagar: primero los que ya se recibieron o el vendedor ya entregó. */
+export async function listItemsToVerify(): Promise<ItemToVerify[]> {
+  const db = await getDb();
+  const r = await db.execute(
+    `SELECT i.id AS id, i.user_id AS user_id, i.name AS name, i.brand AS brand, i.size AS size,
+            i.purchase_dropped_at AS dropped_at, i.purchase_received_at AS received_at,
+            i.verif_checks AS verif_checks, i.verif_seller_note AS verif_seller_note, i.verif_by AS verif_by, i.verif_at AS verif_at,
+            u.username AS username, u.display_name AS display_name
+     FROM items i JOIN users u ON u.id = i.user_id
+     WHERE i.purchase_confirmed_at IS NOT NULL AND i.purchase_paid_at IS NULL AND i.status != 'vendido'
+       AND COALESCE(i.verif_result, '') = '' AND u.role != 'admin'
+     ORDER BY (i.purchase_received_at IS NULL), (i.purchase_dropped_at IS NULL), i.purchase_confirmed_at
+     LIMIT 60`
+  );
+  const ids = r.rows.map((row) => Number(row.id));
+  const byItem = new Map<number, number[]>();
+  if (ids.length > 0) {
+    const p = await db.execute({ sql: `SELECT id, item_id FROM item_photos WHERE item_id IN (${ids.map(() => "?").join(",")}) ORDER BY id`, args: ids });
+    for (const row of p.rows) {
+      const k = Number(row.item_id);
+      byItem.set(k, [...(byItem.get(k) ?? []), Number(row.id)]);
+    }
+  }
+  return r.rows.map((row) => {
+    const id = Number(row.id);
+    const brand = String(row.brand ?? "");
+    const name = String(row.name);
+    const at = row.verif_at == null ? null : Number(row.verif_at);
+    const photoIds = byItem.get(id) ?? [];
+    return {
+      id,
+      userId: Number(row.user_id),
+      par: brand && !name.toLowerCase().startsWith(brand.toLowerCase()) ? `${brand} ${name}` : name,
+      size: String(row.size ?? ""),
+      seller: String(row.display_name || row.username || ""),
+      droppedAt: row.dropped_at == null ? null : Number(row.dropped_at),
+      receivedAt: row.received_at == null ? null : Number(row.received_at),
+      v: at !== null || photoIds.length > 0 ? { checks: parseChecks(String(row.verif_checks ?? "")), result: "", message: String(row.verif_seller_note ?? ""), by: String(row.verif_by ?? ""), at, photoIds } : null,
+    };
+  });
+}

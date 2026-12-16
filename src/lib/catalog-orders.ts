@@ -5,7 +5,7 @@ import { consumeCredit } from "@/lib/trivia";
 import { markOfferPaid } from "@/lib/buyer-offers";
 import { DIRECT_CARRIER, PICKUP_CARRIER, isFulfillment, type Fulfillment } from "@/lib/fulfillment-shared";
 import type { Delivery } from "@/lib/delivery-shared";
-import { MAX_PHOTOS, parseChecks, parseVerifResult, type VerifKey, type VerifResult } from "@/lib/verification-shared";
+import { MAX_PHOTOS, isVerified, parseChecks, parseVerifResult, type VerifKey, type VerifResult } from "@/lib/verification-shared";
 import { parsePayoutStatus, type PayoutStatus } from "@/lib/payout-shared";
 import { sellerBreakdown } from "@/lib/payout";
 import { sellerForProductId } from "@/lib/offer-seller";
@@ -337,6 +337,13 @@ export async function pendingPaidCount(): Promise<number> {
   const db = await getDb();
   const r = await db.execute("SELECT COUNT(*) AS n FROM catalog_orders WHERE status = 'pagado' AND fulfillment IN ('por_preparar','hacia_verificacion','preparando')");
   return Number(r.rows[0].n);
+}
+
+/** Pedidos pagados que todavía no salen y aún no tienen la verificación completa (los que esperan en "Verificaciones"). */
+export async function pendingVerificationCount(): Promise<number> {
+  const db = await getDb();
+  const r = await db.execute("SELECT verif_checks FROM catalog_orders WHERE status = 'pagado' AND fulfillment IN ('por_preparar','hacia_verificacion','preparando')");
+  return r.rows.filter((row) => !isVerified(parseChecks(String(row.verif_checks ?? "")))).length;
 }
 
 const STATUS_MAP: Record<string, OrderStatus> = { APPROVED: "pagado", DECLINED: "rechazado", VOIDED: "anulado", ERROR: "error", PENDING: "pendiente" };

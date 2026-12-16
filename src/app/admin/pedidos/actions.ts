@@ -87,6 +87,11 @@ async function buyGuide(o: CatalogOrder, postalRaw: string): Promise<string | nu
  */
 export async function verifyOrder(fd: FormData): Promise<void> {
   const admin = await requireAdmin();
+  // Pantalla "Verificaciones": solo fotos y un botón. "ok" = darlo por verificado; "fotos" = guardar fotos y seguir revisando.
+  // Lo que esa pantalla no muestra (notas, conclusión para el revendedor) se conserva como estaba.
+  const quick = fd.get("from") === "verificaciones";
+  const mode = !quick ? "" : fd.get("mode") === "fotos" ? "fotos" : "ok";
+  const back = (e: string): never => redirect(`${quick ? "/admin/verificaciones" : "/admin/pedidos"}?e=${encodeURIComponent(e)}`);
   const order = await getOrderById(Number(fd.get("id")));
   if (!order) back("No encontré ese pedido.");
   const o = order!;
@@ -101,10 +106,20 @@ export async function verifyOrder(fd: FormData): Promise<void> {
     }
   }
 
-  const checks = parseChecks(fd.getAll("check").map(String).join(","));
-  const result = parseVerifResult(fd.get("result"));
-  await saveVerification(o.id, { checks, by: admin.displayName || admin.username, note: text(fd, "note"), result, sellerNote: text(fd, "sellerNote") });
+  const checks = mode === "fotos" ? o.verifChecks : parseChecks(fd.getAll("check").map(String).join(","));
+  if (mode === "fotos" && files.length === 0) back("Elige al menos una foto para guardar.");
+  if (mode === "ok") {
+    if (!isVerified(checks)) back(`Para dar por verificado ${o.reference} tienen que quedar marcados autenticidad, estado y talla. Si el par tiene un problema, ábrelo en Pedidos.`);
+    if (files.length === 0 && (await orderPhotoIds(o.id)).length === 0) back(`Sube al menos una foto de ${o.reference} antes de darlo por verificado: es lo que ve el cliente.`);
+  }
+  const result = !quick ? parseVerifResult(fd.get("result")) : mode === "ok" && o.sellerId && o.verifResult === "" ? "ok" : o.verifResult;
+  await saveVerification(o.id, { checks, by: admin.displayName || admin.username, note: quick ? o.verifNote : text(fd, "note"), result, sellerNote: quick ? o.verifSellerNote : text(fd, "sellerNote") });
   for (const f of files) await addOrderPhoto(o.id, f.type, new Uint8Array(await f.arrayBuffer()));
+  // Si se verificó desde la pantalla rápida, el par ya está en el punto: el pedido pasa a "Verificando y empacando"
+  // (sin correo aparte de "recibido": el cliente recibe solo el de verificado).
+  if (mode === "ok" && (o.fulfillment === "por_preparar" || o.fulfillment === "hacia_verificacion")) {
+    await updateFulfillment(o.id, { step: "preparando", carrier: o.carrier, tracking: o.tracking, note: o.shipNote });
+  }
 
   // El revendedor dueño del par sigue la verificación en vivo: se le avisa para que vea las fotos y la conclusión.
   if (fd.get("notifySeller") === "on" && o.sellerId) {
@@ -131,8 +146,9 @@ export async function verifyOrder(fd: FormData): Promise<void> {
     autoGuide = why ? `&ae=${encodeURIComponent(why)}` : "&ag=1";
   }
 
-  revalidatePath("/admin/pedidos");
+  revalidatePath("/admin", "layout");
   revalidatePath(`/pedido/${o.reference}`);
+  if (quick) redirect(`/admin/verificaciones?ok=${encodeURIComponent(o.reference)}&v=${mode === "ok" ? "1" : "0"}${emailed ? `&m=${emailed}` : ""}${autoGuide}`);
   redirect(`/admin/pedidos?ok=${encodeURIComponent(o.reference)}&g=3${emailed ? `&m=${emailed}` : ""}${autoGuide}#${o.reference}`);
 }
 
@@ -141,8 +157,8 @@ export async function removePhoto(fd: FormData): Promise<void> {
   await requireAdmin();
   const id = Number(fd.get("photo"));
   if (Number.isInteger(id) && id > 0) await deleteOrderPhoto(id);
-  revalidatePath("/admin/pedidos");
-  redirect(`/admin/pedidos#${encodeURIComponent(text(fd, "ref"))}`);
+  revalidatePath("/admin", "layout");
+  redirect(`${fd.get("from") === "verificaciones" ? "/admin/verificaciones" : "/admin/pedidos"}#${encodeURIComponent(text(fd, "ref"))}`);
 }
 
 /**
