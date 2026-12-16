@@ -288,6 +288,14 @@ export function buyerVerifiedEmail(o: CatalogOrder, photoIds: number[] = []): { 
   ], photoIds);
 }
 
+/** Las fotos del par ya verificado, cuando el aviso de verificado salió sin ellas o se tomaron más después. */
+export function buyerPhotosEmail(o: CatalogOrder, photoIds: number[]): { subject: string; body: string } {
+  return stepEmail(o, `Las fotos de tu ${o.productName} 📸`, "Las fotos de ==tu par==", "aquí van las fotos que le tomamos a tu par en nuestra verificación.", [
+    "Autenticidad, estado y talla ya están revisados.",
+    "También las ves cuando quieras en la página de tu pedido, con el botón de abajo.",
+  ], photoIds);
+}
+
 /** Aviso de entrega y petición de reseña, justo cuando el cliente ya tiene el par. */
 export function buyerDeliveredEmail(o: CatalogOrder): { subject: string; body: string } {
   const wa = buildGeneralWhatsAppLink(`Hola! Sobre mi pedido ${o.reference} (${o.productName}): `);

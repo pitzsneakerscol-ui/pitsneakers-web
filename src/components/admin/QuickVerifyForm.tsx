@@ -68,12 +68,13 @@ export default function QuickVerifyForm({ orderId, room, saved, buyerHasEmail, v
     }
   }
 
-  function send(mode: "ok" | "fotos") {
+  function send(mode: "ok" | "fotos", resend = false) {
     const fd = new FormData();
     fd.set("id", String(orderId));
     fd.set("from", "verificaciones");
     fd.set("mode", mode);
     fd.set("notify", "on");
+    if (resend) fd.set("resend", "on");
     // A un par ya verificado solo se le suman fotos: al revendedor ya se le avisó el resultado.
     if (!verified) fd.set("notifySeller", "on");
     checks.forEach((k) => fd.append("check", k));
@@ -109,10 +110,21 @@ export default function QuickVerifyForm({ orderId, room, saved, buyerHasEmail, v
 
       {verified ? (
         <>
-          <button type="button" disabled={pending || busy || picked.length === 0} onClick={() => send("fotos")} className={`${btnAccent} min-h-12 w-full`}>
-            {pending ? "Subiendo…" : picked.length > 1 ? `Guardar ${picked.length} fotos` : "Guardar foto"}
-          </button>
-          <p className="text-xs text-muted">El cliente las ve en la página de su pedido. No se le manda otro correo: si quieres que las mire, avísale por WhatsApp.</p>
+          <div className="flex flex-wrap items-center gap-2">
+            {buyerHasEmail ? (
+              <button type="button" disabled={pending || busy || !hasPhoto} onClick={() => send("fotos", true)} className={`${btnAccent} min-h-12 flex-1 basis-56`}>
+                {pending ? "Enviando…" : picked.length > 0 ? "Guardar y enviárselas por correo" : "Enviarle las fotos por correo"}
+              </button>
+            ) : null}
+            <button type="button" disabled={pending || busy || picked.length === 0} onClick={() => send("fotos")} className={`${buyerHasEmail ? btnGhost : `${btnAccent} flex-1 basis-56`} min-h-12`}>
+              {buyerHasEmail ? "Solo guardar" : picked.length > 1 ? `Guardar ${picked.length} fotos` : "Guardar foto"}
+            </button>
+          </div>
+          <p className="text-xs text-muted">
+            {buyerHasEmail
+              ? "Por correo le llegan todas las fotos de este par, las nuevas y las ya guardadas. “Solo guardar” las deja en la página de su pedido sin avisarle."
+              : "Este pedido no tiene correo del cliente: las fotos quedan en la página de su pedido y le avisas por WhatsApp."}
+          </p>
         </>
       ) : (
         <>

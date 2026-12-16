@@ -10,7 +10,7 @@ import { createNotification } from "@/lib/notifications";
 import { verificationNotice } from "@/lib/verification-notice";
 import { CARRIER_LABEL, cancelGuide, createGuide, getGuide, isSkydropxConfigured } from "@/lib/skydropx";
 import { isFulfillment, type Fulfillment } from "@/lib/fulfillment-shared";
-import { buyerDeliveredEmail, buyerOnTheWayEmail, buyerReceivedEmail, buyerShippedEmail, buyerVerifiedEmail } from "@/lib/order-emails";
+import { buyerDeliveredEmail, buyerOnTheWayEmail, buyerPhotosEmail, buyerReceivedEmail, buyerShippedEmail, buyerVerifiedEmail } from "@/lib/order-emails";
 import { sendOrderEmail, type OrderMailKind } from "@/lib/order-mail-log";
 import { after } from "next/server";
 import { notifySellerPayout, pushOrderStep, type OrderPushStep } from "@/lib/push-events";
@@ -107,7 +107,10 @@ export async function verifyOrder(fd: FormData): Promise<void> {
   }
 
   const checks = mode === "fotos" ? o.verifChecks : parseChecks(fd.getAll("check").map(String).join(","));
-  if (mode === "fotos" && files.length === 0) back("Elige al menos una foto para guardar.");
+  // Par ya verificado: el dueño puede pedir que las fotos (las nuevas y las ya guardadas) le lleguen al cliente por correo.
+  const sendPhotos = mode === "fotos" && fd.get("resend") === "on" && isVerified(o.verifChecks);
+  if (sendPhotos && !o.buyerEmail) back(`${o.reference} no tiene correo del cliente: avísale por WhatsApp.`);
+  if (mode === "fotos" && files.length === 0 && !(sendPhotos && (await orderPhotoIds(o.id)).length > 0)) back(sendPhotos ? "Sube al menos una foto para enviársela al cliente." : "Elige al menos una foto para guardar.");
   if (mode === "ok") {
     if (!isVerified(checks)) back(`Para dar por verificado ${o.reference} tienen que quedar marcados autenticidad, estado y talla. Si el par tiene un problema, ábrelo en Pedidos.`);
     if (files.length === 0 && (await orderPhotoIds(o.id)).length === 0) back(`Sube al menos una foto de ${o.reference} antes de darlo por verificado: es lo que ve el cliente.`);
@@ -136,6 +139,12 @@ export async function verifyOrder(fd: FormData): Promise<void> {
     const sent = await sendOrderEmail(fresh, "verificado", mail);
     emailed = sent.ok ? "1" : "0";
     after(() => pushOrderStep(fresh, "verificado"));
+  }
+
+  if (sendPhotos) {
+    const fresh = (await getOrderById(o.id)) ?? o;
+    const sent = await sendOrderEmail(fresh, "verificado", buyerPhotosEmail(fresh, await orderPhotoIds(o.id)));
+    emailed = sent.ok ? "1" : "0";
   }
 
   // Al dar el par por verificado (solo la primera vez) se compra sola la guía si el cliente dejó su código postal.

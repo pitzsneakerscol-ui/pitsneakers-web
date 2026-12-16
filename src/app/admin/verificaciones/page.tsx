@@ -91,8 +91,8 @@ export default async function VerificacionesPage({ searchParams }: { searchParam
         </p>
       ) : ok && v === "2" ? (
         <p role="status" className="rounded-xl bg-emerald-100 px-4 py-3 text-sm font-semibold text-emerald-800">
-          Fotos guardadas en <span className="font-mono">{ok}</span>: el cliente ya las ve en la página de su pedido. No se le mandó otro correo.
-          {justWa ? <> <a href={justWa} target="_blank" rel="noreferrer" className="underline">Avisarle por WhatsApp</a></> : null}
+          {m === "1" ? <>Listo: las fotos de <span className="font-mono">{ok}</span> le llegaron al cliente por correo{just?.buyerEmail ? ` (${just.buyerEmail})` : ""}.</> : m === "0" ? <>Las fotos de <span className="font-mono">{ok}</span> quedaron guardadas, pero el correo no salió.</> : <>Fotos guardadas en <span className="font-mono">{ok}</span>: el cliente ya las ve en la página de su pedido. No se le mandó correo.</>}
+          {m !== "1" && justWa ? <> <a href={justWa} target="_blank" rel="noreferrer" className="underline">Avisarle por WhatsApp</a></> : null}
         </p>
       ) : ok ? (
         <p role="status" className="rounded-xl bg-emerald-100 px-4 py-3 text-sm font-semibold text-emerald-800">
@@ -233,7 +233,7 @@ export default async function VerificacionesPage({ searchParams }: { searchParam
                       {[sizeOf(o), o.buyerName].filter(Boolean).join(" · ")} · <span className="font-mono">{o.reference}</span> · {n} foto{n === 1 ? "" : "s"}{o.verifAt ? ` · ${ago(o.verifAt)}` : ""}
                     </p>
                     <p className={`mt-0.5 text-xs font-semibold ${mail?.ok ? "text-emerald-700" : "text-amber-700"}`}>
-                      {mail?.ok ? `✓ Correo de verificado enviado a ${mail.recipient}` : !o.buyerEmail ? "Pedido sin correo del cliente: avísale por WhatsApp" : mail ? "✕ El correo de verificado no salió: avísale por WhatsApp" : "Sin correo de verificado anotado"}
+                      {mail?.ok ? `✓ Correo de verificado enviado a ${mail.recipient}${n === 0 ? " (sin fotos)" : ""}` : !o.buyerEmail ? "Pedido sin correo del cliente: avísale por WhatsApp" : mail ? "✕ El correo de verificado no salió: avísale por WhatsApp" : "Sin correo de verificado anotado"}
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
