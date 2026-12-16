@@ -13,7 +13,7 @@ import { ago } from "@/lib/admin-shared";
 import { formatPrice } from "@/lib/format";
 import { isWompiConfigured, isWompiTest } from "@/lib/wompi";
 import { siteConfig } from "@/config/site";
-import { btnPrimary, cardCls, inputCls, selectAutoCls } from "@/components/reseller/ui";
+import { btnGhost, btnPrimary, cardCls, inputCls, selectAutoCls } from "@/components/reseller/ui";
 import { CARRIERS, FULFILLMENT_CLS, FULFILLMENT_LABEL, FULFILLMENT_STEPS, LATE_HOURS, isLate, isToShip } from "@/lib/fulfillment-shared";
 import { CARRIER_LABEL, getCredits, isSkydropxConfigured } from "@/lib/skydropx";
 import { cancelOrderGuide, copyShipping, deleteArchivedOrders, deleteOrder, deleteSelectedOrders, generateGuide, generateSelectedGuides, refreshGuide, removePhoto, saveFulfillment, savePayoutStatus, saveShipping, confirmSellerOrder, verifyOrder } from "./actions";
@@ -51,7 +51,10 @@ const owesSeller = (o: { status: OrderStatus; sellerId: number | null; payoutSta
 /** Un pedido pagado y entregado se archiva solo (si era de un revendedor, cuando ya se le pagó): sale de la lista principal y queda en el filtro "Archivados". */
 const isArchived = (o: { status: OrderStatus; fulfillment: string; sellerId: number | null; payoutStatus: string }) => o.status === "pagado" && o.fulfillment === "entregado" && !owesSeller(o);
 
-type SP = { f?: string; e?: string; ok?: string; m?: string; g?: string; s?: string; ag?: string; ae?: string; del?: string; ref?: string; nb?: string; gg?: string; gi?: string; ge?: string; gr?: string; cp?: string };
+/** Texto para comparar sin tildes ni mayúsculas. */
+const fold = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+type SP = { f?: string; e?: string; ok?: string; m?: string; g?: string; s?: string; ag?: string; ae?: string; del?: string; ref?: string; nb?: string; gg?: string; gi?: string; ge?: string; gr?: string; cp?: string; q?: string };
 
 // Comprar varias guías de una vez tarda más que una acción normal.
 export const maxDuration = 300;
@@ -63,7 +66,7 @@ async function skySaldo(): Promise<{ balance: number; currency: string } | null>
 }
 
 export default async function PedidosPage({ searchParams }: { searchParams: Promise<SP> }) {
-  const { f, e, ok, m, g, s, ag, ae, del, ref, nb, gg, gi, ge, gr, cp } = await searchParams;
+  const { f, e, ok, m, g, s, ag, ae, del, ref, nb, gg, gi, ge, gr, cp, q } = await searchParams;
   const sky = isSkydropxConfigured();
   // Pone al día el rastreo de los pedidos en camino sin hacer esperar la página (se ve al recargar).
   if (sky) after(() => syncTracking({ staleMs: 10 * 60_000, limit: 10 }).catch(() => undefined));
@@ -71,7 +74,19 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
   const filter = FILTERS.some(([k]) => k === f) ? (f as (typeof FILTERS)[number][0]) : "todos";
   await backfillSellers().catch(() => undefined);
   const all = await listOrders();
-  const rows = all.filter((o) => {
+  // Buscador: cada palabra tiene que estar en el pedido (par, talla, cliente, celular, ciudad, dirección, referencia, guía…).
+  const query = String(q ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
+  const words = fold(query).split(" ").filter(Boolean);
+  const allSellerNames = words.length > 0 ? await sellerNames([...new Set(all.map((o) => o.sellerId).filter((id): id is number => Boolean(id)))]) : new Map<number, string>();
+  const found = (o: (typeof all)[number]) => {
+    if (words.length === 0) return true;
+    const hay = fold([o.brand, o.productName, o.productId, o.size ? `talla ${o.size}` : "", o.condition, o.reference, o.buyerName, o.buyerEmail, o.buyerCity, o.shipDepartment, o.shipAddress, o.shipComplement, o.shipDocument, o.carrier, o.tracking, o.paymentMethod, o.sellerId ? allSellerNames.get(o.sellerId) ?? "" : ""].join(" · "));
+    const phone = o.buyerPhone.replace(/\D/g, "");
+    // Un número corto ("4", "9.5") tiene que estar como palabra completa: si no, "talla 6" saldría en cualquier referencia que tenga un 6.
+    const whole = new Set(hay.replace(/,/g, ".").split(/[^a-z0-9.]+/));
+    return words.every((w) => (/^\d+([.,]\d+)?$/.test(w) ? (w.length >= 4 ? hay.includes(w) || phone.includes(w) : whole.has(w.replace(",", "."))) : hay.includes(w)));
+  };
+  const rows = all.filter(found).filter((o) => {
     switch (filter) {
       case "por-despachar": return o.status === "pagado" && isToShip(o.fulfillment);
       case "despachado": return o.status === "pagado" && o.fulfillment === "despachado";
@@ -79,9 +94,16 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
       case "incidencia": return o.status === "pagado" && o.fulfillment === "incidencia";
       case "pendiente": return o.status === "pendiente";
       case "por-pagar": return owesSeller(o);
-      default: return !isArchived(o);
+      default: return words.length > 0 || !isArchived(o);
     }
   });
+  const filterHref = (k: string) => {
+    const p = new URLSearchParams();
+    if (k !== "todos") p.set("f", k);
+    if (query) p.set("q", query);
+    const qs = p.toString();
+    return qs ? `/admin/pedidos?${qs}` : "/admin/pedidos";
+  };
   // Pedidos de los que se pueden copiar los datos de envío a otro (mismo cliente que repite, o varios pares a una dirección).
   const shipSources = copySources(all).slice(0, 120);
   const archivedCount = all.filter(isArchived).length;
@@ -115,7 +137,10 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
       <header>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="font-display text-4xl tracking-wide sm:text-5xl">Pedidos web</h1>
-          <Link href="/admin/pedidos/nuevo" className={btnPrimary}>Crear pedido de WhatsApp o Instagram</Link>
+          <div className="flex flex-wrap gap-2">
+            <a href="#buscar" className={btnGhost}>Buscar un pedido</a>
+            <Link href="/admin/pedidos/nuevo" className={btnPrimary}>Crear pedido de WhatsApp o Instagram</Link>
+          </div>
         </div>
         <p className="mt-2 max-w-2xl text-sm text-muted">
           Compras que los clientes pagaron en la página con Wompi. Confirma el stock, devuelve el pago desde el panel de Wompi si ya no hay y lleva aquí el envío: al despachar con guía, el cliente recibe el correo y puede ver en qué va su pedido.
@@ -220,9 +245,26 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
         </section>
       ) : null}
 
+      <form id="buscar" action="/admin/pedidos#buscar" role="search" className={`${cardCls} scroll-mt-24 p-4 sm:p-5`}>
+        {filter !== "todos" ? <input type="hidden" name="f" value={filter} /> : null}
+        <label htmlFor="buscar-pedido" className="text-[11px] font-semibold uppercase tracking-wider text-muted">Buscar un pedido</label>
+        <div className="mt-1 flex flex-wrap gap-2">
+          <input id="buscar-pedido" name="q" type="search" defaultValue={query} enterKeyHint="search" autoComplete="off" maxLength={80} placeholder="Par, cliente, celular, ciudad o referencia" className={`${inputCls} min-w-0 flex-1 basis-56`} />
+          <button type="submit" className={btnPrimary}>Buscar</button>
+        </div>
+        {query ? (
+          <p className="mt-2 text-sm">
+            <strong>{rows.length}</strong> {rows.length === 1 ? "pedido" : "pedidos"} con “{query}”{filter === "todos" ? ", contando los archivados" : ` en “${FILTERS.find(([k]) => k === filter)?.[1]}”`}.{" "}
+            <Link href={filter === "todos" ? "/admin/pedidos" : `/admin/pedidos?f=${filter}`} className="font-semibold underline">Quitar la búsqueda</Link>
+          </p>
+        ) : (
+          <p className="mt-2 text-xs text-muted">Escribe una o varias palabras, sin importar tildes ni mayúsculas: “jordan 4”, “dunk talla 9”, el nombre o el celular del cliente, la ciudad, la referencia PITS o el número de guía.</p>
+        )}
+      </form>
+
       <nav aria-label="Filtrar" className="flex flex-wrap gap-2 text-xs font-semibold uppercase tracking-wide">
         {FILTERS.map(([k, label]) => (
-          <Link key={k} href={k === "todos" ? "/admin/pedidos" : `/admin/pedidos?f=${k}`} className={`rounded-full px-4 py-2 ${filter === k ? "bg-ink text-white" : "border border-line hover:border-ink"}`}>
+          <Link key={k} href={filterHref(k)} className={`rounded-full px-4 py-2 ${filter === k ? "bg-ink text-white" : "border border-line hover:border-ink"}`}>
             {label}{k === "archivados" ? ` (${archivedCount})` : ""}
           </Link>
         ))}
@@ -241,7 +283,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
       ) : null}
 
       {rows.length === 0 ? (
-        <div className={`${cardCls} px-6 py-14 text-center text-sm text-muted`}>{filter === "todos" ? (archivedCount > 0 ? "No hay pedidos activos. Los entregados están en “Archivados”." : "Sin pedidos todavía.") : filter === "archivados" ? "Aún no hay pedidos entregados." : "No hay pedidos en esta vista."}</div>
+        <div className={`${cardCls} px-6 py-14 text-center text-sm text-muted`}>{query ? `Ningún pedido tiene “${query}”${filter === "todos" ? "" : " en esta vista: prueba en “Todos”"}. Revisa cómo está escrito o prueba con menos palabras.` : filter === "todos" ? (archivedCount > 0 ? "No hay pedidos activos. Los entregados están en “Archivados”." : "Sin pedidos todavía.") : filter === "archivados" ? "Aún no hay pedidos entregados." : "No hay pedidos en esta vista."}</div>
       ) : (
         <>
         {/* La clave cambia cuando cambia la lista: así la cuenta de marcados arranca limpia después de eliminar. */}
