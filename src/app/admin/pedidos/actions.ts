@@ -184,6 +184,34 @@ export async function saveShipping(fd: FormData): Promise<void> {
 }
 
 /**
+ * Copia a un pedido de WhatsApp o Instagram los datos de envío de otro pedido: el mismo cliente que vuelve a comprar, o varios
+ * pares que van a la misma dirección. Copia el celular de quien recibe y la dirección completa; el cliente del pedido no cambia.
+ */
+export async function copyShipping(fd: FormData): Promise<void> {
+  await requireAdmin();
+  const order = await getOrderById(Number(fd.get("id")));
+  if (!order) back("No encontré ese pedido.");
+  const o = order!;
+  if (!manualChannel(o.paymentMethod)) back("La dirección solo se cambia aquí en los pedidos de WhatsApp o Instagram.");
+  if (o.skyShipmentId) back(`${o.reference} ya tiene una guía de Skydropx: cancélala primero para cambiar la dirección.`);
+
+  const source = await getOrderById(Number(fd.get("from")));
+  if (!source || source.id === o.id) back("Elige el pedido del que quieres copiar los datos de envío.");
+  const s = source!;
+  if (s.delivery === "recogida" || !s.shipAddress || !s.shipDepartment || !s.buyerCity) back(`${s.reference} no tiene una dirección de envío completa para copiar.`);
+
+  // El celular de quien recibe: el del pedido copiado; si ese no sirve, se deja el que ya tenía este pedido.
+  const phone = [s.buyerPhone, o.buyerPhone].map((p) => p.replace(/\D/g, "").replace(/^57(?=\d{10}$)/, "")).find((p) => /^3\d{9}$/.test(p));
+  if (!phone) back(`${s.reference} no tiene un celular válido de quien recibe. Escribe los datos a mano en “Agregar los datos de envío”.`);
+  const saved = await saveOrderShipping(o.id, { phone: phone!, department: s.shipDepartment, city: s.buyerCity, address: s.shipAddress, complement: s.shipComplement, document: s.shipDocument, notes: s.shipNotes, postal: s.shipPostal });
+  if (!saved) back("No se copiaron los datos de envío. Recarga la página e inténtalo de nuevo.");
+
+  revalidatePath("/admin/pedidos");
+  revalidatePath(`/pedido/${o.reference}`);
+  redirect(`/admin/pedidos?ok=${encodeURIComponent(o.reference)}&g=9&cp=${encodeURIComponent(s.reference)}#${o.reference}`);
+}
+
+/**
  * Compra de una vez las guías de los pedidos marcados en la lista que ya tienen todo (dirección, celular y código postal).
  * Van de a tres para no tardar de más; cada una se cotiza y se paga por separado, así que una que falle no frena a las otras.
  */

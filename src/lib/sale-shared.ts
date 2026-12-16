@@ -39,5 +39,46 @@ export interface SaleProduct {
 
 export type SaleState = { error?: string };
 
+/** Cliente y datos de envío de un pedido anterior, para copiarlos a otro pedido sin volver a escribirlos. */
+export interface SaleCopy {
+  ref: string;
+  name: string;
+  email: string;
+  phone: string;
+  department: string;
+  city: string;
+  address: string;
+  complement: string;
+  document: string;
+  notes: string;
+  postal: string;
+}
+
+const copyNorm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+
+/** Si dos pedidos son del mismo cliente: mismo celular o mismo nombre. */
+export function sameBuyer(a: { buyerName: string; buyerPhone: string }, b: { buyerName: string; buyerPhone: string }): boolean {
+  const pa = a.buyerPhone.replace(/\D/g, "").slice(-10);
+  const pb = b.buyerPhone.replace(/\D/g, "").slice(-10);
+  if (pa.length === 10 && pa === pb) return true;
+  const na = copyNorm(a.buyerName);
+  return na.length > 2 && na === copyNorm(b.buyerName);
+}
+
+/**
+ * Pedidos de los que se pueden copiar los datos de envío: con dirección completa y entrega a domicilio. Si el mismo cliente
+ * tiene varios pedidos a la misma dirección, queda solo el más reciente (la lista llega del más nuevo al más viejo).
+ */
+export function copySources<T extends { delivery: string; buyerName: string; buyerPhone: string; buyerCity: string; shipDepartment: string; shipAddress: string }>(orders: T[]): T[] {
+  const seen = new Set<string>();
+  return orders.filter((o) => {
+    if (o.delivery === "recogida" || !o.shipAddress || !o.shipDepartment || !o.buyerCity) return false;
+    const key = [copyNorm(o.buyerName), o.buyerPhone.replace(/\D/g, "").slice(-10), copyNorm(o.shipAddress), copyNorm(o.buyerCity)].join("|");
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 /** Cookie que recuerda que el visitante ya dejó su correo para entrar a Black Friday (un año). */
 export const BF_COOKIE = "pit_bf";

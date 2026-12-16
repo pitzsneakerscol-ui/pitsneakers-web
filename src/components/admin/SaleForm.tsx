@@ -3,7 +3,7 @@
 import { useActionState, useMemo, useRef, useState, useTransition } from "react";
 import { registerSale } from "@/app/admin/pedidos/nuevo/actions";
 import { flipModelPhoto, uploadModelPhoto } from "@/app/admin/catalogo/actions";
-import { MESSAGE_TYPES, SALE_CHANNELS, type SaleProduct, type SaleState } from "@/lib/sale-shared";
+import { MESSAGE_TYPES, SALE_CHANNELS, type SaleCopy, type SaleProduct, type SaleState } from "@/lib/sale-shared";
 import { CARRIERS, DIRECT_CARRIER } from "@/lib/fulfillment-shared";
 import { DEPARTMENTS } from "@/lib/shipping-shared";
 import { formatPrice } from "@/lib/format";
@@ -20,7 +20,26 @@ const tabCls = (on: boolean) =>
  * Pedido de una venta cerrada por WhatsApp o Instagram: el par (del catálogo, o uno que no está en la página con su foto),
  * el cliente, el canal y el paso en el que va. El pedido queda en la lista con el mismo proceso de los que se pagan en la web.
  */
-export default function SaleForm({ products }: { products: SaleProduct[] }) {
+/** Campos del formulario que se llenan al copiar un pedido anterior (el nombre del campo es el mismo en los dos lados). */
+const COPY_FIELDS = ["name", "email", "phone", "document", "department", "city", "address", "complement", "postal", "notes"] as const;
+
+export default function SaleForm({ products, previous = [], startRef = "" }: { products: SaleProduct[]; previous?: SaleCopy[]; startRef?: string }) {
+  // Pedido anterior del que se copian el cliente y el envío. Con el enlace "Crear otro pedido con estos datos" llega ya elegido.
+  const start = previous.find((p) => p.ref === startRef);
+  const formRef = useRef<HTMLFormElement>(null);
+  const [copiedRef, setCopiedRef] = useState(start?.ref ?? "");
+
+  function copyFrom(ref: string) {
+    setCopiedRef(ref);
+    const src = previous.find((p) => p.ref === ref);
+    const form = formRef.current;
+    if (!src || !form) return;
+    for (const k of COPY_FIELDS) {
+      const el = form.elements.namedItem(k);
+      if (el instanceof HTMLInputElement || el instanceof HTMLSelectElement) el.value = src[k];
+    }
+  }
+
   const [state, action, pending] = useActionState<SaleState, FormData>(registerSale, {});
   const [mode, setMode] = useState<"catalogo" | "nuevo">("catalogo");
   const [query, setQuery] = useState("");
@@ -92,7 +111,7 @@ export default function SaleForm({ products }: { products: SaleProduct[] }) {
   const priceNumber = Number(digits(price));
 
   return (
-    <form onSubmit={submitWith(action)} className="space-y-6">
+    <form ref={formRef} onSubmit={submitWith(action)} className="space-y-6">
       {state.error ? <p role="alert" className="rounded-xl bg-accent/10 px-4 py-3 text-sm font-semibold text-accent">{state.error}</p> : null}
 
       <section className={`${cardCls} space-y-4 p-4 sm:p-5`}>
@@ -236,6 +255,22 @@ export default function SaleForm({ products }: { products: SaleProduct[] }) {
 
       <section className={`${cardCls} space-y-4 p-4 sm:p-5`}>
         <h2 className="text-sm font-semibold uppercase tracking-wider">2 · El cliente y el paso del pedido</h2>
+        {previous.length > 0 ? (
+          <div className="rounded-lg border border-line bg-paper p-3">
+            <label className={labelCls} htmlFor="copy-from">¿Ya le habías enviado? Copia sus datos de otro pedido (opcional)</label>
+            <select id="copy-from" value={copiedRef} onChange={(e) => copyFrom(e.target.value)} className={`${selectAutoCls} w-full`}>
+              <option value="">— Escribirlos a mano —</option>
+              {previous.map((p) => (
+                <option key={p.ref} value={p.ref}>{[p.name, p.city, p.address].filter(Boolean).join(" · ")} ({p.ref})</option>
+              ))}
+            </select>
+            <p className="mt-1 text-[11px] text-muted">
+              {copiedRef
+                ? `Copié el nombre, el correo, el celular y la dirección de ${copiedRef}. Revísalos abajo y cambia lo que haga falta: el pedido nuevo es aparte y el otro no se toca.`
+                : "Llena solo el nombre, el correo, el celular y la dirección de entrega con los de ese pedido. El par, el precio y el paso los pones tú."}
+            </p>
+          </div>
+        ) : null}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label className={labelCls} htmlFor="channel">¿Por dónde fue la venta?</label>
@@ -243,10 +278,10 @@ export default function SaleForm({ products }: { products: SaleProduct[] }) {
               {SALE_CHANNELS.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           </div>
-          <div><label className={labelCls} htmlFor="name">Nombre del cliente</label><input id="name" name="name" autoComplete="off" className={inputCls} required /></div>
+          <div><label className={labelCls} htmlFor="name">Nombre del cliente</label><input id="name" name="name" defaultValue={start?.name ?? ""} autoComplete="off" className={inputCls} required /></div>
           <div className="sm:col-span-2">
             <label className={labelCls} htmlFor="email">Correo (opcional)</label>
-            <input id="email" name="email" type="email" autoComplete="off" className={inputCls} />
+            <input id="email" name="email" type="email" defaultValue={start?.email ?? ""} autoComplete="off" className={inputCls} />
             <p className="mt-1 text-[11px] text-muted">Con correo, le llega el aviso del paso que elijas y los siguientes. Sin correo, el pedido se crea igual y le pasas el enlace de seguimiento por el chat.</p>
           </div>
           <div className="sm:col-span-2">
@@ -282,24 +317,24 @@ export default function SaleForm({ products }: { products: SaleProduct[] }) {
         <h2 className="text-sm font-semibold uppercase tracking-wider">3 · Datos de envío</h2>
         <p className="text-xs text-muted">Déjalos de una vez y el pedido queda listo para la guía: en la lista te sale el botón <strong>Generar guía</strong> de Skydropx y la compras cuando quieras, sin volver a escribir nada. Si todavía no los tienes, déjalos vacíos: el pedido se crea igual y los agregas después desde la lista.</p>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div><label className={labelCls} htmlFor="phone">Celular de quien recibe</label><input id="phone" name="phone" inputMode="tel" autoComplete="off" placeholder="3001234567" className={inputCls} /></div>
-          <div><label className={labelCls} htmlFor="document">Cédula (opcional)</label><input id="document" name="document" inputMode="numeric" autoComplete="off" maxLength={14} className={inputCls} /></div>
+          <div><label className={labelCls} htmlFor="phone">Celular de quien recibe</label><input id="phone" name="phone" defaultValue={start?.phone ?? ""} inputMode="tel" autoComplete="off" placeholder="3001234567" className={inputCls} /></div>
+          <div><label className={labelCls} htmlFor="document">Cédula (opcional)</label><input id="document" name="document" defaultValue={start?.document ?? ""} inputMode="numeric" autoComplete="off" maxLength={14} className={inputCls} /></div>
           <div>
             <label className={labelCls} htmlFor="department">Departamento</label>
-            <select id="department" name="department" defaultValue="" className={`${selectAutoCls} w-full`}>
+            <select id="department" name="department" defaultValue={start?.department ?? ""} className={`${selectAutoCls} w-full`}>
               <option value="">—</option>
               {DEPARTMENTS.map((d) => <option key={d} value={d}>{d}</option>)}
             </select>
           </div>
-          <div><label className={labelCls} htmlFor="city">Ciudad o municipio</label><input id="city" name="city" autoComplete="off" maxLength={60} className={inputCls} /></div>
-          <div className="sm:col-span-2"><label className={labelCls} htmlFor="address">Dirección</label><input id="address" name="address" autoComplete="off" maxLength={120} placeholder="Calle 10 # 20-30" className={inputCls} /></div>
-          <div><label className={labelCls} htmlFor="complement">Barrio, apto o torre (opcional)</label><input id="complement" name="complement" autoComplete="off" maxLength={80} className={inputCls} /></div>
+          <div><label className={labelCls} htmlFor="city">Ciudad o municipio</label><input id="city" name="city" defaultValue={start?.city ?? ""} autoComplete="off" maxLength={60} className={inputCls} /></div>
+          <div className="sm:col-span-2"><label className={labelCls} htmlFor="address">Dirección</label><input id="address" name="address" defaultValue={start?.address ?? ""} autoComplete="off" maxLength={120} placeholder="Calle 10 # 20-30" className={inputCls} /></div>
+          <div><label className={labelCls} htmlFor="complement">Barrio, apto o torre (opcional)</label><input id="complement" name="complement" defaultValue={start?.complement ?? ""} autoComplete="off" maxLength={80} className={inputCls} /></div>
           <div>
             <label className={labelCls} htmlFor="postal">Código postal (opcional)</label>
-            <input id="postal" name="postal" inputMode="numeric" autoComplete="off" maxLength={6} placeholder="6 números" className={inputCls} />
+            <input id="postal" name="postal" defaultValue={start?.postal ?? ""} inputMode="numeric" autoComplete="off" maxLength={6} placeholder="6 números" className={inputCls} />
             <p className="mt-1 text-[11px] text-muted">Si lo dejas vacío, te lo pide al generar la guía.</p>
           </div>
-          <div className="sm:col-span-2"><label className={labelCls} htmlFor="notes">Indicaciones de entrega (opcional)</label><input id="notes" name="notes" autoComplete="off" maxLength={200} placeholder="Ej. Portería, recibe la mamá, horario de oficina" className={inputCls} /></div>
+          <div className="sm:col-span-2"><label className={labelCls} htmlFor="notes">Indicaciones de entrega (opcional)</label><input id="notes" name="notes" defaultValue={start?.notes ?? ""} autoComplete="off" maxLength={200} placeholder="Ej. Portería, recibe la mamá, horario de oficina" className={inputCls} /></div>
         </div>
       </section>
 

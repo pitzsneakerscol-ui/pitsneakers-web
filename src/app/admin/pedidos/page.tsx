@@ -16,14 +16,14 @@ import { siteConfig } from "@/config/site";
 import { btnPrimary, cardCls, inputCls, selectAutoCls } from "@/components/reseller/ui";
 import { CARRIERS, FULFILLMENT_CLS, FULFILLMENT_LABEL, FULFILLMENT_STEPS, LATE_HOURS, isLate, isToShip } from "@/lib/fulfillment-shared";
 import { CARRIER_LABEL, getCredits, isSkydropxConfigured } from "@/lib/skydropx";
-import { cancelOrderGuide, deleteArchivedOrders, deleteOrder, deleteSelectedOrders, generateGuide, generateSelectedGuides, refreshGuide, removePhoto, saveFulfillment, savePayoutStatus, saveShipping, confirmSellerOrder, verifyOrder } from "./actions";
+import { cancelOrderGuide, copyShipping, deleteArchivedOrders, deleteOrder, deleteSelectedOrders, generateGuide, generateSelectedGuides, refreshGuide, removePhoto, saveFulfillment, savePayoutStatus, saveShipping, confirmSellerOrder, verifyOrder } from "./actions";
 import ShippingFields from "@/components/ShippingFields";
 import OrderBulkBar from "@/components/admin/OrderBulkBar";
 import { guideBlock } from "@/lib/order-guide-shared";
 import PhotoPicker from "@/components/admin/PhotoPicker";
 import { MAX_PHOTOS, REQUIRED_CHECKS, VERIF_CHECKS, VERIF_RESULTS, isVerified } from "@/lib/verification-shared";
 import { sourceKey, sourceLabel } from "@/lib/attribution-shared";
-import { manualChannel } from "@/lib/sale-shared";
+import { copySources, manualChannel, sameBuyer } from "@/lib/sale-shared";
 
 export const metadata: Metadata = { title: "Pedidos web" };
 
@@ -51,7 +51,7 @@ const owesSeller = (o: { status: OrderStatus; sellerId: number | null; payoutSta
 /** Un pedido pagado y entregado se archiva solo (si era de un revendedor, cuando ya se le pagó): sale de la lista principal y queda en el filtro "Archivados". */
 const isArchived = (o: { status: OrderStatus; fulfillment: string; sellerId: number | null; payoutStatus: string }) => o.status === "pagado" && o.fulfillment === "entregado" && !owesSeller(o);
 
-type SP = { f?: string; e?: string; ok?: string; m?: string; g?: string; s?: string; ag?: string; ae?: string; del?: string; ref?: string; nb?: string; gg?: string; gi?: string; ge?: string; gr?: string };
+type SP = { f?: string; e?: string; ok?: string; m?: string; g?: string; s?: string; ag?: string; ae?: string; del?: string; ref?: string; nb?: string; gg?: string; gi?: string; ge?: string; gr?: string; cp?: string };
 
 // Comprar varias guías de una vez tarda más que una acción normal.
 export const maxDuration = 300;
@@ -63,7 +63,7 @@ async function skySaldo(): Promise<{ balance: number; currency: string } | null>
 }
 
 export default async function PedidosPage({ searchParams }: { searchParams: Promise<SP> }) {
-  const { f, e, ok, m, g, s, ag, ae, del, ref, nb, gg, gi, ge, gr } = await searchParams;
+  const { f, e, ok, m, g, s, ag, ae, del, ref, nb, gg, gi, ge, gr, cp } = await searchParams;
   const sky = isSkydropxConfigured();
   // Pone al día el rastreo de los pedidos en camino sin hacer esperar la página (se ve al recargar).
   if (sky) after(() => syncTracking({ staleMs: 10 * 60_000, limit: 10 }).catch(() => undefined));
@@ -82,6 +82,8 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
       default: return !isArchived(o);
     }
   });
+  // Pedidos de los que se pueden copiar los datos de envío a otro (mismo cliente que repite, o varios pares a una dirección).
+  const shipSources = copySources(all).slice(0, 120);
   const archivedCount = all.filter(isArchived).length;
   const owed = all.filter(owesSeller);
   const owedTotal = owed.reduce((sum, o) => sum + o.payoutAmount, 0);
@@ -143,7 +145,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
       ) : null}
       {ok ? (
         <p role="status" className="rounded-xl bg-emerald-100 px-4 py-3 text-sm font-semibold text-emerald-800">
-          Pedido <span className="font-mono">{ok}</span> {g === "1" ? "con guía generada: descarga la etiqueta, pégala al paquete y luego márcalo como despachado." : g === "2" ? "con la guía actualizada." : g === "3" ? "con la verificación guardada." : g === "4" ? "creado. Ya aparece abajo: los siguientes pasos y avisos los manejas desde ahí." : g === "9" ? "con los datos de envío guardados. Si ya tienes el código postal, abajo te sale el botón para generar la guía." : g === "8" ? "con la guía cancelada en Skydropx: ya puedes generarla de nuevo." : g === "5" ? "entregado: se archivó solo. Lo encuentras en “Archivados”." : g === "6" ? "con el pago al revendedor actualizado." : g === "7" ? "confirmado al revendedor: le llegó el aviso al panel y al celular con la dirección del punto de verificación." : "actualizado."}
+          Pedido <span className="font-mono">{ok}</span> {g === "1" ? "con guía generada: descarga la etiqueta, pégala al paquete y luego márcalo como despachado." : g === "2" ? "con la guía actualizada." : g === "3" ? "con la verificación guardada." : g === "4" ? "creado. Ya aparece abajo: los siguientes pasos y avisos los manejas desde ahí." : g === "9" && cp ? `con los datos de envío copiados de ${cp}. Revísalos en el pedido; si ya tiene el código postal, abajo te sale el botón para generar la guía.` : g === "9" ? "con los datos de envío guardados. Si ya tienes el código postal, abajo te sale el botón para generar la guía." : g === "8" ? "con la guía cancelada en Skydropx: ya puedes generarla de nuevo." : g === "5" ? "entregado: se archivó solo. Lo encuentras en “Archivados”." : g === "6" ? "con el pago al revendedor actualizado." : g === "7" ? "confirmado al revendedor: le llegó el aviso al panel y al celular con la dirección del punto de verificación." : "actualizado."}
           {s === "1" ? (m === "1" ? " También le mandamos el correo." : " No se pudo mandar el correo (sin correo registrado o sin configurar): el aviso del panel sí le llegó.") : m === "1" ? " Le avisamos al cliente por correo." : m === "0" ? " No se pudo enviar el correo al cliente: avísale por WhatsApp." : m === "sin" ? " Quedó sin correo del cliente: no se le mandó aviso. Pásale el enlace de seguimiento por el chat." : ""}
         </p>
       ) : null}
@@ -301,6 +303,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                     {shippingLine({ department: o.shipDepartment, city: o.buyerCity, address: o.shipAddress, complement: o.shipComplement })}
                     {o.shipDocument ? <span className="text-muted"> · CC {o.shipDocument}</span> : null}
                     {o.shipNotes ? <span className="block text-xs text-muted">Indicaciones: {o.shipNotes}</span> : null}
+                    <Link href={`/admin/pedidos/nuevo?de=${o.reference}`} className="mt-1 block text-xs font-semibold underline">Crear otro pedido con estos datos de envío</Link>
                   </p>
                 ) : null}
 
@@ -310,6 +313,32 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                     <summary className={`cursor-pointer px-3 py-2 text-xs font-semibold uppercase tracking-wider ${o.shipAddress ? "text-muted" : ""}`}>
                       {o.shipAddress ? "Cambiar los datos de envío" : "Agregar los datos de envío (para generar la guía)"}
                     </summary>
+                    {(() => {
+                      // Primero los pedidos del mismo cliente (mismo celular o nombre); no se ofrece la dirección que ya tiene.
+                      const options = shipSources
+                        .filter((x) => x.id !== o.id && !(x.shipAddress === o.shipAddress && x.buyerCity === o.buyerCity && x.shipDepartment === o.shipDepartment))
+                        .map((x) => ({ x, same: sameBuyer(x, o) }))
+                        .sort((a, b) => Number(b.same) - Number(a.same));
+                      if (options.length === 0) return null;
+                      return (
+                        <form action={copyShipping} className="space-y-2 border-t border-line bg-paper p-3">
+                          <input type="hidden" name="id" value={o.id} />
+                          <label className="block text-[11px] font-semibold uppercase tracking-wider text-muted">
+                            Copiar los datos de envío de otro pedido
+                            <select name="from" required defaultValue={options[0].same ? options[0].x.id : ""} className={`${inputCls} mt-1 block w-full normal-case tracking-normal`}>
+                              <option value="" disabled>Elige el pedido…</option>
+                              {options.map(({ x, same }) => (
+                                <option key={x.id} value={x.id}>{same ? "Mismo cliente · " : ""}{[x.buyerName, x.buyerCity, x.shipAddress].filter(Boolean).join(" · ")} ({x.reference})</option>
+                              ))}
+                            </select>
+                          </label>
+                          <div className="flex flex-wrap items-center gap-3">
+                            <button type="submit" className={btnPrimary}>Copiar datos de envío</button>
+                            <p className="text-xs text-muted">Trae el celular de quien recibe, la dirección, la cédula, el código postal y las indicaciones{o.shipAddress ? ", y reemplaza los que tiene este pedido" : ""}. El otro pedido no se toca y no se le avisa nada al cliente.</p>
+                          </div>
+                        </form>
+                      );
+                    })()}
                     <form action={saveShipping} className="space-y-3 border-t border-line p-3">
                       <input type="hidden" name="id" value={o.id} />
                       <label className="block text-[11px] font-semibold uppercase tracking-wider text-muted">
