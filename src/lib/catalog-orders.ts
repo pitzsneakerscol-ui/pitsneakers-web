@@ -403,6 +403,13 @@ export async function saveOrderShipping(
   return r.rowsAffected > 0;
 }
 
+/** Guarda el correo del cliente en un pedido (ventas creadas a mano sin correo, o un correo mal escrito). */
+export async function saveOrderEmail(id: number, email: string): Promise<boolean> {
+  const db = await getDb();
+  const r = await db.execute({ sql: "UPDATE catalog_orders SET buyer_email = ? WHERE id = ?", args: [email, id] });
+  return r.rowsAffected > 0;
+}
+
 /** Marca que ya se mandaron los correos de un pedido pagado (evita duplicados si Wompi repite el evento). */
 export async function markEmailed(orderId: number): Promise<boolean> {
   const db = await getDb();

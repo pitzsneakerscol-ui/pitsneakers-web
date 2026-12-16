@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import type { CatalogOrder } from "@/lib/catalog-orders";
-import { addOrderPhoto, claimGuide, clearGuide, deleteOrderPhoto, deleteOrders, getOrderById, listOrders, orderPhotoIds, photoRoom, releaseGuide, saveGuide, saveOrderShipping, markSellerConfirmed, saveVerification, setPayoutStatus, updateFulfillment } from "@/lib/catalog-orders";
+import { addOrderPhoto, claimGuide, clearGuide, deleteOrderPhoto, deleteOrders, getOrderById, listOrders, orderPhotoIds, photoRoom, releaseGuide, saveGuide, saveOrderEmail, saveOrderShipping, markSellerConfirmed, saveVerification, setPayoutStatus, updateFulfillment } from "@/lib/catalog-orders";
 import { MAX_PHOTO_BYTES, isVerified, parseChecks, parseVerifResult } from "@/lib/verification-shared";
 import { createNotification } from "@/lib/notifications";
 import { verificationNotice } from "@/lib/verification-notice";
@@ -18,6 +18,7 @@ import { isPayoutStatus, type PayoutStatus } from "@/lib/payout-shared";
 import { confirmOrderToSeller } from "@/lib/seller-confirm";
 import { manualChannel } from "@/lib/sale-shared";
 import { parseShipping } from "@/lib/shipping-shared";
+import { isEmail } from "@/lib/reseller-shared";
 import { MAX_BULK_GUIDES, guideBlock } from "@/lib/order-guide-shared";
 
 const text = (fd: FormData, key: string) => String(fd.get(key) ?? "");
@@ -168,6 +169,25 @@ export async function removePhoto(fd: FormData): Promise<void> {
   if (Number.isInteger(id) && id > 0) await deleteOrderPhoto(id);
   revalidatePath("/admin", "layout");
   redirect(`${fd.get("from") === "verificaciones" ? "/admin/verificaciones" : "/admin/pedidos"}#${encodeURIComponent(text(fd, "ref"))}`);
+}
+
+/**
+ * Agrega o corrige el correo del cliente de un pedido: los creados a mano (WhatsApp o Instagram) o los que quedaron sin correo.
+ * El correo que el cliente escribió al pagar en la página no se cambia aquí. Solo lo guarda: no manda ningún aviso.
+ */
+export async function saveBuyerEmail(fd: FormData): Promise<void> {
+  await requireAdmin();
+  const home = fd.get("from") === "verificaciones" ? "/admin/verificaciones" : "/admin/pedidos";
+  const fail = (e: string): never => redirect(`${home}?e=${encodeURIComponent(e)}`);
+  const order = await getOrderById(Number(fd.get("id")));
+  if (!order) fail("No encontré ese pedido.");
+  const o = order!;
+  if (o.buyerEmail && !manualChannel(o.paymentMethod)) fail(`${o.reference} se pagó en la página con el correo que escribió el cliente: ese no se cambia aquí.`);
+  const email = text(fd, "email").trim().toLowerCase().slice(0, 120);
+  if (!isEmail(email)) fail("Ese correo no es válido. Revisa cómo está escrito.");
+  if (!(await saveOrderEmail(o.id, email))) fail("No se guardó el correo. Recarga la página e inténtalo de nuevo.");
+  revalidatePath("/admin", "layout");
+  redirect(`${home}?ok=${encodeURIComponent(o.reference)}&${home.endsWith("verificaciones") ? "v=3" : "g=10"}#${o.reference}`);
 }
 
 /**

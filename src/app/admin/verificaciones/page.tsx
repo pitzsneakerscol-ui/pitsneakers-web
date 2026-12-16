@@ -12,6 +12,7 @@ import { btnGhost, btnPrimary, cardCls, inputCls } from "@/components/reseller/u
 import { removePhoto } from "@/app/admin/pedidos/actions";
 import QuickVerifyForm from "@/components/admin/QuickVerifyForm";
 import ItemVerifyAdmin from "@/components/admin/ItemVerifyAdmin";
+import OrderEmailForm from "@/components/admin/OrderEmailForm";
 
 export const metadata: Metadata = { title: "Verificaciones" };
 
@@ -88,6 +89,10 @@ export default async function VerificacionesPage({ searchParams }: { searchParam
           <span className="font-mono">{ok}</span> quedó verificado.{" "}
           {m === "1" ? "Al cliente le llegó el correo con las fotos." : m === "0" ? (just && !just.buyerEmail ? "Este pedido no tiene correo del cliente, así que no se le mandó el aviso." : "El correo al cliente no salió.") : "Ya se le había avisado antes al cliente."}
           {m !== "1" && justWa ? <> <a href={justWa} target="_blank" rel="noreferrer" className="underline">Avisarle por WhatsApp</a></> : null}
+        </p>
+      ) : ok && v === "3" ? (
+        <p role="status" className="rounded-xl bg-emerald-100 px-4 py-3 text-sm font-semibold text-emerald-800">
+          Correo del cliente guardado en <span className="font-mono">{ok}</span>{just?.buyerEmail ? `: ${just.buyerEmail}` : ""}. Todavía no se le mandó nada: sale al verificar o al enviarle las fotos.
         </p>
       ) : ok && v === "2" ? (
         <p role="status" className="rounded-xl bg-emerald-100 px-4 py-3 text-sm font-semibold text-emerald-800">
@@ -173,6 +178,8 @@ export default async function VerificacionesPage({ searchParams }: { searchParam
                     </ul>
                   ) : null}
 
+                  {!o.buyerEmail ? <OrderEmailForm orderId={o.id} email="" from="verificaciones" /> : null}
+
                   {o.verifResult === "no_autentico" ? (
                     <p className="rounded-lg bg-accent/10 px-3 py-2 text-sm text-accent">Este par quedó marcado como no auténtico. Resuélvelo en el pedido completo.</p>
                   ) : (
@@ -241,6 +248,7 @@ export default async function VerificacionesPage({ searchParams }: { searchParam
                     <Link href={`/pedido/${o.reference}`} target="_blank" className={btnGhost}>Ver lo que ve el cliente</Link>
                     <Link href={`/admin/pedidos?q=${o.reference}#${o.reference}`} className={btnGhost}>Despachar</Link>
                   </div>
+                  {!o.buyerEmail ? <div className="basis-full"><OrderEmailForm orderId={o.id} email="" from="verificaciones" /></div> : null}
                   <details className={`basis-full rounded-lg border ${n === 0 ? "border-amber-400/70" : "border-line"}`}>
                     <summary className={`cursor-pointer px-3 py-2 text-xs font-semibold uppercase tracking-wider ${n === 0 ? "" : "text-muted"}`}>
                       {n === 0 ? "Quedó verificado sin fotos · agregar fotos" : n >= MAX_PHOTOS ? `Ver las ${n} fotos` : `Ver o agregar fotos (${n} de ${MAX_PHOTOS})`}
