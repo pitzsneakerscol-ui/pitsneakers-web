@@ -2,6 +2,8 @@ import "server-only";
 import { getDb } from "@/lib/db";
 import { sendEmail, type SendResult } from "@/lib/email";
 import type { CatalogOrder } from "@/lib/catalog-orders";
+import { isToShip } from "@/lib/fulfillment-shared";
+import { isVerified } from "@/lib/verification-shared";
 
 /** Avisos por correo que recibe el comprador a lo largo de un pedido. */
 export type OrderMailKind = "confirmacion" | "en_camino" | "recibido" | "verificado" | "despachado" | "reparto" | "intento" | "entregado";
@@ -16,6 +18,20 @@ export const ORDER_MAIL_LABEL: Record<OrderMailKind, string> = {
   intento: "Intento de entrega",
   entregado: "Entregado",
 };
+
+/**
+ * El aviso que corresponde al paso en que va el pedido hoy: el que se reenvía desde el panel cuando el correo del cliente
+ * estaba mal escrito o el aviso no le llegó. Null si el pedido todavía no tiene un aviso que repetir.
+ */
+export function currentMailKind(o: Pick<CatalogOrder, "status" | "fulfillment" | "verifChecks">): OrderMailKind | null {
+  if (o.status !== "pagado") return null;
+  if (o.fulfillment === "despachado") return "despachado";
+  if (o.fulfillment === "entregado") return "entregado";
+  if (isToShip(o.fulfillment) && isVerified(o.verifChecks)) return "verificado";
+  if (o.fulfillment === "preparando") return "recibido";
+  if (o.fulfillment === "hacia_verificacion") return "en_camino";
+  return null;
+}
 
 export interface OrderMail {
   kind: string;

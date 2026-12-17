@@ -3,7 +3,7 @@ import Link from "next/link";
 import { after } from "next/server";
 import { syncTracking, skyStatusLabel } from "@/lib/tracking-sync";
 import { backfillSellers, listOrderPhotos, listOrders, type OrderStatus } from "@/lib/catalog-orders";
-import { ORDER_MAIL_LABEL, listOrderMails, type OrderMailKind } from "@/lib/order-mail-log";
+import { ORDER_MAIL_LABEL, currentMailKind, listOrderMails, type OrderMailKind } from "@/lib/order-mail-log";
 import { getPayoutInfos, sellerNames } from "@/lib/seller-payout";
 import { verificationPointLines } from "@/lib/seller-confirm-shared";
 import { PAYOUT_CLS, PAYOUT_LABEL, PAYOUT_STATUSES, PAYOUT_WINDOW, payoutDestination } from "@/lib/payout-shared";
@@ -16,7 +16,7 @@ import { siteConfig } from "@/config/site";
 import { btnGhost, btnPrimary, cardCls, inputCls, selectAutoCls } from "@/components/reseller/ui";
 import { CARRIERS, FULFILLMENT_CLS, FULFILLMENT_LABEL, FULFILLMENT_STEPS, LATE_HOURS, isLate, isToShip } from "@/lib/fulfillment-shared";
 import { CARRIER_LABEL, getCredits, isSkydropxConfigured } from "@/lib/skydropx";
-import { cancelOrderGuide, copyShipping, deleteArchivedOrders, deleteOrder, deleteSelectedOrders, generateGuide, generateSelectedGuides, refreshGuide, removePhoto, saveFulfillment, savePayoutStatus, saveShipping, confirmSellerOrder, verifyOrder } from "./actions";
+import { cancelOrderGuide, copyShipping, deleteArchivedOrders, deleteOrder, deleteSelectedOrders, generateGuide, generateSelectedGuides, refreshGuide, removePhoto, resendOrderMail, saveFulfillment, savePayoutStatus, saveShipping, confirmSellerOrder, verifyOrder } from "./actions";
 import ShippingFields from "@/components/ShippingFields";
 import OrderEmailForm from "@/components/admin/OrderEmailForm";
 import OrderBulkBar from "@/components/admin/OrderBulkBar";
@@ -172,7 +172,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
       ) : null}
       {ok ? (
         <p role="status" className="rounded-xl bg-emerald-100 px-4 py-3 text-sm font-semibold text-emerald-800">
-          Pedido <span className="font-mono">{ok}</span> {g === "1" ? "con guía generada: descarga la etiqueta, pégala al paquete y luego márcalo como despachado." : g === "2" ? "con la guía actualizada." : g === "3" ? "con la verificación guardada." : g === "4" ? "creado. Ya aparece abajo: los siguientes pasos y avisos los manejas desde ahí." : g === "9" && cp ? `con los datos de envío copiados de ${cp}. Revísalos en el pedido; si ya tiene el código postal, abajo te sale el botón para generar la guía.` : g === "9" ? "con los datos de envío guardados. Si ya tienes el código postal, abajo te sale el botón para generar la guía." : g === "8" ? "con la guía cancelada en Skydropx: ya puedes generarla de nuevo." : g === "5" ? "entregado: se archivó solo. Lo encuentras en “Archivados”." : g === "10" ? "con el correo del cliente guardado. Todavía no se le mandó nada: los avisos salen al verificar, enviar fotos o despachar." : g === "6" ? "con el pago al revendedor actualizado." : g === "7" ? "confirmado al revendedor: le llegó el aviso al panel y al celular con la dirección del punto de verificación." : "actualizado."}
+          Pedido <span className="font-mono">{ok}</span> {g === "1" ? "con guía generada: descarga la etiqueta, pégala al paquete y luego márcalo como despachado." : g === "2" ? "con la guía actualizada." : g === "3" ? "con la verificación guardada." : g === "4" ? "creado. Ya aparece abajo: los siguientes pasos y avisos los manejas desde ahí." : g === "9" && cp ? `con los datos de envío copiados de ${cp}. Revísalos en el pedido; si ya tiene el código postal, abajo te sale el botón para generar la guía.` : g === "9" ? "con los datos de envío guardados. Si ya tienes el código postal, abajo te sale el botón para generar la guía." : g === "8" ? "con la guía cancelada en Skydropx: ya puedes generarla de nuevo." : g === "5" ? "entregado: se archivó solo. Lo encuentras en “Archivados”." : g === "10" ? "con el correo del cliente guardado. Todavía no se le mandó nada: los avisos salen al verificar, enviar fotos o despachar. Si ese paso ya pasó, ábrelo y usa “¿No le llegó? Reenviar el aviso”." : g === "11" ? "con el aviso reenviado al correo del cliente." : g === "6" ? "con el pago al revendedor actualizado." : g === "7" ? "confirmado al revendedor: le llegó el aviso al panel y al celular con la dirección del punto de verificación." : "actualizado."}
           {s === "1" ? (m === "1" ? " También le mandamos el correo." : " No se pudo mandar el correo (sin correo registrado o sin configurar): el aviso del panel sí le llegó.") : m === "1" ? " Le avisamos al cliente por correo." : m === "0" ? " No se pudo enviar el correo al cliente: avísale por WhatsApp." : m === "sin" ? " Quedó sin correo del cliente: no se le mandó aviso. Pásale el enlace de seguimiento por el chat." : ""}
         </p>
       ) : null}
@@ -294,6 +294,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
           {rows.map((o) => {
             const st = STATUS[o.status];
             const isPaid = o.status === "pagado";
+            const resendKind = currentMailKind(o);
             const late48 = isPaid && isLate(o.fulfillment, o.paidAt, o.createdAt);
             return (
               <li key={o.id} id={o.reference} className={`${cardCls} min-w-0 p-4 sm:p-5 ${late48 ? "ring-1 ring-accent/60" : ""}`}>
@@ -646,6 +647,18 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                       <p className="mt-1 text-xs text-muted">Todavía no hay correos anotados en este pedido. El registro empezó el 4 de diciembre de 2026: los avisos anteriores no aparecen aquí.</p>
                     )}
                     <p className="mt-1.5 text-xs text-muted">✓ significa que el servicio de correo lo recibió para entregarlo; no confirma que el cliente lo haya abierto ni que no cayera en spam.</p>
+                    {o.buyerEmail && resendKind ? (
+                      <details className="mt-2 rounded-lg border border-line">
+                        <summary className="cursor-pointer px-3 py-2 text-xs font-semibold uppercase tracking-wider text-muted">¿No le llegó? Reenviar el aviso</summary>
+                        <form action={resendOrderMail} className="flex flex-wrap items-center gap-2 border-t border-line p-3">
+                          <input type="hidden" name="id" value={o.id} />
+                          <button type="submit" className={btnPrimary}>Reenviar «{ORDER_MAIL_LABEL[resendKind]}»</button>
+                          <p className="basis-full text-xs text-muted">
+                            Le llega ya mismo a <strong>{o.buyerEmail}</strong>{resendKind === "despachado" ? ", con la guía y las fotos de la verificación" : resendKind === "verificado" ? ", con las fotos de la verificación" : ""}. Úsalo si corregiste el correo o el cliente dice que no le llegó.
+                          </p>
+                        </form>
+                      </details>
+                    ) : null}
                   </div>
                 ) : null}
 

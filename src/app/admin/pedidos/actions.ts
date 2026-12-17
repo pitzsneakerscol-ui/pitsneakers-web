@@ -11,7 +11,7 @@ import { verificationNotice } from "@/lib/verification-notice";
 import { CARRIER_LABEL, cancelGuide, createGuide, getGuide, isSkydropxConfigured } from "@/lib/skydropx";
 import { isFulfillment, type Fulfillment } from "@/lib/fulfillment-shared";
 import { buyerDeliveredEmail, buyerOnTheWayEmail, buyerPhotosEmail, buyerReceivedEmail, buyerShippedEmail, buyerVerifiedEmail } from "@/lib/order-emails";
-import { sendOrderEmail, type OrderMailKind } from "@/lib/order-mail-log";
+import { currentMailKind, sendOrderEmail, type OrderMailKind } from "@/lib/order-mail-log";
 import { after } from "next/server";
 import { notifySellerPayout, pushOrderStep, type OrderPushStep } from "@/lib/push-events";
 import { isPayoutStatus, type PayoutStatus } from "@/lib/payout-shared";
@@ -188,6 +188,31 @@ export async function saveBuyerEmail(fd: FormData): Promise<void> {
   if (!(await saveOrderEmail(o.id, email))) fail("No se guardó el correo. Recarga la página e inténtalo de nuevo.");
   revalidatePath("/admin", "layout");
   redirect(`${home}?ok=${encodeURIComponent(o.reference)}&${home.endsWith("verificaciones") ? "v=3" : "g=10"}#${o.reference}`);
+}
+
+/**
+ * Reenvía al correo actual del cliente el aviso del paso en que va el pedido (despachado con la guía y las fotos, verificado,
+ * recibido…). Sirve cuando el correo estaba mal escrito o el aviso no le llegó. No cambia nada del pedido.
+ */
+export async function resendOrderMail(fd: FormData): Promise<void> {
+  await requireAdmin();
+  const order = await getOrderById(Number(fd.get("id")));
+  if (!order) back("No encontré ese pedido.");
+  const o = order!;
+  if (!o.buyerEmail) back(`${o.reference} no tiene correo del cliente: agrégalo primero.`);
+  const kind = currentMailKind(o);
+  if (!kind) back(`${o.reference} todavía no tiene un aviso para reenviar.`);
+  const photos = await orderPhotoIds(o.id);
+  const mail =
+    kind === "despachado" ? buyerShippedEmail(o, photos)
+    : kind === "entregado" ? buyerDeliveredEmail(o)
+    : kind === "verificado" ? buyerVerifiedEmail(o, photos)
+    : kind === "recibido" ? buyerReceivedEmail(o)
+    : buyerOnTheWayEmail(o);
+  const sent = await sendOrderEmail(o, kind!, mail);
+  revalidatePath("/admin/pedidos");
+  if (!sent.ok) back(`No se pudo reenviar el correo de ${o.reference} a ${o.buyerEmail}: avísale por WhatsApp.`);
+  redirect(`/admin/pedidos?ok=${encodeURIComponent(o.reference)}&g=11#${o.reference}`);
 }
 
 /**
