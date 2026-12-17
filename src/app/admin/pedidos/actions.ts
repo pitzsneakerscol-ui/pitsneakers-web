@@ -200,9 +200,17 @@ export async function resendOrderMail(fd: FormData): Promise<void> {
   if (!order) back("No encontré ese pedido.");
   const o = order!;
   if (!o.buyerEmail) back(`${o.reference} no tiene correo del cliente: agrégalo primero.`);
+  const photos = await orderPhotoIds(o.id);
+  // "fotos": el correo solo con las fotos de la verificación, para pedidos ya verificados (aunque ya se hayan despachado).
+  if (fd.get("what") === "fotos") {
+    if (!isVerified(o.verifChecks) || photos.length === 0) back(`${o.reference} no tiene una verificación con fotos para enviar.`);
+    const sentPhotos = await sendOrderEmail(o, "verificado", buyerPhotosEmail(o, photos));
+    revalidatePath("/admin/pedidos");
+    if (!sentPhotos.ok) back(`No se pudieron enviar las fotos de ${o.reference} a ${o.buyerEmail}: avísale por WhatsApp.`);
+    redirect(`/admin/pedidos?ok=${encodeURIComponent(o.reference)}&g=12#${o.reference}`);
+  }
   const kind = currentMailKind(o);
   if (!kind) back(`${o.reference} todavía no tiene un aviso para reenviar.`);
-  const photos = await orderPhotoIds(o.id);
   const mail =
     kind === "despachado" ? buyerShippedEmail(o, photos)
     : kind === "entregado" ? buyerDeliveredEmail(o)
