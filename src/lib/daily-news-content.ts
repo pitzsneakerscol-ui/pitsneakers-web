@@ -54,6 +54,8 @@ export interface NewsEmail {
   fresh: number;
   /** Tema de la selección cuando no todo es nuevo ("" si todo el correo son pares nuevos). */
   theme: string;
+  /** A qué invita el cierre del correo: comprar, encargos, vender, verificacion o resena. */
+  goal: string;
   slugs: string[];
 }
 
@@ -119,16 +121,46 @@ const FAMILIES: { name: string; test: (g: ProductGroup) => boolean }[] = [
   { name: "Asics", test: (g) => g.brand.startsWith("Asics") },
 ];
 
+/** Tallas del par como números (las de sneakers: 7, 9.5…). */
+const numericSizes = (g: ProductGroup) => groupSizes(g).map((t) => Number.parseFloat(t)).filter((n) => Number.isFinite(n));
+/** Colaboraciones: la marca o el nombre nombran a otra marca o artista ("Adidas x Bad Bunny", "Blazer x Sacai", "Travis Scott…"). */
+const COLLAB = /\sx\s|travis|bad bunny|off-?white|sacai|kith|supreme|bape|fragment|nocta|a ma mani|union|patta|aim[eé] leon/i;
+
 function themes(turn: number): Theme[] {
-  const family = FAMILIES[Math.floor(turn / 5) % FAMILIES.length];
+  const family = FAMILIES[Math.floor(turn / THEME_COUNT) % FAMILIES.length];
   return [
     { key: "sale", label: "Sale en Pitsneakers", title: "Pares con precio rebajado", intro: "estos pares están hoy con precio rebajado.", subject: "En Sale hoy", pick: (p) => p.filter((g) => groupPromo(g) !== null) },
     { key: "historia", label: "Pares con historia", title: "Más pares con historia", intro: "hoy te contamos la historia de un par que tenemos en stock.", subject: "La historia de este par", pick: (p) => p.filter((g) => Boolean(modelStoryOf(g)?.fact)) },
     { key: "precio", label: "En stock hoy", title: "Por menos de $600.000", intro: "estos pares están por menos de $600.000.", subject: "Por menos de $600.000", pick: (p) => p.filter((g) => groupPriceRange(g).min <= 600_000) },
     { key: "marca", label: `${family.name} en stock`, title: `${family.name} disponibles hoy`, intro: `esto es lo que tenemos hoy de ${family.name}.`, subject: `${family.name} en stock`, pick: (p) => p.filter(family.test) },
     { key: "vitrina", label: "Lo más exclusivo", title: "Las joyas de la vitrina", intro: "estos son algunos de los pares más exclusivos que tenemos hoy.", subject: "Lo más exclusivo de la vitrina", pick: (p) => [...p].sort((a, b) => groupPriceRange(b).max - groupPriceRange(a).max).slice(0, 40) },
+    { key: "colaboraciones", label: "Colaboraciones", title: "Más colaboraciones en stock", intro: "hoy van las colaboraciones: pares que una marca hizo junto a un artista o a otra marca.", subject: "Colaboraciones en stock", pick: (p) => p.filter((g) => COLLAB.test(`${g.brand} ${g.name}`)) },
+    { key: "tallas-grandes", label: "Talla 11 en adelante", title: "Más pares en talla 11 o más", intro: "si calzas 11 o más, estos pares están hoy en tu talla.", subject: "Talla 11 en adelante", pick: (p) => p.filter((g) => numericSizes(g).some((n) => n >= 11)) },
+    { key: "precio-medio", label: "En stock hoy", title: "Entre $600.000 y $1.000.000", intro: "estos pares están entre $600.000 y $1.000.000.", subject: "Entre $600.000 y $1.000.000", pick: (p) => p.filter((g) => groupPriceRange(g).min > 600_000 && groupPriceRange(g).min <= 1_000_000) },
+    { key: "tallas-pequenas", label: "Talla 7 o menos", title: "Más pares en talla 7 o menos", intro: "si calzas 7 o menos, estos pares están hoy en tu talla.", subject: "Talla 7 o menos", pick: (p) => p.filter((g) => numericSizes(g).some((n) => n <= 7)) },
+    { key: "usados", label: "Usados verificados", title: "Más usados verificados", intro: "estos pares son usados, revisados y verificados igual que los nuevos.", subject: "Usados verificados", pick: (p) => p.filter((g) => groupConditions(g).includes("usado")) },
   ];
 }
+/** Cuántos temas hay en `themes` (la marca del tema "marca" cambia cada vuelta completa). */
+const THEME_COUNT = 10;
+
+/** A qué invita el cierre del correo. Rota aparte del tema: el mismo tema no cae siempre con la misma invitación. */
+interface Goal {
+  key: string;
+  title: string;
+  text: string;
+  button: string;
+  /** Ruta de la página, sin dominio. */
+  path: string;
+}
+
+const GOALS: Goal[] = [
+  { key: "comprar", title: "", text: "Casi todos nuestros pares son únicos: cuando se vende, se va.", button: "Ver todo el catálogo", path: "/sneakers" },
+  { key: "encargos", title: "¿Buscas un par que no ves aquí?", text: "Cuéntanos qué modelo y qué talla quieres y lo buscamos por ti. Llega verificado, como todos.", button: "Encargar mi par", path: "/encargos" },
+  { key: "vender", title: "¿Vendes sneakers?", text: "Crea tu cuenta gratis y lleva el control de tu inventario: cuánto pagaste, cuánto esperas cobrar y cuánto ganas de verdad.", button: "Vender con Pitsneakers", path: "/revendedores" },
+  { key: "verificacion", title: "Así verificamos cada par", text: "Antes de publicarlo revisamos cada par en físico y lo comparamos con las referencias oficiales. Mira el paso a paso.", button: "Ver cómo verificamos", path: "/verificacion" },
+  { key: "resena", title: "¿Ya compraste con nosotros?", text: "Cuéntanos cómo te fue y súbenos una foto de tu par. No necesitas crear cuenta.", button: "Dejar mi reseña", path: "/resena" },
+];
 
 const GENERIC: Omit<Theme, "pick"> = { key: "stock", label: "En stock hoy", title: "También en stock", intro: "esto es parte de lo que hay hoy en la página.", subject: "En stock hoy" };
 
@@ -153,6 +185,8 @@ export function buildNewsEmail(groups: ProductGroup[], plan: NewsPlan): NewsEmai
   const day = Math.floor(Date.parse(`${plan.dateKey}T00:00:00Z`) / (24 * HOUR));
   const turn = day * 2 + (plan.slot === "pm" ? 1 : 0);
   const list = themes(turn);
+  // Con pares nuevos el correo invita a comprar; sin ellos la invitación rota y se corre un puesto cada vuelta de temas.
+  const goal = fresh.length ? GOALS[0] : GOALS[(turn + Math.floor(turn / list.length)) % GOALS.length];
   const seed = `${plan.dateKey}-${plan.slot}`;
   const notFresh = sneakers.filter((g) => !fresh.includes(g));
   let theme: Omit<Theme, "pick"> = list[turn % list.length];
@@ -193,7 +227,9 @@ export function buildNewsEmail(groups: ProductGroup[], plan: NewsPlan): NewsEmai
   lines.push("", `[boton: Ver el par | ${link(hero)}]`);
   if (freshRest.length) lines.push("", "---", "", "## Lo que acaba de entrar", "", ...freshRest.map(tile));
   if (otherRest.length) lines.push("", "---", "", `## ${heroFresh || freshRest.length ? GENERIC.title : theme.title}`, "", ...otherRest.map(tile));
-  lines.push("", `[boton: Ver todo el catálogo | ${catalog}]`, "", "Casi todos nuestros pares son únicos: cuando se vende, se va.");
+  const goalLink = goal.path === "/sneakers" ? catalog : `{{web}}${goal.path}?utm_source=correo&utm_medium=email&utm_campaign=${plan.campaign}&utm_content=${goal.key}`;
+  if (goal.title) lines.push("", "---", "", `## ${goal.title}`, "", goal.text, "", `[boton: ${goal.button} | ${goalLink}]`);
+  else lines.push("", `[boton: ${goal.button} | ${goalLink}]`, "", goal.text);
 
   const more = picks.length - 1;
   const subject = heroFresh
@@ -208,6 +244,7 @@ export function buildNewsEmail(groups: ProductGroup[], plan: NewsPlan): NewsEmai
     body: lines.join("\n"),
     fresh: fresh.length,
     theme: fresh.length >= total ? "" : theme.key,
+    goal: goal.key,
     slugs: picks.map((g) => g.groupSlug),
   };
 }
