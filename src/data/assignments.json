@@ -5545,5 +5545,110 @@
     "price": 3150000,
     "condition": "nuevo",
     "image": "/products/AJ1-77.0e625461.webp"
+  },
+  {
+    "seller": "viteris",
+    "slug": "louis-vuitton-billetera-emilie-monogram-fucsia",
+    "name": "Billetera Emilie Monogram Fucsia",
+    "brand": "Louis Vuitton",
+    "colorway": "",
+    "sku": "LUX-01",
+    "sizes": [
+      "Única"
+    ],
+    "price": 1130000,
+    "condition": "usado",
+    "image": "/products/LUX-01.5adeb10a.webp",
+    "kind": "accesorio"
+  },
+  {
+    "seller": "viteris",
+    "slug": "louis-vuitton-mochila-michael-damier-graphite",
+    "name": "Mochila Michael Damier Graphite",
+    "brand": "Louis Vuitton",
+    "colorway": "",
+    "sku": "LUX-02",
+    "sizes": [
+      "Única"
+    ],
+    "price": 4970000,
+    "condition": "usado",
+    "image": "/products/LUX-02.4823f757.webp",
+    "kind": "accesorio"
+  },
+  {
+    "seller": "viteris",
+    "slug": "louis-vuitton-mochila-michael-damier-graphite-made-in-france",
+    "name": "Mochila Michael Damier Graphite",
+    "brand": "Louis Vuitton",
+    "colorway": "Made in France",
+    "sku": "LUX-03",
+    "sizes": [
+      "Única"
+    ],
+    "price": 5420000,
+    "condition": "usado",
+    "image": "/products/LUX-03.2ceea341.webp",
+    "kind": "accesorio"
+  },
+  {
+    "seller": "viteris",
+    "slug": "dior-bandolera-bobby-east-west-blanca",
+    "name": "Bandolera Bobby East-West Blanca",
+    "brand": "Dior",
+    "colorway": "",
+    "sku": "LUX-04",
+    "sizes": [
+      "Única"
+    ],
+    "price": 7230000,
+    "condition": "nuevo",
+    "image": "/products/LUX-04.fdf7e310.webp",
+    "kind": "accesorio"
+  },
+  {
+    "seller": "viteris",
+    "slug": "louis-vuitton-bolso-de-mano-kasai-damier-graphite",
+    "name": "Bolso de Mano Kasai Damier Graphite",
+    "brand": "Louis Vuitton",
+    "colorway": "",
+    "sku": "LUX-05",
+    "sizes": [
+      "Única"
+    ],
+    "price": 2850000,
+    "condition": "usado",
+    "image": "/products/LUX-05.c64ca592.webp",
+    "kind": "accesorio"
+  },
+  {
+    "seller": "viteris",
+    "slug": "louis-vuitton-tote-onthego-monogram-empreinte-negro",
+    "name": "Tote OnTheGo Monogram Empreinte Negro",
+    "brand": "Louis Vuitton",
+    "colorway": "",
+    "sku": "LUX-06",
+    "sizes": [
+      "Única"
+    ],
+    "price": 14450000,
+    "condition": "usado",
+    "image": "/products/LUX-06.c3297447.webp",
+    "kind": "accesorio"
+  },
+  {
+    "seller": "viteris",
+    "slug": "celine-tote-cabas-vertical-triomphe",
+    "name": "Tote Cabas Vertical Triomphe",
+    "brand": "Celine",
+    "colorway": "",
+    "sku": "LUX-07",
+    "sizes": [
+      "Única"
+    ],
+    "price": 3390000,
+    "condition": "usado",
+    "image": "/products/LUX-07.cc7a5637.webp",
+    "kind": "accesorio"
   }
 ]
