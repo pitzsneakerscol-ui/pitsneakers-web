@@ -14237,5 +14237,31 @@
     "featured": false,
     "isNew": false,
     "dateAdded": "1970-01-01T11:30:00.000Z"
+  },
+  {
+    "id": "LUX-01",
+    "slug": "louis-vuitton-billetera-emilie-monogram-fucsia",
+    "name": "Billetera Emilie Monogram Fucsia",
+    "brand": "Louis Vuitton",
+    "category": "streetwear",
+    "subcategory": "billetera",
+    "price": 1130000,
+    "promo": false,
+    "sizes": [
+      "Única"
+    ],
+    "condition": "usado",
+    "description": "Usada. Billetera larga en lona Monogram con interior fucsia y cierre de broche. Bolsillo con cremallera para monedas y ranuras para tarjetas.",
+    "images": [
+      "/products/LUX-01.5adeb10a.webp",
+      "/products/LUX-01-2.4b2fbafa.webp",
+      "/products/LUX-01-3.a2085d07.webp",
+      "/products/LUX-01-4.08f65852.webp",
+      "/products/LUX-01-5.e01bf045.webp",
+      "/products/LUX-01-6.b8cab326.webp"
+    ],
+    "featured": false,
+    "isNew": false,
+    "dateAdded": "1970-01-01T11:31:00.000Z"
   }
 ]

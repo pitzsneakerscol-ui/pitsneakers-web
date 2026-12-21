@@ -1,5 +1,6 @@
 import productsFallback from "@/data/products.json";
 import { isLuxury } from "@/lib/luxury";
+import { luxuryConfig } from "@/config/luxury";
 import arrivalDates from "@/data/arrival-dates.json";
 import { Product, ProductCategory, ProductGroup } from "@/types/product";
 import { siteConfig } from "@/config/site";
@@ -71,7 +72,8 @@ export function applyBfPrices(products: Product[], bf: Map<string, number>): Pro
 }
 
 async function loadCatalog(): Promise<{ products: Product[]; bf: Map<string, number> }> {
-  const base = withArrivalDates(await loadProducts());
+  // Mientras la sección de Lujo esté velada, sus piezas (LUX-…) no salen en ningún lado de la tienda.
+  const base = withArrivalDates(await loadProducts()).filter((p) => !(luxuryConfig.locked && p.id.startsWith("LUX-")));
   const { live, hidden, hiddenSizes, overrides, extras, bf, arrivals } = await loadLiveOverlay();
   // Del archivo salen los pares que su revendedor ya no tiene y, de los que siguen, las tallas que se le acabaron.
   const inStock = base.flatMap((raw) => {
