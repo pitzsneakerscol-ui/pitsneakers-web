@@ -14318,5 +14318,32 @@
     "featured": false,
     "isNew": false,
     "dateAdded": "1970-01-01T11:33:00.000Z"
+  },
+  {
+    "id": "LUX-04",
+    "slug": "dior-bandolera-bobby-east-west-blanca",
+    "name": "Bandolera Bobby East-West Blanca",
+    "brand": "Dior",
+    "category": "streetwear",
+    "subcategory": "bolso",
+    "price": 7230000,
+    "promo": false,
+    "sizes": [
+      "Única"
+    ],
+    "condition": "usado",
+    "description": "En excelente estado. Bandolera Bobby East-West en cuero blanco con herrajes dorados y cierre con el logo CD. Incluye estuche interior con cremallera, cadena dorada (aún en su envoltura) y bolsa guardapolvo Dior. Hecha en Italia.",
+    "images": [
+      "/products/LUX-04.fdf7e310.webp",
+      "/products/LUX-04-2.9d7d3926.webp",
+      "/products/LUX-04-3.a24d47f3.webp",
+      "/products/LUX-04-4.bcd995f8.webp",
+      "/products/LUX-04-5.01bbc8a4.webp",
+      "/products/LUX-04-6.269a6e0b.webp",
+      "/products/LUX-04-7.9f348dcf.webp"
+    ],
+    "featured": false,
+    "isNew": false,
+    "dateAdded": "1970-01-01T11:34:00.000Z"
   }
 ]
