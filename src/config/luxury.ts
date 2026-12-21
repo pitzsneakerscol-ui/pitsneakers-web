@@ -1,8 +1,11 @@
 /**
  * Sección de Lujo (/lujo).
- * locked = true  → la sección está "velada": se ve que existe, pero nadie entra todavía (genera expectativa).
- * locked = false → la sección queda abierta con sus piezas.
+ * VELADA = true  → en pitsneakers.com la sección muestra "Acceso privado" y sus piezas (LUX-…) no salen en ningún lado.
+ * VELADA = false → la sección queda abierta con sus piezas.
+ * En la vista de prueba del computador siempre se ve abierta, para revisar las piezas antes de abrirla al público.
  */
+const VELADA = true;
+
 export const luxuryConfig = {
-  locked: true,
+  locked: VELADA && process.env.NODE_ENV === "production",
 };
