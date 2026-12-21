@@ -14194,5 +14194,26 @@
     "featured": false,
     "isNew": false,
     "dateAdded": "1970-01-01T11:28:00.000Z"
+  },
+  {
+    "id": "AF1-31",
+    "slug": "nike-air-force-1-mid-concrete-boys",
+    "name": "Air Force 1 Mid Concrete Boys",
+    "brand": "Nike",
+    "category": "sneakers",
+    "price": 1200000,
+    "promo": false,
+    "sizes": [
+      "8.5"
+    ],
+    "condition": "nuevo",
+    "description": "Nuevo. Colaboración con Concrete Boys. Comisión incluida en el precio.",
+    "images": [
+      "/products/AF1-31-1.64570082.webp",
+      "/products/AF1-31-2.9fb768f0.webp"
+    ],
+    "featured": false,
+    "isNew": false,
+    "dateAdded": "1970-01-01T11:29:00.000Z"
   }
 ]

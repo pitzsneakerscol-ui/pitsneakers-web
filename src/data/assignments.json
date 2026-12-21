@@ -5517,5 +5517,19 @@
     "price": 850000,
     "condition": "usado",
     "image": "/products/ASICS-22.12ff8c9e.webp"
+  },
+  {
+    "seller": "santiagoflex",
+    "slug": "nike-air-force-1-mid-concrete-boys",
+    "name": "Air Force 1 Mid Concrete Boys",
+    "brand": "Nike",
+    "colorway": "",
+    "sku": "AF1-31",
+    "sizes": [
+      "8.5"
+    ],
+    "price": 1200000,
+    "condition": "nuevo",
+    "image": "/products/AF1-31-1.64570082.webp"
   }
 ]
