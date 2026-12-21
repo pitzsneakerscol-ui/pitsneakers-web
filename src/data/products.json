@@ -14215,5 +14215,27 @@
     "featured": false,
     "isNew": false,
     "dateAdded": "1970-01-01T11:29:00.000Z"
+  },
+  {
+    "id": "AJ1-77",
+    "slug": "jordan-jordan-1-low-travis-scott-phantom",
+    "name": "Jordan 1 Low Travis Scott Phantom",
+    "brand": "Jordan",
+    "category": "sneakers",
+    "price": 3150000,
+    "promo": false,
+    "sizes": [
+      "10"
+    ],
+    "condition": "nuevo",
+    "description": "Nuevo. Comisión incluida en el precio.",
+    "images": [
+      "/products/AJ1-77.0e625461.webp",
+      "/products/AJ1-77-2.8b967db3.webp",
+      "/products/AJ1-77-3.b403518c.webp"
+    ],
+    "featured": false,
+    "isNew": false,
+    "dateAdded": "1970-01-01T11:30:00.000Z"
   }
 ]
