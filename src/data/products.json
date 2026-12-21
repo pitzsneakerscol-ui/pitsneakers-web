@@ -14399,5 +14399,31 @@
     "featured": false,
     "isNew": false,
     "dateAdded": "1970-01-01T11:36:00.000Z"
+  },
+  {
+    "id": "LUX-07",
+    "slug": "celine-tote-cabas-vertical-triomphe",
+    "name": "Tote Cabas Vertical Triomphe",
+    "brand": "Celine",
+    "category": "streetwear",
+    "subcategory": "bolso",
+    "price": 3390000,
+    "promo": false,
+    "sizes": [
+      "Única"
+    ],
+    "condition": "usado",
+    "description": "Usado, en muy buen estado. Tote Cabas Vertical en lona Triomphe con el logo Celine estampado, asas en cuero color cuero, herrajes dorados y bolsillo interior con cremallera. Hecho en Italia.",
+    "images": [
+      "/products/LUX-07.cc7a5637.webp",
+      "/products/LUX-07-2.f2a23827.webp",
+      "/products/LUX-07-3.77aa112b.webp",
+      "/products/LUX-07-4.aad80bec.webp",
+      "/products/LUX-07-5.63429e41.webp",
+      "/products/LUX-07-6.f4cb14c2.webp"
+    ],
+    "featured": false,
+    "isNew": false,
+    "dateAdded": "1970-01-01T11:37:00.000Z"
   }
 ]
