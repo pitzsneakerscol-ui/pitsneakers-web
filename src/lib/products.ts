@@ -1,4 +1,5 @@
 import productsFallback from "@/data/products.json";
+import { isLuxury } from "@/lib/luxury";
 import arrivalDates from "@/data/arrival-dates.json";
 import { Product, ProductCategory, ProductGroup } from "@/types/product";
 import { siteConfig } from "@/config/site";
@@ -148,6 +149,12 @@ export function isCollectible(g: Pick<ProductGroup, "category" | "brand" | "name
 export async function getCollectibleGroups(): Promise<ProductGroup[]> {
   const groups = await getAllGroups();
   return photosFirst(groups.filter(isCollectible));
+}
+
+/** Piezas de casas de moda (bolsos, billeteras, calzado…), ver src/lib/luxury.ts. */
+export async function getLuxuryGroups(): Promise<ProductGroup[]> {
+  const groups = await getAllGroups();
+  return photosFirst(groups.filter(isLuxury));
 }
 
 export async function getPromoGroups(): Promise<ProductGroup[]> {

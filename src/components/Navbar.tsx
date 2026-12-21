@@ -57,6 +57,7 @@ const baseLinks: NavLink[] = [
   { href: "/mujer", label: "Mujer", glow: "#ff6b9d" },
   { href: "/hombre", label: "Hombre", glow: "#4cc9f0" },
   { href: "/streetwear", label: "Streetwear", glow: "#ffd23f" },
+  { href: "/lujo", label: "Lujo", glow: "#d4af37" },
   { href: "/lanzamientos", label: "Lanzamientos", glow: "#ff8a3d" },
   { href: "/encargos", label: "Encargos", glow: "#ff6b9d" },
   { href: "/verificacion", label: "Verificación", glow: "#3ddc84" },

@@ -5,6 +5,7 @@ import { applyCatalogFilters, CatalogSearchParams } from "@/lib/filters";
 import ProductGrid from "@/components/ProductGrid";
 import CatalogFilters from "@/components/CatalogFilters";
 import CommunityNotice from "@/components/CommunityNotice";
+import { isLuxury } from "@/lib/luxury";
 
 export const metadata: Metadata = {
   title: "Streetwear",
@@ -23,7 +24,8 @@ export default async function StreetwearPage({
     getBrands("streetwear"),
     getSizes("streetwear"),
   ]);
-  const groups = applyCatalogFilters(allStreetwear, params);
+  // Las piezas de casas de moda tienen su propia sección (/lujo).
+  const groups = applyCatalogFilters(allStreetwear.filter((g) => !isLuxury(g)), params);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
