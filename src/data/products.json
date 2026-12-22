@@ -3849,7 +3849,7 @@
     "name": "Nocta AF1 Citron",
     "brand": "Nike",
     "category": "sneakers",
-    "price": 520000,
+    "price": 650000,
     "priceBefore": 780000,
     "promo": true,
     "sizes": [
@@ -6597,7 +6597,7 @@
     "name": "Mind 001 Bronze Eclipse",
     "brand": "Nike",
     "category": "sneakers",
-    "price": 730000,
+    "price": 680000,
     "promo": false,
     "sizes": [
       "8"
@@ -6678,7 +6678,7 @@
     "name": "Jordan 1 Travis Scott Tropical Pink",
     "brand": "Jordan",
     "category": "sneakers",
-    "price": 1500000,
+    "price": 1450000,
     "promo": false,
     "sizes": [
       "9",
@@ -6847,7 +6847,7 @@
     "name": "Jordan 1 Reimagined Black Toe",
     "brand": "Jordan",
     "category": "sneakers",
-    "price": 620000,
+    "price": 580000,
     "priceBefore": 720000,
     "promo": true,
     "sizes": [
@@ -6981,7 +6981,7 @@
     "name": "Dunk SB Futura",
     "brand": "Nike",
     "category": "sneakers",
-    "price": 1100000,
+    "price": 1220000,
     "priceBefore": 1490000,
     "promo": true,
     "sizes": [
@@ -7023,7 +7023,7 @@
     "name": "Dunk SB Civilist",
     "brand": "Nike",
     "category": "sneakers",
-    "price": 2200000,
+    "price": 1800000,
     "sizes": [
       "9"
     ],
@@ -7084,7 +7084,7 @@
     "name": "Gel Paris",
     "brand": "Asics",
     "category": "sneakers",
-    "price": 550000,
+    "price": 420000,
     "sizes": [
       "8.5",
       "9"
@@ -7125,7 +7125,7 @@
     "name": "Bad Bunny Cabo Rojo",
     "brand": "Adidas x Bad Bunny",
     "category": "sneakers",
-    "price": 700000,
+    "price": 750000,
     "priceBefore": 840000,
     "promo": true,
     "sizes": [
@@ -7170,7 +7170,7 @@
     "name": "Dunk SB Grateful Dead",
     "brand": "Nike",
     "category": "sneakers",
-    "price": 2200000,
+    "price": 2700000,
     "priceBefore": 3380000,
     "promo": true,
     "sizes": [
@@ -7213,7 +7213,7 @@
     "name": "Jordan 4 LA Lakers",
     "brand": "Jordan",
     "category": "sneakers",
-    "price": 860000,
+    "price": 889000,
     "priceBefore": 1100000,
     "promo": true,
     "sizes": [
@@ -7234,7 +7234,7 @@
     "name": "Mind 002 Grey",
     "brand": "Nike",
     "category": "sneakers",
-    "price": 755000,
+    "price": 800000,
     "priceBefore": 980000,
     "promo": true,
     "sizes": [
@@ -7255,7 +7255,7 @@
     "name": "Dunk SB HUF San Francisco",
     "brand": "Nike",
     "category": "sneakers",
-    "price": 600000,
+    "price": 700000,
     "priceBefore": 860000,
     "promo": true,
     "sizes": [
@@ -7424,7 +7424,7 @@
     "name": "Jordan 5 Reimagined",
     "brand": "Jordan",
     "category": "sneakers",
-    "price": 1320000,
+    "price": 1000000,
     "priceBefore": 1590000,
     "promo": true,
     "sizes": [
@@ -7467,7 +7467,7 @@
     "name": "Jordan 1 Union x Fragment",
     "brand": "Jordan",
     "category": "sneakers",
-    "price": 1320000,
+    "price": 1100000,
     "sizes": [
       "11"
     ],
@@ -7529,7 +7529,7 @@
     "name": "Jordan 1 Low Travis Scott Reverse Mocha",
     "brand": "Jordan",
     "category": "sneakers",
-    "price": 6100000,
+    "price": 4320000,
     "sizes": [
       "9.5"
     ],
@@ -7549,7 +7549,7 @@
     "name": "Gel Kayano 14 Graphite Grey",
     "brand": "Asics",
     "category": "sneakers",
-    "price": 780000,
+    "price": 750000,
     "priceBefore": 900000,
     "promo": true,
     "sizes": [
@@ -7593,7 +7593,7 @@
     "name": "Clog Lightning McQueen Dinoco",
     "brand": "Crocs",
     "category": "sneakers",
-    "price": 500000,
+    "price": 550000,
     "priceBefore": 680000,
     "promo": true,
     "sizes": [
@@ -11372,7 +11372,7 @@
     "name": "Jellyfish Blue",
     "brand": "Adidas x Pharrell Williams",
     "category": "sneakers",
-    "price": 3000000,
+    "price": 2600000,
     "promo": false,
     "sizes": [
       "9"
@@ -11453,9 +11453,8 @@
     "name": "Mind 001 Black",
     "brand": "Nike",
     "category": "sneakers",
-    "price": 550000,
-    "priceBefore": 650000,
-    "promo": true,
+    "price": 700000,
+    "promo": false,
     "sizes": [
       "9"
     ],
@@ -13378,7 +13377,7 @@
     "name": "Dunk SB Yuto Horigome OG",
     "brand": "Nike",
     "category": "sneakers",
-    "price": 1210000,
+    "price": 1300000,
     "priceBefore": 1530000,
     "promo": true,
     "sizes": [
