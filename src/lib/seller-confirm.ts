@@ -5,6 +5,7 @@ import { createNotification } from "@/lib/notifications";
 import { isEmailConfigured, sendEmail } from "@/lib/email";
 import { formatPrice } from "@/lib/format";
 import { sellerRules, verificationPointLines } from "@/lib/seller-confirm-shared";
+import { emailPhoto } from "@/lib/order-emails";
 import type { CatalogOrder } from "@/lib/catalog-orders";
 
 export type ConfirmResult = "sent" | "no-email" | "off" | "fail" | "skipped";
@@ -17,7 +18,7 @@ const clean = (s: string) => s.replace(/[|\]\r\n]+/g, " ").replace(/\s+/g, " ").
 function emailImage(src: string): string {
   const s = src.trim();
   const base = siteConfig.siteUrl.replace(/\/$/, "");
-  return s.startsWith("https://") ? s : s.startsWith("/") ? `${base}/_next/image?url=${encodeURIComponent(s)}&w=256&q=75` : "-";
+  return emailPhoto(s, base);
 }
 
 /** Correo de confirmación: dónde dejar el par y las reglas. Mismo lenguaje de marcas que los demás correos. */

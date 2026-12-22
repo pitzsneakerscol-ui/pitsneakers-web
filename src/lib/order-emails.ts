@@ -18,13 +18,23 @@ const shipTo = (o: CatalogOrder) => shippingLine({ department: o.shipDepartment,
 const cell = (s: string) => s.replace(/[|\]\r\n]+/g, " ").replace(/\s+/g, " ").trim();
 
 /**
+ * Foto de un par para la fila de un correo. Las fotos del catálogo no tienen fondo y muchos correos las pintan sobre negro:
+ * se piden a /api/email-foto, que las pone sobre el gris claro de las tarjetas y las devuelve en JPEG (480 px, se ve nítida al doble).
+ */
+export function emailPhoto(image: string, base: string): string {
+  const s = image.trim();
+  if (s.startsWith("https://")) return s;
+  const m = s.match(/^\/products\/([A-Za-z0-9][A-Za-z0-9._-]{0,80}\.(?:webp|png|jpe?g))$/);
+  if (m) return `${base}/api/email-foto?f=${m[1]}&w=480&bg=f5f5f5`;
+  return s.startsWith("/") ? `${base}/_next/image?url=${encodeURIComponent(s)}&w=640&q=75` : "-";
+}
+
+/**
  * Fila del par comprado, como en el seguimiento de la página: foto pequeña a la izquierda y a la derecha nombre y talla.
  * Las rutas del catálogo (/products/…) se vuelven enlaces completos para que la foto cargue en el correo.
  */
 function productRow(o: CatalogOrder): string[] {
-  const src = o.image.trim();
-  // Las fotos del catálogo son de 2000 px (160 KB): en el correo se pide una versión de 256 px en JPEG, que pesa unos 5 KB y abre en cualquier correo.
-  const img = src.startsWith("https://") ? src : src.startsWith("/") ? `${siteConfig.siteUrl.replace(/\/$/, "")}/_next/image?url=${encodeURIComponent(src)}&w=256&q=75` : "-";
+  const img = emailPhoto(o.image, siteConfig.siteUrl.replace(/\/$/, ""));
   const name = `${o.brand} ${o.productName}`.trim().replace(/^(\S+) \1 /, "$1 ");
   const detail = `${o.size && o.size !== "Única" ? `Talla: ${o.size}` : "Talla única"} · ${o.condition}`;
   return [`[producto: ${cell(img)} | ${cell(name)} | ${cell(detail)}]`, ""];
