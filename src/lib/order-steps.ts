@@ -1,5 +1,5 @@
 import { siteConfig } from "@/config/site";
-import { DIRECT_CARRIER, shortDay } from "@/lib/fulfillment-shared";
+import { COURIER_NEAR, DIRECT_CARRIER, isMessenger, shortDay } from "@/lib/fulfillment-shared";
 import { pickupAddress } from "@/lib/delivery-shared";
 import { isVerified } from "@/lib/verification-shared";
 import { PAYOUT_WINDOW } from "@/lib/payout-shared";
@@ -22,6 +22,7 @@ export const LIVE: Record<string, string> = {
   last_mile: "En ruta de entrega",
   delivery_attempt: "Intento de entrega: la transportadora volverá a intentarlo",
   delivered_to_branch: "Disponible para recoger en sucursal",
+  [COURIER_NEAR]: "El mensajero está por llegar",
 };
 
 /** Pasos con una explicación debajo de cada uno, a partir del seguimiento del pedido. */
@@ -33,7 +34,7 @@ export function stepsFor(o: CatalogOrder): Step[] {
   const arrived = f === "preparando" || shipped;
   // Verificado y empacado: ya salió, o está en el punto de verificación con la revisión completa guardada.
   const packed = shipped || (f === "preparando" && isVerified(o.verifChecks));
-  const direct = o.carrier === DIRECT_CARRIER;
+  const direct = isMessenger(o);
   // El comprador recoge en el punto de verificación: "despachado" significa "listo para recoger".
   const pickup = o.delivery === "recogida";
 
@@ -64,17 +65,17 @@ export function stepsFor(o: CatalogOrder): Step[] {
       done: packed,
     },
     {
-      title: pickup ? "Listo para recoger" : direct ? "Entrega coordinada" : "Entregado a la transportadora",
+      title: pickup ? "Listo para recoger" : direct ? (shipped ? "Salió con nuestro mensajero" : "Sale con nuestro mensajero") : "Entregado a la transportadora",
       text: pickup
         ? shipped
           ? `Tu pedido está listo. Recógelo en nuestro punto de verificación en ${siteConfig.verificationPoint.city}: ${pickupAddress()}. Escríbenos por WhatsApp para coordinar el día y la hora.`
           : `Cuando esté verificado te avisamos para que lo recojas en nuestro punto de verificación en ${siteConfig.verificationPoint.city}.`
         : shipped
           ? direct
-            ? "Lo entregamos directamente: te escribimos por WhatsApp para coordinar."
+            ? o.skyStatus === COURIER_NEAR && !delivered ? "Nuestro mensajero está a pocos minutos de tu dirección." : "Nuestro mensajero ya tiene tu paquete y va hacia tu dirección."
             : `Tu pedido salió con ${o.carrier || "la transportadora"}.${o.tracking ? " Con el número de guía puedes ver el recorrido en su página." : ""}`
-          : "Cuando salga te mandamos la guía por correo.",
-      extra: pickup ? (shipped && o.shippedAt ? shortDay(o.shippedAt) : undefined) : shipped ? [o.shippedAt ? shortDay(o.shippedAt) : "", !direct && o.tracking ? `Guía ${o.tracking}` : "", !direct && !delivered ? (LIVE[o.skyStatus] ?? "") : ""].filter(Boolean).join(" · ") || undefined : undefined,
+          : direct ? "Cuando salga nuestro mensajero te avisamos por correo." : "Cuando salga te mandamos la guía por correo.",
+      extra: pickup ? (shipped && o.shippedAt ? shortDay(o.shippedAt) : undefined) : shipped ? [o.shippedAt ? shortDay(o.shippedAt) : "", !direct && o.tracking ? `Guía ${o.tracking}` : "", !delivered ? (LIVE[o.skyStatus] ?? "") : ""].filter(Boolean).join(" · ") || undefined : undefined,
       done: shipped,
     },
     {
@@ -93,7 +94,8 @@ export function stepsFor(o: CatalogOrder): Step[] {
 export function verificationSteps(o: CatalogOrder): Step[] {
   const steps = stepsFor(o).slice(0, 4);
   const last = steps[3];
-  if (o.delivery !== "recogida" && o.carrier !== DIRECT_CARRIER) steps[3] = { ...last, title: "Despachado" };
+  if (isMessenger(o)) steps[3] = { ...last, title: "Sale con nuestro mensajero" };
+  else if (o.delivery !== "recogida") steps[3] = { ...last, title: "Despachado" };
   return steps;
 }
 
@@ -134,6 +136,35 @@ export function shippingSteps(o: CatalogOrder): Step[] {
             : near
               ? "Tu paquete ya está en tu ciudad y va en ruta de entrega."
               : "Cuando llegue a tu ciudad sale a ruta de entrega.",
+      done: near,
+    },
+    {
+      title: "Entregado",
+      text: delivered ? "Tu pedido llegó. ¡A estrenar!" : "Cuando lo recibas te pedimos que nos cuentes cómo te fue.",
+      extra: delivered && o.deliveredAt ? shortDay(o.deliveredAt) : undefined,
+      done: delivered,
+    },
+  ];
+}
+
+/**
+ * Recorrido de una entrega con mensajero propio (sin guía): lo marca el equipo a mano en el panel.
+ * Verificado y empacado → salió el mensajero → está por llegar → entregado.
+ */
+export function messengerSteps(o: CatalogOrder): Step[] {
+  const delivered = o.fulfillment === "entregado";
+  const near = delivered || o.skyStatus === COURIER_NEAR;
+  return [
+    { title: "Verificado y empacado", text: "Revisamos tu par a fondo y lo dejamos empacado.", done: true },
+    {
+      title: "Salió con nuestro mensajero",
+      text: "Nuestro mensajero ya tiene tu paquete y va hacia tu dirección.",
+      extra: o.shippedAt ? shortDay(o.shippedAt) : undefined,
+      done: true,
+    },
+    {
+      title: "Está por llegar",
+      text: near ? "El mensajero está a pocos minutos de tu dirección." : "Te avisamos cuando esté a pocos minutos de tu dirección.",
       done: near,
     },
     {

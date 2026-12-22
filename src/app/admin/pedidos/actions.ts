@@ -4,13 +4,13 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import type { CatalogOrder } from "@/lib/catalog-orders";
-import { addOrderPhoto, claimGuide, clearGuide, deleteOrderPhoto, deleteOrders, getOrderById, listOrders, orderPhotoIds, photoRoom, releaseGuide, saveGuide, saveOrderEmail, saveOrderShipping, markSellerConfirmed, saveVerification, setPayoutStatus, updateFulfillment } from "@/lib/catalog-orders";
+import { addOrderPhoto, claimGuide, clearGuide, deleteOrderPhoto, deleteOrders, getOrderById, listOrders, orderPhotoIds, photoRoom, releaseGuide, saveGuide, setSkyStatus, saveOrderEmail, saveOrderShipping, markSellerConfirmed, saveVerification, setPayoutStatus, updateFulfillment } from "@/lib/catalog-orders";
 import { MAX_PHOTO_BYTES, isVerified, parseChecks, parseVerifResult } from "@/lib/verification-shared";
 import { createNotification } from "@/lib/notifications";
 import { verificationNotice } from "@/lib/verification-notice";
 import { CARRIER_LABEL, cancelGuide, createGuide, getGuide, isSkydropxConfigured } from "@/lib/skydropx";
-import { isFulfillment, type Fulfillment } from "@/lib/fulfillment-shared";
-import { buyerDeliveredEmail, buyerOnTheWayEmail, buyerPhotosEmail, buyerReceivedEmail, buyerShippedEmail, buyerVerifiedEmail } from "@/lib/order-emails";
+import { COURIER_NEAR, isFulfillment, isMessenger, type Fulfillment } from "@/lib/fulfillment-shared";
+import { buyerArrivingEmail, buyerDeliveredEmail, buyerOnTheWayEmail, buyerPhotosEmail, buyerReceivedEmail, buyerShippedEmail, buyerVerifiedEmail } from "@/lib/order-emails";
 import { currentMailKind, sendOrderEmail, type OrderMailKind } from "@/lib/order-mail-log";
 import { after } from "next/server";
 import { notifySellerPayout, pushOrderStep, type OrderPushStep } from "@/lib/push-events";
@@ -221,6 +221,29 @@ export async function resendOrderMail(fd: FormData): Promise<void> {
   revalidatePath("/admin/pedidos");
   if (!sent.ok) back(`No se pudo reenviar el correo de ${o.reference} a ${o.buyerEmail}: avísale por WhatsApp.`);
   redirect(`/admin/pedidos?ok=${encodeURIComponent(o.reference)}&g=11#${o.reference}`);
+}
+
+/**
+ * Entrega con mensajero propio: avisa al cliente que el mensajero está a pocos minutos. No hay rastreo: lo marca el equipo.
+ * Solo para pedidos ya despachados con mensajero; el estado queda guardado para que la página del pedido también lo muestre.
+ */
+export async function notifyArriving(fd: FormData): Promise<void> {
+  await requireAdmin();
+  const order = await getOrderById(Number(fd.get("id")));
+  if (!order) back("No encontré ese pedido.");
+  const o = order!;
+  if (o.status !== "pagado" || o.fulfillment !== "despachado" || !isMessenger(o)) back(`${o.reference} no está en camino con mensajero: primero márcalo como salido.`);
+  await setSkyStatus(o.id, COURIER_NEAR);
+  revalidatePath(`/pedido/${o.reference}`);
+  if (!o.buyerEmail) {
+    revalidatePath("/admin/pedidos");
+    back(`${o.reference} quedó como «está por llegar», pero no tiene correo del cliente: avísale por WhatsApp.`);
+  }
+  const fresh = (await getOrderById(o.id)) ?? o;
+  const sent = await sendOrderEmail(fresh, "llegando", buyerArrivingEmail(fresh));
+  revalidatePath("/admin/pedidos");
+  if (!sent.ok) back(`No se pudo enviar el aviso de ${o.reference} a ${o.buyerEmail}: avísale por WhatsApp.`);
+  redirect(`/admin/pedidos?ok=${encodeURIComponent(o.reference)}&g=13#${o.reference}`);
 }
 
 /**

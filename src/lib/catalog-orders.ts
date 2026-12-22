@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { getDb } from "@/lib/db";
 import { consumeCredit } from "@/lib/trivia";
 import { markOfferPaid } from "@/lib/buyer-offers";
-import { DIRECT_CARRIER, PICKUP_CARRIER, isFulfillment, type Fulfillment } from "@/lib/fulfillment-shared";
+import { MESSENGER_CARRIERS, PICKUP_CARRIER, isFulfillment, type Fulfillment } from "@/lib/fulfillment-shared";
 import type { Delivery } from "@/lib/delivery-shared";
 import { MAX_PHOTOS, isVerified, parseChecks, parseVerifResult, type VerifKey, type VerifResult } from "@/lib/verification-shared";
 import { parsePayoutStatus, type PayoutStatus } from "@/lib/payout-shared";
@@ -561,7 +561,7 @@ export async function updateFulfillment(id: number, input: FulfillmentInput): Pr
 
   if (input.step === "despachado" && !pickup) {
     if (!carrier) return { ok: false, error: "Para marcarlo despachado elige la transportadora." };
-    if (carrier !== DIRECT_CARRIER && !tracking) return { ok: false, error: "Para marcarlo despachado escribe el número de guía." };
+    if (!MESSENGER_CARRIERS.includes(carrier) && !tracking) return { ok: false, error: "Para marcarlo despachado escribe el número de guía." };
   }
 
   const now = Date.now();

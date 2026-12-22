@@ -34,6 +34,7 @@ const TARGET: Record<string, Target> = {
 /** Texto en español del estado de la transportadora (se muestra en el panel y en el aviso al equipo). */
 export const SKY_STATUS_LABEL: Record<string, string> = {
   created: "Guía creada, esperando recogida",
+  courier_near: "El mensajero está por llegar",
   picked_up: "Recogido por la transportadora",
   in_transit: "En tránsito",
   last_mile: "En ruta de entrega",

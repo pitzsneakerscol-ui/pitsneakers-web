@@ -6,7 +6,7 @@ import { isToShip } from "@/lib/fulfillment-shared";
 import { isVerified } from "@/lib/verification-shared";
 
 /** Avisos por correo que recibe el comprador a lo largo de un pedido. */
-export type OrderMailKind = "confirmacion" | "en_camino" | "recibido" | "verificado" | "despachado" | "transito" | "reparto" | "intento" | "sucursal" | "entregado";
+export type OrderMailKind = "confirmacion" | "en_camino" | "recibido" | "verificado" | "despachado" | "transito" | "reparto" | "intento" | "sucursal" | "llegando" | "entregado";
 
 export const ORDER_MAIL_LABEL: Record<OrderMailKind, string> = {
   confirmacion: "Confirmación",
@@ -18,6 +18,7 @@ export const ORDER_MAIL_LABEL: Record<OrderMailKind, string> = {
   reparto: "Sale a reparto",
   intento: "Intento de entrega",
   sucursal: "Disponible en sucursal",
+  llegando: "El mensajero está por llegar",
   entregado: "Entregado",
 };
 

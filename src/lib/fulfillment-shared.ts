@@ -31,6 +31,12 @@ export const DIRECT_CARRIER = "Entrega directa";
 /** Pedidos que el comprador recoge en el punto de verificación: no llevan transportadora ni guía. */
 export const PICKUP_CARRIER = "Recoge en el punto";
 
+/** Entregas con mensajero propio (sin guía ni rastreo): el equipo marca a mano cuándo salió y cuándo está por llegar. */
+export const MESSENGER_CARRIERS: readonly string[] = [DIRECT_CARRIER, "Mensajería local"];
+export const isMessenger = (o: { delivery: string; carrier: string }): boolean => o.delivery !== "recogida" && MESSENGER_CARRIERS.includes(o.carrier);
+/** Estado que se guarda cuando el equipo avisa que el mensajero está por llegar (va en el mismo campo que los de la transportadora). */
+export const COURIER_NEAR = "courier_near";
+
 export const CARRIERS = ["Servientrega", "Coordinadora", "Interrapidísimo", "Envía", "TCC", "Deprisa", "Mensajería local", DIRECT_CARRIER, "Otra"] as const;
 
 /** Horas sin despachar a partir de las cuales un pedido pagado se marca como atrasado. */

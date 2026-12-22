@@ -14,9 +14,9 @@ import { formatPrice } from "@/lib/format";
 import { isWompiConfigured, isWompiTest } from "@/lib/wompi";
 import { siteConfig } from "@/config/site";
 import { btnGhost, btnPrimary, cardCls, inputCls, selectAutoCls } from "@/components/reseller/ui";
-import { CARRIERS, FULFILLMENT_CLS, FULFILLMENT_LABEL, FULFILLMENT_STEPS, LATE_HOURS, isLate, isToShip } from "@/lib/fulfillment-shared";
+import { CARRIERS, COURIER_NEAR, DIRECT_CARRIER, FULFILLMENT_CLS, FULFILLMENT_LABEL, FULFILLMENT_STEPS, LATE_HOURS, isLate, isMessenger, isToShip } from "@/lib/fulfillment-shared";
 import { CARRIER_LABEL, getCredits, isSkydropxConfigured } from "@/lib/skydropx";
-import { cancelOrderGuide, copyShipping, deleteArchivedOrders, deleteOrder, deleteSelectedOrders, generateGuide, generateSelectedGuides, refreshGuide, removePhoto, resendOrderMail, saveFulfillment, savePayoutStatus, saveShipping, confirmSellerOrder, verifyOrder } from "./actions";
+import { cancelOrderGuide, copyShipping, deleteArchivedOrders, deleteOrder, deleteSelectedOrders, generateGuide, generateSelectedGuides, notifyArriving, refreshGuide, removePhoto, resendOrderMail, saveFulfillment, savePayoutStatus, saveShipping, confirmSellerOrder, verifyOrder } from "./actions";
 import ShippingFields from "@/components/ShippingFields";
 import OrderEmailForm from "@/components/admin/OrderEmailForm";
 import OrderBulkBar from "@/components/admin/OrderBulkBar";
@@ -172,7 +172,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
       ) : null}
       {ok ? (
         <p role="status" className="rounded-xl bg-emerald-100 px-4 py-3 text-sm font-semibold text-emerald-800">
-          Pedido <span className="font-mono">{ok}</span> {g === "1" ? "con guía generada: descarga la etiqueta, pégala al paquete y luego márcalo como despachado." : g === "2" ? "con la guía actualizada." : g === "3" ? "con la verificación guardada." : g === "4" ? "creado. Ya aparece abajo: los siguientes pasos y avisos los manejas desde ahí." : g === "9" && cp ? `con los datos de envío copiados de ${cp}. Revísalos en el pedido; si ya tiene el código postal, abajo te sale el botón para generar la guía.` : g === "9" ? "con los datos de envío guardados. Si ya tienes el código postal, abajo te sale el botón para generar la guía." : g === "8" ? "con la guía cancelada en Skydropx: ya puedes generarla de nuevo." : g === "5" ? "entregado: se archivó solo. Lo encuentras en “Archivados”." : g === "10" ? "con el correo del cliente guardado. Todavía no se le mandó nada: los avisos salen al verificar, enviar fotos o despachar. Si ese paso ya pasó, ábrelo y usa “¿No le llegó? Reenviar el aviso”." : g === "11" ? "con el aviso reenviado al correo del cliente." : g === "12" ? "con las fotos de la verificación enviadas al correo del cliente." : g === "6" ? "con el pago al revendedor actualizado." : g === "7" ? "confirmado al revendedor: le llegó el aviso al panel y al celular con la dirección del punto de verificación." : "actualizado."}
+          Pedido <span className="font-mono">{ok}</span> {g === "1" ? "con guía generada: descarga la etiqueta, pégala al paquete y luego márcalo como despachado." : g === "2" ? "con la guía actualizada." : g === "3" ? "con la verificación guardada." : g === "4" ? "creado. Ya aparece abajo: los siguientes pasos y avisos los manejas desde ahí." : g === "9" && cp ? `con los datos de envío copiados de ${cp}. Revísalos en el pedido; si ya tiene el código postal, abajo te sale el botón para generar la guía.` : g === "9" ? "con los datos de envío guardados. Si ya tienes el código postal, abajo te sale el botón para generar la guía." : g === "8" ? "con la guía cancelada en Skydropx: ya puedes generarla de nuevo." : g === "5" ? "entregado: se archivó solo. Lo encuentras en “Archivados”." : g === "10" ? "con el correo del cliente guardado. Todavía no se le mandó nada: los avisos salen al verificar, enviar fotos o despachar. Si ese paso ya pasó, ábrelo y usa “¿No le llegó? Reenviar el aviso”." : g === "13" ? "con el aviso de «está por llegar» enviado al cliente." : g === "11" ? "con el aviso reenviado al correo del cliente." : g === "12" ? "con las fotos de la verificación enviadas al correo del cliente." : g === "6" ? "con el pago al revendedor actualizado." : g === "7" ? "confirmado al revendedor: le llegó el aviso al panel y al celular con la dirección del punto de verificación." : "actualizado."}
           {s === "1" ? (m === "1" ? " También le mandamos el correo." : " No se pudo mandar el correo (sin correo registrado o sin configurar): el aviso del panel sí le llegó.") : m === "1" ? " Le avisamos al cliente por correo." : m === "0" ? " No se pudo enviar el correo al cliente: avísale por WhatsApp." : m === "sin" ? " Quedó sin correo del cliente: no se le mandó aviso. Pásale el enlace de seguimiento por el chat." : ""}
         </p>
       ) : null}
@@ -584,6 +584,49 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                     </div>
                   );
                 })() : null}
+
+                {isPaid && o.delivery !== "recogida" && !o.skyShipmentId && (isToShip(o.fulfillment) || (o.fulfillment === "despachado" && isMessenger(o))) ? (
+                  <div className="mt-3 rounded-lg border border-line p-3 text-sm">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">Entrega con mensajero de Pitsneakers</span>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      {isToShip(o.fulfillment) ? (
+                        <form action={saveFulfillment}>
+                          <input type="hidden" name="id" value={o.id} />
+                          <input type="hidden" name="step" value="despachado" />
+                          <input type="hidden" name="carrier" value={DIRECT_CARRIER} />
+                          <input type="hidden" name="tracking" value="" />
+                          <input type="hidden" name="note" value={o.shipNote} />
+                          <input type="hidden" name="notify" value="on" />
+                          <button type="submit" className={btnPrimary}>1 · Salió el mensajero</button>
+                        </form>
+                      ) : (
+                        <>
+                          <form action={notifyArriving}>
+                            <input type="hidden" name="id" value={o.id} />
+                            <button type="submit" className={btnPrimary}>2 · Llega en unos minutos</button>
+                          </form>
+                          <form action={saveFulfillment}>
+                            <input type="hidden" name="id" value={o.id} />
+                            <input type="hidden" name="step" value="entregado" />
+                            <input type="hidden" name="carrier" value={o.carrier} />
+                            <input type="hidden" name="tracking" value={o.tracking} />
+                            <input type="hidden" name="note" value={o.shipNote} />
+                            <input type="hidden" name="notify" value="on" />
+                            <button type="submit" className={btnGhost}>3 · Ya lo entregó</button>
+                          </form>
+                        </>
+                      )}
+                    </div>
+                    <p className="mt-2 text-xs text-muted">
+                      {isToShip(o.fulfillment)
+                        ? "Para pedidos que lleva nuestro mensajero, sin guía ni rastreo. Al tocar el botón el pedido queda como despachado y al cliente le llega el correo de que ya salió."
+                        : o.skyStatus === COURIER_NEAR
+                          ? "Ya le avisaste que está por llegar. Cuando lo entregue, toca el botón 3: le llega el correo que pide la reseña."
+                          : "Ya le llegó el correo de que salió. Toca el 2 cuando el mensajero esté cerca y el 3 cuando lo entregue (ese pide la reseña)."}
+                      {o.buyerEmail ? null : " Este pedido no tiene correo del cliente: los pasos se guardan, pero no le llega ningún aviso."}
+                    </p>
+                  </div>
+                ) : null}
 
                 {isPaid ? (
                   <form action={saveFulfillment} className="mt-3 grid grid-cols-1 gap-2 rounded-lg border border-line p-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.2fr_1.4fr_auto] lg:items-end">

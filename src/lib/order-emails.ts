@@ -3,9 +3,9 @@ import { formatPrice } from "@/lib/format";
 import { buildGeneralWhatsAppLink } from "@/lib/whatsapp";
 import type { CatalogOrder } from "@/lib/catalog-orders";
 import { shippingLine } from "@/lib/shipping-shared";
-import { DIRECT_CARRIER } from "@/lib/fulfillment-shared";
+import { isMessenger } from "@/lib/fulfillment-shared";
 import { pickupAddress, pickupNameOf } from "@/lib/delivery-shared";
-import { shippingSteps, stepsFor, verificationSteps, type Step } from "@/lib/order-steps";
+import { messengerSteps, shippingSteps, stepsFor, verificationSteps, type Step } from "@/lib/order-steps";
 import { sourceLabel } from "@/lib/attribution-shared";
 import { manualChannel } from "@/lib/sale-shared";
 
@@ -147,7 +147,6 @@ export function teamPaidEmail(o: CatalogOrder, test: boolean): { subject: string
 
 /** Aviso al comprador de que su pedido salió, con transportadora y número de guía. */
 export function buyerShippedEmail(o: CatalogOrder, photoIds: number[] = []): { subject: string; body: string } {
-  const wa = buildGeneralWhatsAppLink(`Hola! Tengo una consulta sobre mi pedido ${o.reference} (${o.productName}).`);
   // Pedido que el comprador recoge: en vez de la guía, le decimos dónde recogerlo y coordinamos por WhatsApp.
   if (o.delivery === "recogida") {
     const waPickup = buildGeneralWhatsAppLink(`Hola! Voy a recoger mi pedido ${o.reference} (${o.productName}). ¿Qué día y hora te queda bien?`);
@@ -177,44 +176,24 @@ export function buyerShippedEmail(o: CatalogOrder, photoIds: number[] = []): { s
       ].join("\n"),
     };
   }
-  const direct = o.carrier === DIRECT_CARRIER;
-  if (!direct)
+  if (isMessenger(o))
     return guideEmail(o, {
-      subject: `Tu pedido fue despachado: ${o.productName} 📦${o.tracking ? ` Guía ${o.tracking}` : ""}`,
-      title: "Tu pedido fue ==despachado==",
-      intro: `tu par ya pasó la verificación y lo entregamos a ${o.carrier || "la transportadora"}. Desde ahora te avisamos por correo cada vez que avance.`,
-      bullets: [
-        o.tracking ? "Guarda el número de guía: con él puedes ver el recorrido en la página de la transportadora." : "Apenas la transportadora nos dé el número de guía te lo mandamos.",
-        "Procura que haya alguien para recibirlo; las transportadoras suelen intentar la entrega más de una vez.",
-      ],
+      subject: `Tu ${o.productName} ya salió con nuestro mensajero 🛵`,
+      title: "Tu pedido ==ya salió==",
+      intro: "tu par ya pasó la verificación y nuestro mensajero salió a llevártelo.",
+      bullets: ["Ten el celular a la mano: el mensajero puede llamarte o escribirte al llegar.", "Procura que haya alguien para recibirlo. Si no vas a estar, escríbenos por WhatsApp ya mismo."],
       photoIds,
     });
-  return {
-    subject: `Tu pedido va en camino: ${o.productName} 📦`,
-    body: [
-      "# Tu pedido va ==en camino==",
-      "",
-      `Hola ${o.buyerName.split(" ")[0]}, tu pedido ya salió. Aquí tienes el detalle:`,
-      "",
-      ...productRow(o),
-      ...photosBlock(o, photoIds),
-      ...statusTimeline(o, stepsFor(o)),
-      `> **Pedido:** ${o.reference}`,
-      ...(o.carrier ? [`> **Transportadora:** ${o.carrier}`] : []),
-      ...(!direct && o.tracking ? [`> **Número de guía:** ${o.tracking}`] : []),
-      ...(o.shipAddress ? [`> **Enviado a:** ${shipTo(o)}`] : []),
-      "",
-      ...(direct
-        ? ["- Lo entregamos directamente: te escribimos por WhatsApp para coordinar la entrega."]
-        : ["- Con el número de guía puedes consultar el recorrido en la página de la transportadora.", "- Procura que haya alguien para recibirlo; las transportadoras suelen intentar la entrega más de una vez."]),
-      "- Si algo no sale como esperabas, respóndenos a este correo o escríbenos por WhatsApp y lo resolvemos.",
-      "",
-      `[boton: Ver el estado de mi pedido | ${trackingUrl(o)}]`,
-      `[boton: Escribirnos por WhatsApp | ${wa}]`,
-      "",
-      "**Equipo Pitsneakers**",
-    ].join("\n"),
-  };
+  return guideEmail(o, {
+    subject: `Tu pedido fue despachado: ${o.productName} 📦${o.tracking ? ` Guía ${o.tracking}` : ""}`,
+    title: "Tu pedido fue ==despachado==",
+    intro: `tu par ya pasó la verificación y lo entregamos a ${o.carrier || "la transportadora"}. Desde ahora te avisamos por correo cada vez que avance.`,
+    bullets: [
+      o.tracking ? "Guarda el número de guía: con él puedes ver el recorrido en la página de la transportadora." : "Apenas la transportadora nos dé el número de guía te lo mandamos.",
+      "Procura que haya alguien para recibirlo; las transportadoras suelen intentar la entrega más de una vez.",
+    ],
+    photoIds,
+  });
 }
 
 /**
@@ -227,21 +206,23 @@ function guideEmail(
 ): { subject: string; body: string } {
   const wa = buildGeneralWhatsAppLink(`Hola! Tengo una consulta sobre el envío de mi pedido ${o.reference} (${o.productName}).`);
   const review = `${siteConfig.siteUrl.replace(/\/$/, "")}/resena?ref=${o.reference}`;
+  // Mensajero propio: no hay guía ni transportadora, y el recorrido lo marca el equipo a mano.
+  const messenger = isMessenger(o);
   return {
     subject: m.subject,
     body: [
-      "[etiqueta: SEGUIMIENTO DE TU ENVÍO]",
+      messenger ? "[etiqueta: ENTREGA CON MENSAJERO]" : "[etiqueta: SEGUIMIENTO DE TU ENVÍO]",
       `# ${m.title}`,
       "",
       `Hola ${o.buyerName.split(" ")[0]}, ${m.intro}`,
       "",
       ...productRow(o),
-      ...(o.carrier ? [`> **Transportadora:** ${o.carrier}`] : []),
+      ...(messenger ? ["> **Entrega:** Mensajero de Pitsneakers"] : o.carrier ? [`> **Transportadora:** ${o.carrier}`] : []),
       ...(o.tracking ? [`> **Número de guía:** ${o.tracking}`] : []),
       ...(o.shipAddress ? [`> **${o.fulfillment === "entregado" ? "Entregado en" : "Va para"}:** ${shipTo(o)}`] : []),
       `> **Pedido:** ${o.reference}`,
       "",
-      ...statusTimeline(o, shippingSteps(o), "Recorrido de tu guía"),
+      ...(messenger ? statusTimeline(o, messengerSteps(o), "Recorrido de tu entrega") : statusTimeline(o, shippingSteps(o), "Recorrido de tu guía")),
       ...photosBlock(o, m.photoIds ?? []),
       ...m.bullets.map((b) => `- ${b}`),
       "",
@@ -283,6 +264,16 @@ export function buyerDeliveryAttemptEmail(o: CatalogOrder): { subject: string; b
       "Suelen intentarlo de nuevo, pero si tienen que devolverlo se complica. Escríbenos por WhatsApp para coordinar cuanto antes.",
       ...(o.shipAddress ? ["Revisa arriba la dirección registrada. Si algo está mal, avísanos para corregirlo con la transportadora."] : []),
     ],
+  });
+}
+
+/** Aviso al comprador (entrega con mensajero propio) de que el mensajero está a pocos minutos. Lo manda el equipo desde el panel. */
+export function buyerArrivingEmail(o: CatalogOrder): { subject: string; body: string } {
+  return guideEmail(o, {
+    subject: `Tu ${o.productName} llega en unos minutos 🛵`,
+    title: "Tu pedido ==está por llegar==",
+    intro: "nuestro mensajero está a pocos minutos de tu dirección.",
+    bullets: ["Ten el celular a la mano y alguien pendiente en la puerta o la portería.", "Si no puedes recibirlo en este momento, escríbenos por WhatsApp ya mismo."],
   });
 }
 
@@ -380,11 +371,11 @@ export function buyerPhotosEmail(o: CatalogOrder, photoIds: number[]): { subject
 /** Aviso de entrega y petición de reseña, justo cuando el cliente ya tiene el par. */
 export function buyerDeliveredEmail(o: CatalogOrder): { subject: string; body: string } {
   // Pedido que viajó con transportadora: mismo formato de la guía, con el recorrido completo y la reseña como botón principal.
-  if (o.delivery !== "recogida" && o.carrier !== DIRECT_CARRIER)
+  if (o.delivery !== "recogida")
     return guideEmail(o, {
       subject: `Tu ${o.productName} ya llegó: cuéntanos cómo te fue ⭐`,
       title: "Tu pedido ==llegó==",
-      intro: "la transportadora nos confirmó que ya recibiste tu paquete. ¡A estrenar!",
+      intro: isMessenger(o) ? "nuestro mensajero ya te entregó tu paquete. ¡A estrenar!" : "la transportadora nos confirmó que ya recibiste tu paquete. ¡A estrenar!",
       bullets: [
         "Cuéntanos cómo fue tu experiencia: toma un minuto, no necesitas cuenta y ayuda a que más gente compre con confianza.",
         "Si algo no está bien con tu par, escríbenos cuanto antes y lo revisamos contigo.",
