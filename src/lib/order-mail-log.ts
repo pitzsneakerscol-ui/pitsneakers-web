@@ -6,7 +6,7 @@ import { isToShip } from "@/lib/fulfillment-shared";
 import { isVerified } from "@/lib/verification-shared";
 
 /** Avisos por correo que recibe el comprador a lo largo de un pedido. */
-export type OrderMailKind = "confirmacion" | "en_camino" | "recibido" | "verificado" | "despachado" | "reparto" | "intento" | "entregado";
+export type OrderMailKind = "confirmacion" | "en_camino" | "recibido" | "verificado" | "despachado" | "transito" | "reparto" | "intento" | "sucursal" | "entregado";
 
 export const ORDER_MAIL_LABEL: Record<OrderMailKind, string> = {
   confirmacion: "Confirmación",
@@ -14,8 +14,10 @@ export const ORDER_MAIL_LABEL: Record<OrderMailKind, string> = {
   recibido: "Par recibido",
   verificado: "Verificado",
   despachado: "Despachado",
+  transito: "En camino",
   reparto: "Sale a reparto",
   intento: "Intento de entrega",
+  sucursal: "Disponible en sucursal",
   entregado: "Entregado",
 };
 
@@ -57,6 +59,17 @@ export async function sendOrderEmail(o: Pick<CatalogOrder, "id" | "buyerEmail">,
     /* el registro es informativo: no frena el aviso */
   }
   return sent;
+}
+
+/** Si a este pedido ya se le mandó (y el servicio lo aceptó) un aviso de este tipo: así un estado que la transportadora repite no repite el correo. */
+export async function hasOrderMail(orderId: number, kind: OrderMailKind): Promise<boolean> {
+  try {
+    const db = await getDb();
+    const r = await db.execute({ sql: "SELECT 1 FROM order_mails WHERE order_id = ? AND kind = ? AND ok = 1 LIMIT 1", args: [orderId, kind] });
+    return r.rows.length > 0;
+  } catch {
+    return false;
+  }
 }
 
 /** Correos mandados por pedido, del más viejo al más nuevo (vacío si la base falla: el panel se muestra igual). */

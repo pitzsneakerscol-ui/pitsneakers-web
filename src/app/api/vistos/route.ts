@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
+import { syncTrackingSoon } from "@/lib/tracking-sync";
 import { getAllGroups } from "@/lib/products";
 import { toCardGroup } from "@/lib/grouping";
 
@@ -10,6 +11,8 @@ export async function GET(req: Request) {
     .map((x) => x.trim())
     .filter((x) => /^[a-z0-9-]{1,120}$/.test(x))
     .slice(0, 12);
+  // De pasada: pone al día el rastreo de los envíos (como mucho cada 10 minutos; no demora la respuesta).
+  after(() => syncTrackingSoon());
   if (wanted.length === 0) return NextResponse.json([]);
   const bySlug = new Map((await getAllGroups()).map((g) => [g.groupSlug, g]));
   const cards = wanted.flatMap((slug) => {

@@ -87,6 +87,65 @@ export function stepsFor(o: CatalogOrder): Step[] {
 }
 
 /**
+ * Pasos de la primera etapa (correos de confirmación, llegada a verificación y verificado): terminan en el despacho.
+ * Lo que pasa después de que el paquete sale lo cuenta el recorrido de la guía (shippingSteps).
+ */
+export function verificationSteps(o: CatalogOrder): Step[] {
+  const steps = stepsFor(o).slice(0, 4);
+  const last = steps[3];
+  if (o.delivery !== "recogida" && o.carrier !== DIRECT_CARRIER) steps[3] = { ...last, title: "Despachado" };
+  return steps;
+}
+
+/** Estados de la transportadora en los que el paquete ya va viajando (o más adelante). */
+const MOVING = new Set(["in_transit", "last_mile", "delivery_attempt", "delivered_to_branch", "delivered"]);
+/** Estados en los que el paquete ya está en la ciudad de destino: en reparto, con intento fallido o esperando en sucursal. */
+const NEAR = new Set(["last_mile", "delivery_attempt", "delivered_to_branch", "delivered"]);
+
+/**
+ * Recorrido de la guía, para los correos que salen desde que el pedido se despacha: despachado, en camino, en reparto y entregado.
+ * Se arma con lo último que reportó la transportadora (Skydropx). Un pedido entregado deja todos los pasos hechos.
+ */
+export function shippingSteps(o: CatalogOrder): Step[] {
+  const delivered = o.fulfillment === "entregado";
+  const sky = o.skyStatus;
+  const moving = delivered || MOVING.has(sky);
+  const near = delivered || NEAR.has(sky);
+  const carrier = o.carrier || "la transportadora";
+  return [
+    {
+      title: "Despachado",
+      text: `Tu paquete salió de nuestro punto de verificación con ${carrier}.`,
+      extra: [o.shippedAt ? shortDay(o.shippedAt) : "", o.tracking ? `Guía ${o.tracking}` : ""].filter(Boolean).join(" · ") || undefined,
+      done: true,
+    },
+    {
+      title: "En camino",
+      text: moving ? "Tu paquete va viajando hacia tu ciudad." : `${carrier} lo recoge y arranca el viaje hacia tu ciudad.`,
+      done: moving,
+    },
+    {
+      title: sky === "delivered_to_branch" && !delivered ? "Disponible en sucursal" : "En reparto",
+      text:
+        sky === "delivered_to_branch" && !delivered
+          ? `Tu paquete te espera en una sucursal de ${carrier}. Lleva tu cédula y el número de guía.`
+          : sky === "delivery_attempt" && !delivered
+            ? "La transportadora intentó entregarlo y no pudo. Volverá a intentarlo."
+            : near
+              ? "Tu paquete ya está en tu ciudad y va en ruta de entrega."
+              : "Cuando llegue a tu ciudad sale a ruta de entrega.",
+      done: near,
+    },
+    {
+      title: "Entregado",
+      text: delivered ? "Tu pedido llegó. ¡A estrenar!" : "Cuando lo recibas te pedimos que nos cuentes cómo te fue.",
+      extra: delivered && o.deliveredAt ? shortDay(o.deliveredAt) : undefined,
+      done: delivered,
+    },
+  ];
+}
+
+/**
  * Los mismos pasos, vistos por el revendedor dueño del par: sin datos del comprador y con un último paso, el pago a él.
  * `hasPayoutInfo` indica si ya dejó dónde consignarle (sin eso no se le puede pagar).
  */

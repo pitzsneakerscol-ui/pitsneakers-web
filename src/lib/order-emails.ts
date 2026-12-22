@@ -5,7 +5,7 @@ import type { CatalogOrder } from "@/lib/catalog-orders";
 import { shippingLine } from "@/lib/shipping-shared";
 import { DIRECT_CARRIER } from "@/lib/fulfillment-shared";
 import { pickupAddress, pickupNameOf } from "@/lib/delivery-shared";
-import { stepsFor } from "@/lib/order-steps";
+import { shippingSteps, stepsFor, verificationSteps, type Step } from "@/lib/order-steps";
 import { sourceLabel } from "@/lib/attribution-shared";
 import { manualChannel } from "@/lib/sale-shared";
 
@@ -41,11 +41,10 @@ function photosBlock(o: CatalogOrder, photoIds: number[]): string[] {
 }
 
 /** "Estado del pedido": la misma línea de pasos con checks que ve el comprador en la página del pedido. */
-function statusTimeline(o: CatalogOrder): string[] {
-  const steps = stepsFor(o);
+function statusTimeline(o: CatalogOrder, steps: Step[] = verificationSteps(o), heading = "Estado del pedido"): string[] {
   const current = steps.findIndex((s) => !s.done);
   return [
-    "## Estado del pedido",
+    `## ${heading}`,
     "",
     ...steps.map((s, i) => `[paso: ${s.done ? "ok" : i === current ? "actual" : "no"} | ${cell(s.title)} | ${cell(s.text)} | ${cell(s.extra ?? "")}]`),
     "",
@@ -151,7 +150,7 @@ export function buyerShippedEmail(o: CatalogOrder, photoIds: number[] = []): { s
         "",
         ...productRow(o),
         ...photosBlock(o, photoIds),
-        ...statusTimeline(o),
+        ...statusTimeline(o, stepsFor(o)),
         `> **Pedido:** ${o.reference}`,
         `> **Recoges en:** ${pickupAddress()} · ${siteConfig.verificationPoint.city}`,
         ...(pickupNameOf(o.shipNotes) ? [`> **Recoge:** ${pickupNameOf(o.shipNotes)}`] : []),
@@ -169,6 +168,17 @@ export function buyerShippedEmail(o: CatalogOrder, photoIds: number[] = []): { s
     };
   }
   const direct = o.carrier === DIRECT_CARRIER;
+  if (!direct)
+    return guideEmail(o, {
+      subject: `Tu pedido fue despachado: ${o.productName} 📦${o.tracking ? ` Guía ${o.tracking}` : ""}`,
+      title: "Tu pedido fue ==despachado==",
+      intro: `tu par ya pasó la verificación y lo entregamos a ${o.carrier || "la transportadora"}. Desde ahora te avisamos por correo cada vez que avance.`,
+      bullets: [
+        o.tracking ? "Guarda el número de guía: con él puedes ver el recorrido en la página de la transportadora." : "Apenas la transportadora nos dé el número de guía te lo mandamos.",
+        "Procura que haya alguien para recibirlo; las transportadoras suelen intentar la entrega más de una vez.",
+      ],
+      photoIds,
+    });
   return {
     subject: `Tu pedido va en camino: ${o.productName} 📦`,
     body: [
@@ -178,7 +188,7 @@ export function buyerShippedEmail(o: CatalogOrder, photoIds: number[] = []): { s
       "",
       ...productRow(o),
       ...photosBlock(o, photoIds),
-      ...statusTimeline(o),
+      ...statusTimeline(o, stepsFor(o)),
       `> **Pedido:** ${o.reference}`,
       ...(o.carrier ? [`> **Transportadora:** ${o.carrier}`] : []),
       ...(!direct && o.tracking ? [`> **Número de guía:** ${o.tracking}`] : []),
@@ -197,22 +207,83 @@ export function buyerShippedEmail(o: CatalogOrder, photoIds: number[] = []): { s
   };
 }
 
+/**
+ * Correo de la segunda etapa del pedido, desde que sale: la guía arriba y el recorrido que reporta la transportadora
+ * (despachado, en camino, en reparto, entregado). Es otro formato que el de la verificación, que termina en el despacho.
+ */
+function guideEmail(
+  o: CatalogOrder,
+  m: { subject: string; title: string; intro: string; bullets: string[]; photoIds?: number[]; review?: boolean },
+): { subject: string; body: string } {
+  const wa = buildGeneralWhatsAppLink(`Hola! Tengo una consulta sobre el envío de mi pedido ${o.reference} (${o.productName}).`);
+  const review = `${siteConfig.siteUrl.replace(/\/$/, "")}/resena?ref=${o.reference}`;
+  return {
+    subject: m.subject,
+    body: [
+      "[etiqueta: SEGUIMIENTO DE TU ENVÍO]",
+      `# ${m.title}`,
+      "",
+      `Hola ${o.buyerName.split(" ")[0]}, ${m.intro}`,
+      "",
+      ...productRow(o),
+      ...(o.carrier ? [`> **Transportadora:** ${o.carrier}`] : []),
+      ...(o.tracking ? [`> **Número de guía:** ${o.tracking}`] : []),
+      ...(o.shipAddress ? [`> **${o.fulfillment === "entregado" ? "Entregado en" : "Va para"}:** ${shipTo(o)}`] : []),
+      `> **Pedido:** ${o.reference}`,
+      "",
+      ...statusTimeline(o, shippingSteps(o), "Recorrido de tu guía"),
+      ...photosBlock(o, m.photoIds ?? []),
+      ...m.bullets.map((b) => `- ${b}`),
+      "",
+      ...(m.review ? [`[boton: Contar cómo me fue | ${review}]`] : [`[boton: Seguir mi envío | ${trackingUrl(o)}]`]),
+      `[boton: Escribirnos por WhatsApp | ${wa}]`,
+      "",
+      "**Equipo Pitsneakers**",
+    ].join("\n"),
+  };
+}
+
+/** Aviso al comprador de que la transportadora ya recogió el paquete y va viajando. */
+export function buyerInTransitEmail(o: CatalogOrder): { subject: string; body: string } {
+  return guideEmail(o, {
+    subject: `Tu ${o.productName} va en camino 🚚`,
+    title: "Tu pedido va ==en camino==",
+    intro: `${o.carrier || "la transportadora"} ya tiene tu paquete y va viajando hacia tu ciudad.`,
+    bullets: ["Te volvemos a escribir cuando salga a reparto, para que haya alguien pendiente de recibirlo.", "Si necesitas cambiar algo de la entrega, escríbenos por WhatsApp cuanto antes."],
+  });
+}
+
 /** Aviso al comprador de que el paquete salió a reparto: hoy puede llegar, conviene que haya alguien. */
 export function buyerOutForDeliveryEmail(o: CatalogOrder): { subject: string; body: string } {
-  return stepEmail(o, `Tu ${o.productName} sale a reparto hoy 🚚`, "Tu pedido ==sale a reparto==", "tu paquete ya está en ruta de entrega y puede llegar hoy.", [
-    ...(o.carrier ? [`Transportadora: ${o.carrier}${o.tracking ? ` · guía ${o.tracking}` : ""}.`] : []),
-    "Procura que haya alguien para recibirlo: lleva un par verificado y la transportadora pide quién firme.",
-    "Si no vas a estar, escríbenos por WhatsApp y vemos cómo resolverlo.",
-  ]);
+  return guideEmail(o, {
+    subject: `Tu ${o.productName} sale a reparto hoy 🚚`,
+    title: "Tu pedido ==sale a reparto==",
+    intro: "tu paquete ya está en ruta de entrega y puede llegar hoy.",
+    bullets: ["Procura que haya alguien para recibirlo: lleva un par verificado y la transportadora pide quién firme.", "Si no vas a estar, escríbenos por WhatsApp y vemos cómo resolverlo."],
+  });
 }
 
 /** Aviso al comprador de que la transportadora no pudo entregar: pide coordinar para no perder el paquete. */
 export function buyerDeliveryAttemptEmail(o: CatalogOrder): { subject: string; body: string } {
-  return stepEmail(o, `No pudieron entregar tu ${o.productName}: coordinemos 📦`, "La transportadora ==no pudo entregar==", "la transportadora intentó entregar tu paquete y no pudo.", [
-    ...(o.carrier ? [`Transportadora: ${o.carrier}${o.tracking ? ` · guía ${o.tracking}` : ""}.`] : []),
-    "Suelen intentarlo de nuevo, pero si tienen que devolverlo se complica. Escríbenos por WhatsApp para coordinar cuanto antes.",
-    ...(o.shipAddress ? [`Dirección registrada: ${shipTo(o)}. Si algo está mal, avísanos para corregirlo con la transportadora.`] : []),
-  ]);
+  return guideEmail(o, {
+    subject: `No pudieron entregar tu ${o.productName}: coordinemos 📦`,
+    title: "La transportadora ==no pudo entregar==",
+    intro: "la transportadora intentó entregar tu paquete y no pudo.",
+    bullets: [
+      "Suelen intentarlo de nuevo, pero si tienen que devolverlo se complica. Escríbenos por WhatsApp para coordinar cuanto antes.",
+      ...(o.shipAddress ? ["Revisa arriba la dirección registrada. Si algo está mal, avísanos para corregirlo con la transportadora."] : []),
+    ],
+  });
+}
+
+/** Aviso al comprador de que el paquete lo espera en una sucursal de la transportadora. */
+export function buyerAtBranchEmail(o: CatalogOrder): { subject: string; body: string } {
+  return guideEmail(o, {
+    subject: `Tu ${o.productName} te espera en sucursal 📍`,
+    title: "Tu pedido está ==en sucursal==",
+    intro: `tu paquete está disponible para recoger en una sucursal de ${o.carrier || "la transportadora"}.`,
+    bullets: ["Lleva tu cédula y el número de guía que ves arriba.", "Las sucursales guardan los paquetes pocos días: recógelo cuanto antes. Si no sabes cuál es, escríbenos por WhatsApp y te ayudamos."],
+  });
 }
 
 /** Aviso al equipo (info@) de que la transportadora reportó un problema con un envío. */
@@ -298,6 +369,18 @@ export function buyerPhotosEmail(o: CatalogOrder, photoIds: number[]): { subject
 
 /** Aviso de entrega y petición de reseña, justo cuando el cliente ya tiene el par. */
 export function buyerDeliveredEmail(o: CatalogOrder): { subject: string; body: string } {
+  // Pedido que viajó con transportadora: mismo formato de la guía, con el recorrido completo y la reseña como botón principal.
+  if (o.delivery !== "recogida" && o.carrier !== DIRECT_CARRIER)
+    return guideEmail(o, {
+      subject: `Tu ${o.productName} ya llegó: cuéntanos cómo te fue ⭐`,
+      title: "Tu pedido ==llegó==",
+      intro: "la transportadora nos confirmó que ya recibiste tu paquete. ¡A estrenar!",
+      bullets: [
+        "Cuéntanos cómo fue tu experiencia: toma un minuto, no necesitas cuenta y ayuda a que más gente compre con confianza.",
+        "Si algo no está bien con tu par, escríbenos cuanto antes y lo revisamos contigo.",
+      ],
+      review: true,
+    });
   const wa = buildGeneralWhatsAppLink(`Hola! Sobre mi pedido ${o.reference} (${o.productName}): `);
   return {
     subject: `¿Ya tienes tu ${o.productName}? Cuéntanos cómo te fue`,
@@ -307,7 +390,7 @@ export function buyerDeliveredEmail(o: CatalogOrder): { subject: string; body: s
       `Hola ${o.buyerName.split(" ")[0]}, marcamos tu pedido como entregado. ¡Disfrútalo!`,
       "",
       ...productRow(o),
-      ...statusTimeline(o),
+      ...statusTimeline(o, stepsFor(o)),
       `> **Pedido:** ${o.reference}`,
       "",
       "- Si algo no está bien con tu par, escríbenos cuanto antes y lo revisamos contigo.",
