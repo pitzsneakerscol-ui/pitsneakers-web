@@ -329,7 +329,7 @@ function luxRows(body: string, L: Look): string {
   /** Fila de un par (pedidos, ofertas, avisos): foto sobre el gris de las tarjetas, nombre, detalle y enlace. */
   const productLine = (p: ProductLine) => {
     const photo = p.img
-      ? `<td width="178" valign="middle" style="padding:14px 18px 14px 0"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:${L.tile};padding:5px"><img src="${esc(p.img)}" alt="${esc(p.name)}" width="150" style="display:block;width:150px;height:auto;border:0"></td></tr></table></td>`
+      ? `<td width="199" valign="middle" style="padding:14px 14px 14px 0"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:${L.tile};padding:5px"><img src="${esc(p.img)}" alt="${esc(p.name)}" width="175" style="display:block;width:175px;height:auto;border:0"></td></tr></table></td>`
       : "";
     return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid ${L.line};border-bottom:1px solid ${L.line}"><tr>${photo}<td valign="middle" style="padding:16px 0;text-align:left;font-family:${LUX_FONT}"><div style="font-size:16px;font-weight:700;line-height:1.35;color:${L.ink}">${esc(p.name)}</div>${
       p.detail ? `<div style="margin-top:5px;font-size:13px;line-height:1.5;color:${L.muted}">${esc(p.detail)}</div>` : ""
