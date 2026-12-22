@@ -114,6 +114,21 @@ export interface CatalogPlan {
   covered: number[];
   /** Pares del archivo a los que su revendedor les cargó a mano una unidad hace poco: esa carga es su llegada más reciente (`at`). */
   reloaded: ReloadRow[];
+  /** Por cada par en stock que el archivo ya publica: qué par del archivo lo muestra y a qué precio lo tiene el revendedor. */
+  coveredBy: CoverRow[];
+}
+
+export interface CoverRow {
+  itemId: number;
+  sellerId: number;
+  /** SKU y precio del par del archivo que lo muestra en la web. */
+  sku: string;
+  basePrice: number;
+  basePriceBefore: number;
+  /** Precio que el revendedor tiene puesto en su inventario. */
+  price: number;
+  /** El par del archivo es solo de este revendedor (nadie más tiene tallas ahí). */
+  sole: boolean;
 }
 
 export interface ReloadRow {
@@ -260,11 +275,18 @@ export async function computeCatalogPlan(now: number): Promise<CatalogPlan> {
   const coverKeys = (userId: number, group: ProductGroup, size: string) => group.variants.map((v) => `${userId}|${v.slug}|${size}`);
   const coverLeft = (userId: number, group: ProductGroup, size: string) => coverKeys(userId, group, size).reduce((n, k) => n + (covered.get(k) ?? 0), 0);
   /** Gasta una unidad de cobertura de cualquiera de los pares del modelo. */
+  // Quiénes tienen tallas en cada par del archivo (por si dos revendedores comparten uno).
+  const ownersBySlug = new Map<string, Set<string>>();
+  for (const a of assignments) ownersBySlug.set(a.slug, (ownersBySlug.get(a.slug) ?? new Set<string>()).add(loose(a.seller)));
+  const coveredBy: CoverRow[] = [];
+  const noteCover = (i: ItemRow, v: Product) =>
+    coveredBy.push({ itemId: i.id, sellerId: i.userId, sku: v.id, basePrice: v.price, basePriceBefore: v.priceBefore ?? 0, price: i.price, sole: (ownersBySlug.get(v.slug)?.size ?? 0) === 1 });
   const takeCover = (i: ItemRow, r: Resolved, size: string) => {
     const v = r.group.variants.find((x) => (covered.get(`${i.userId}|${x.slug}|${size}`) ?? 0) > 0);
     if (!v) return false;
     const key = `${i.userId}|${v.slug}|${size}`;
     covered.set(key, (covered.get(key) ?? 0) - 1);
+    noteCover(i, v);
     return true;
   };
 
@@ -393,6 +415,8 @@ export async function computeCatalogPlan(now: number): Promise<CatalogPlan> {
     if ((covered.get(key) ?? 0) > 0 && r.group.variants.some((v) => v.slug === i.slug)) {
       covered.set(key, (covered.get(key) ?? 0) - 1);
       isCovered.add(i.id);
+      const v = r.group.variants.find((x) => x.slug === i.slug);
+      if (v) noteCover(i, v);
     }
   }
 
@@ -467,7 +491,7 @@ export async function computeCatalogPlan(now: number): Promise<CatalogPlan> {
     live.set(key, { product, sellerId: i.userId, sellerName: sellerName(i.userId), units: 1 });
   }
 
-  return { live: [...live.values()], hidden, pending, duplicates, relinks, covered: coveredIds, reloaded: [...reloaded.values()] };
+  return { live: [...live.values()], hidden, pending, duplicates, relinks, covered: coveredIds, reloaded: [...reloaded.values()], coveredBy };
 }
 
 export interface CatalogState {
@@ -605,4 +629,83 @@ export async function syncSellerRemovals(sellerId: number, now: number): Promise
   await db.batch(statements, "write");
   resetLiveOverlay();
   return true;
+}
+
+/** Lo mismo que liveSignature pero sin el precio: la misma publicación de un revendedor aunque le haya cambiado el precio. */
+const liveIdentity = (p: Product) => `${p.slug.replace(/-live-\d+$/, "")}|${normSize(p.sizes[0] ?? "")}|${p.condition}`;
+
+export type PriceSync = "web" | "sin-cambio" | "varias-tallas" | "compartido" | "no-publicado";
+
+/**
+ * Cuando un revendedor le cambia el precio a un par que ya está en la web, la web queda con ese precio al instante:
+ *  - si es una publicación en vivo suya, se actualiza (y si con el cambio una publicación de varias unidades se parte en dos precios, sale la nueva);
+ *  - si es un par del archivo que solo él tiene, se guarda como ajuste de precio de ese par. Un par del archivo lleva un solo precio
+ *    para todas sus tallas: si le quedan otras tallas a otro precio no se toca (que las iguale o lo arregle el dueño).
+ * No publica pares que el dueño todavía no haya aprobado. Devuelve qué pasó, para decírselo al revendedor.
+ */
+export async function syncSellerPrice(sellerId: number, itemId: number, now: number): Promise<PriceSync> {
+  const db = await getDb();
+  const plan = await computeCatalogPlan(now);
+  const statements: { sql: string; args: (string | number | null)[] }[] = [];
+  let result: PriceSync = "no-publicado";
+
+  const overrideOf = async (sku: string) => (await db.execute({ sql: "SELECT price, price_before, hidden, sizes FROM catalog_overrides WHERE sku = ?", args: [sku] })).rows[0];
+
+  // Publicaciones en vivo de este revendedor: precio nuevo en las que ya están, y las que nacen de partir una ya publicada.
+  const liveRes = await db.execute({ sql: "SELECT id, payload FROM live_listings WHERE seller_id = ?", args: [sellerId] });
+  const published = new Map(liveRes.rows.map((r) => [String(r.id), JSON.parse(String(r.payload)) as Product]));
+  const mine = plan.live.filter((l) => l.sellerId === sellerId);
+  for (const l of mine) {
+    const old = published.get(l.product.id);
+    if (old) {
+      if (old.price === l.product.price) continue;
+      statements.push({ sql: "UPDATE live_listings SET payload = ?, updated_at = ? WHERE id = ?", args: [JSON.stringify({ ...old, price: l.product.price }), now, l.product.id] });
+      // Si el dueño le había puesto un ajuste a mano a esa publicación, el precio nuevo del revendedor lo reemplaza (lo demás del ajuste queda).
+      const o = await overrideOf(l.product.id);
+      if (o) statements.push({ sql: "UPDATE catalog_overrides SET price = ?, price_before = ?, updated_at = ? WHERE sku = ?", args: [l.product.price, Number(o.price_before) > l.product.price ? Number(o.price_before) : 0, now, l.product.id] });
+      result = "web";
+      continue;
+    }
+    if (l.product.photos?.length) continue;
+    const twin = [...published.values()].find((x) => !x.photos?.length && liveIdentity(x) === liveIdentity(l.product));
+    if (!twin) continue;
+    const kept = { ...l.product, isNew: twin.isNew, dateAdded: twin.dateAdded };
+    statements.push({ sql: "INSERT OR REPLACE INTO live_listings (id, seller_id, payload, updated_at) VALUES (?, ?, ?, ?)", args: [kept.id, sellerId, JSON.stringify(kept), now] });
+    statements.push(arrivalStatement(kept.id, new Date(kept.dateAdded).getTime()));
+    result = "web";
+  }
+  // Una publicación suya que ya no tiene respaldo a ese precio (todas las unidades cambiaron) sale: la reemplaza la del precio nuevo.
+  const planned = new Set(mine.map((l) => l.product.id));
+  for (const [id, old] of published) {
+    if (planned.has(id) || old.photos?.length) continue;
+    if (mine.some((l) => liveIdentity(l.product) === liveIdentity(old))) statements.push({ sql: "DELETE FROM live_listings WHERE id = ?", args: [id] });
+  }
+
+  // Par del archivo: el precio del revendedor pasa a ser el ajuste de precio de ese par.
+  const cover = plan.coveredBy.find((c) => c.itemId === itemId && c.sellerId === sellerId);
+  if (cover) {
+    const siblings = plan.coveredBy.filter((c) => c.sku === cover.sku);
+    if (!cover.sole || siblings.some((c) => c.sellerId !== sellerId)) result = "compartido";
+    else if (siblings.some((c) => c.price !== cover.price)) result = "varias-tallas";
+    else if (cover.price >= 10_000) {
+      const o = await overrideOf(cover.sku);
+      const shown = o ? Number(o.price) : cover.basePrice;
+      if (shown === cover.price) result = "sin-cambio";
+      else {
+        const before = Math.max(o ? Number(o.price_before) : 0, cover.basePriceBefore);
+        statements.push({
+          sql: `INSERT INTO catalog_overrides (sku, price, price_before, hidden, sizes, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(sku) DO UPDATE SET price = excluded.price, price_before = excluded.price_before, updated_at = excluded.updated_at`,
+          args: [cover.sku, cover.price, before > cover.price ? before : 0, o ? Number(o.hidden) : 0, o?.sizes == null ? null : String(o.sizes), now],
+        });
+        result = "web";
+      }
+    }
+  }
+
+  if (statements.length > 0) {
+    await db.batch(statements, "write");
+    resetLiveOverlay();
+  }
+  return result;
 }

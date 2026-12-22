@@ -29,6 +29,7 @@ import {
   sellItem as dbSellItem,
   setItemStatus,
   updateItem as dbUpdateItem,
+  itemPrice,
 } from "@/lib/reseller";
 import {
   SALE_CHANNELS,
@@ -39,7 +40,7 @@ import {
 } from "@/lib/reseller-shared";
 import { money, parseSizes, readItem, text } from "@/lib/item-form";
 import { cleanUsername, usernameError } from "@/lib/username";
-import { syncSellerRemovals } from "@/lib/catalog-sync";
+import { syncSellerPrice, syncSellerRemovals } from "@/lib/catalog-sync";
 import { safeNext } from "@/lib/safe-next";
 
 const MIN = 60 * 1000;
@@ -328,10 +329,26 @@ export async function updateItem(
   if ("error" in parsed) return { error: parsed.error };
   const size = text(fd, "size", 12);
   if (!size) return { error: "Indica la talla." };
+  const before = await itemPrice(user.id, id);
   const ok = await dbUpdateItem(user.id, id, { ...parsed.data, size });
   if (!ok) return { error: "Par no encontrado." };
+  // Lo que ya estaba aprobado queda al día en la web (talla, estado) y, si cambió el precio, también el precio.
+  await syncWeb(user.id);
+  let note = "";
+  if (before !== null && before !== parsed.data.expectedPrice) {
+    try {
+      const r = await syncSellerPrice(user.id, id, Date.now());
+      if (r === "web") {
+        revalidatePath("/", "layout");
+        note = " El precio nuevo ya se ve en la página.";
+      } else if (r === "varias-tallas") note = " Para que el precio cambie en la página, pon el mismo precio en todas las tallas que tienes de este par.";
+      else if (r === "compartido") note = " Este par lo comparten varios vendedores: el precio de la página lo ajusta Pitsneakers.";
+    } catch (e) {
+      console.error("[catalogo] no se pudo pasar el precio nuevo a la web:", e);
+    }
+  }
   refresh();
-  return { ok: true, message: "Cambios guardados." };
+  return { ok: true, message: `Cambios guardados.${note}` };
 }
 
 export async function sellItem(

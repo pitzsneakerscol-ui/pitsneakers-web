@@ -124,6 +124,13 @@ export async function insertItems(
   return sizes.length;
 }
 
+/** Precio que un par tiene puesto en el inventario (null si el par no es de ese revendedor). */
+export async function itemPrice(userId: number, id: number): Promise<number | null> {
+  const db = await getDb();
+  const r = await db.execute({ sql: "SELECT expected_price FROM items WHERE id = ? AND user_id = ?", args: [id, userId] });
+  return r.rows[0] ? Number(r.rows[0].expected_price) : null;
+}
+
 export async function updateItem(
   userId: number,
   id: number,
