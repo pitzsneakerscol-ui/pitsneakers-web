@@ -24,9 +24,9 @@ const PICKUP_SHIPPING: ShippingData = {
   postal: "",
 };
 
-/** Dirección del punto de verificación sin el nombre ni el teléfono. Solo se muestra después de pagar. */
+/** Dirección del punto de verificación sin el nombre, el teléfono ni el apartamento (ese se da por WhatsApp al coordinar). Solo se muestra después de pagar. */
 export const pickupAddress = (): string =>
-  siteConfig.verificationPoint.lines.filter((l) => !/^(PITSNEAKERS|Tel\.)/i.test(l)).join(", ");
+  siteConfig.verificationPoint.lines.filter((l) => !/^(PITSNEAKERS|Tel\.|Apto|Apartamento)/i.test(l)).join(", ");
 
 const PICKUP_PREFIX = "Recoge: ";
 
