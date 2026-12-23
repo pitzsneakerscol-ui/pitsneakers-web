@@ -6,6 +6,7 @@ import { flipModelPhoto, uploadModelPhoto } from "@/app/admin/catalogo/actions";
 import { MESSAGE_TYPES, SALE_CHANNELS, type SaleCopy, type SaleProduct, type SaleState } from "@/lib/sale-shared";
 import { CARRIERS, DIRECT_CARRIER } from "@/lib/fulfillment-shared";
 import { DEPARTMENTS } from "@/lib/shipping-shared";
+import { parsePastedBuyer } from "@/lib/paste-buyer";
 import { formatPrice } from "@/lib/format";
 import { shrinkImage } from "@/lib/shrink-image";
 import { btnGhost, btnPrimary, cardCls, inputCls, labelCls, selectAutoCls, submitWith } from "@/components/reseller/ui";
@@ -38,6 +39,28 @@ export default function SaleForm({ products, previous = [], startRef = "" }: { p
       const el = form.elements.namedItem(k);
       if (el instanceof HTMLInputElement || el instanceof HTMLSelectElement) el.value = src[k];
     }
+  }
+
+  // Datos del cliente pegados del chat: se reparten solos en los campos del cliente y del envío.
+  const [pasted, setPasted] = useState("");
+  const [pasteNote, setPasteNote] = useState<{ ok: string[]; missing: string[]; extra: string } | null>(null);
+
+  function fillFromPaste() {
+    const form = formRef.current;
+    if (!form || !pasted.trim()) return;
+    const d = parsePastedBuyer(pasted);
+    const extra = d.sobrante.join(" · ");
+    const values: Record<(typeof COPY_FIELDS)[number], string> = { ...d, notes: [d.notes, extra].filter(Boolean).join(" · ").slice(0, 200) };
+    const labels: Record<(typeof COPY_FIELDS)[number], string> = { name: "nombre", email: "correo", phone: "celular", document: "cédula", department: "departamento", city: "ciudad", address: "dirección", complement: "barrio o apto", postal: "código postal", notes: "indicaciones" };
+    const ok: string[] = [];
+    for (const k of COPY_FIELDS) {
+      const el = form.elements.namedItem(k);
+      if (!(el instanceof HTMLInputElement || el instanceof HTMLSelectElement) || !values[k]) continue;
+      el.value = values[k];
+      ok.push(labels[k]);
+    }
+    setCopiedRef("");
+    setPasteNote({ ok, missing: (["name", "phone", "department", "city", "address"] as const).filter((k) => !values[k]).map((k) => labels[k]), extra });
   }
 
   const [state, action, pending] = useActionState<SaleState, FormData>(registerSale, {});
@@ -113,6 +136,31 @@ export default function SaleForm({ products, previous = [], startRef = "" }: { p
   return (
     <form ref={formRef} onSubmit={submitWith(action)} className="space-y-6">
       {state.error ? <p role="alert" className="rounded-xl bg-accent/10 px-4 py-3 text-sm font-semibold text-accent">{state.error}</p> : null}
+
+      <section className={`${cardCls} space-y-3 p-4 sm:p-5`}>
+        <h2 className="text-sm font-semibold uppercase tracking-wider">Pega los datos del cliente</h2>
+        <p className="text-xs text-muted">Copia del chat lo que te mandó (nombre, cédula, celular, dirección, ciudad, correo…) y pégalo aquí tal cual. Se reparte solo en los campos de abajo: a ti solo te queda elegir el par y la talla.</p>
+        <textarea
+          value={pasted}
+          onChange={(e) => setPasted(e.target.value)}
+          rows={6}
+          maxLength={2000}
+          placeholder={"Nombre: Juan Pérez\nCédula: 1020345678\nCelular: 3105551234\nDirección: Cra 43A # 10-20 apto 502\nCiudad: Medellín\nCorreo: juan@gmail.com"}
+          aria-label="Datos del cliente pegados del chat"
+          className={`${inputCls} min-h-32 font-mono text-[13px]`}
+        />
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="button" onClick={fillFromPaste} disabled={!pasted.trim()} className={btnPrimary}>Llenar el pedido con estos datos</button>
+          {pasted ? <button type="button" onClick={() => { setPasted(""); setPasteNote(null); }} className="text-xs font-semibold uppercase tracking-wide text-muted underline">Borrar</button> : null}
+        </div>
+        {pasteNote ? (
+          <div role="status" className="rounded-lg bg-paper px-3 py-2 text-xs">
+            {pasteNote.ok.length > 0 ? <p><strong>Llené:</strong> {pasteNote.ok.join(", ")}. Revísalos abajo antes de crear el pedido.</p> : <p><strong>No reconocí ningún dato.</strong> Pégalos con un dato por renglón.</p>}
+            {pasteNote.missing.length > 0 ? <p className="mt-1 text-accent"><strong>Faltó:</strong> {pasteNote.missing.join(", ")}. Escríbelo a mano abajo o pídeselo al cliente.</p> : null}
+            {pasteNote.extra ? <p className="mt-1 text-muted">Lo que no supe dónde iba quedó en “Indicaciones de entrega”: {pasteNote.extra}</p> : null}
+          </div>
+        ) : null}
+      </section>
 
       <section className={`${cardCls} space-y-4 p-4 sm:p-5`}>
         <h2 className="text-sm font-semibold uppercase tracking-wider">1 · El par que compró</h2>
