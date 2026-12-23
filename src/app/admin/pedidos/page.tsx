@@ -16,7 +16,7 @@ import { siteConfig } from "@/config/site";
 import { btnGhost, btnPrimary, cardCls, inputCls, selectAutoCls } from "@/components/reseller/ui";
 import { CARRIERS, COURIER_NEAR, DIRECT_CARRIER, FULFILLMENT_CLS, FULFILLMENT_LABEL, FULFILLMENT_STEPS, LATE_HOURS, isLate, isMessenger, isToShip } from "@/lib/fulfillment-shared";
 import { CARRIER_LABEL, getCredits, isSkydropxConfigured } from "@/lib/skydropx";
-import { cancelOrderGuide, copyShipping, deleteArchivedOrders, deleteOrder, deleteSelectedOrders, generateGuide, generateSelectedGuides, notifyArriving, refreshGuide, removePhoto, resendOrderMail, saveFulfillment, savePayoutStatus, saveShipping, confirmSellerOrder, verifyOrder } from "./actions";
+import { cancelOrderGuide, copyShipping, deleteArchivedOrders, deleteOrder, deleteSelectedOrders, generateGuide, generateSelectedGuides, notifyArriving, readyForPickup, refreshGuide, removePhoto, resendOrderMail, saveFulfillment, savePayoutStatus, saveShipping, confirmSellerOrder, verifyOrder } from "./actions";
 import ShippingFields from "@/components/ShippingFields";
 import OrderEmailForm from "@/components/admin/OrderEmailForm";
 import OrderBulkBar from "@/components/admin/OrderBulkBar";
@@ -599,6 +599,12 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                           <input type="hidden" name="notify" value="on" />
                           <button type="submit" className={btnPrimary}>1 · Salió el mensajero</button>
                         </form>
+                      ) : null}
+                      {isToShip(o.fulfillment) ? (
+                        <form action={readyForPickup}>
+                          <input type="hidden" name="id" value={o.id} />
+                          <button type="submit" className={btnGhost}>Lo recoge en nuestro punto · ya está listo</button>
+                        </form>
                       ) : (
                         <>
                           <form action={notifyArriving}>
@@ -619,10 +625,40 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                     </div>
                     <p className="mt-2 text-xs text-muted">
                       {isToShip(o.fulfillment)
-                        ? "Para pedidos que lleva nuestro mensajero, sin guía ni rastreo. Al tocar el botón el pedido queda como despachado y al cliente le llega el correo de que ya salió."
+                        ? "Para pedidos que lleva nuestro mensajero, sin guía ni rastreo. Al tocar el botón 1 el pedido queda como despachado y al cliente le llega el correo de que ya salió. Si el cliente prefiere pasar por él, toca «Lo recoge en nuestro punto»: le llega el correo de que su par ya está listo para recoger, con la dirección."
                         : o.skyStatus === COURIER_NEAR
                           ? "Ya le avisaste que está por llegar. Cuando lo entregue, toca el botón 3: le llega el correo que pide la reseña."
                           : "Ya le llegó el correo de que salió. Toca el 2 cuando el mensajero esté cerca y el 3 cuando lo entregue (ese pide la reseña)."}
+                      {o.buyerEmail ? null : " Este pedido no tiene correo del cliente: los pasos se guardan, pero no le llega ningún aviso."}
+                    </p>
+                  </div>
+                ) : null}
+
+                {isPaid && o.delivery === "recogida" && (isToShip(o.fulfillment) || o.fulfillment === "despachado") ? (
+                  <div className="mt-3 rounded-lg border border-line p-3 text-sm">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">Recoge en nuestro punto</span>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      {isToShip(o.fulfillment) ? (
+                        <form action={readyForPickup}>
+                          <input type="hidden" name="id" value={o.id} />
+                          <button type="submit" className={btnPrimary}>1 · Ya está listo para recoger</button>
+                        </form>
+                      ) : (
+                        <form action={saveFulfillment}>
+                          <input type="hidden" name="id" value={o.id} />
+                          <input type="hidden" name="step" value="entregado" />
+                          <input type="hidden" name="carrier" value={o.carrier} />
+                          <input type="hidden" name="tracking" value="" />
+                          <input type="hidden" name="note" value={o.shipNote} />
+                          <input type="hidden" name="notify" value="on" />
+                          <button type="submit" className={btnPrimary}>2 · Ya lo recogió</button>
+                        </form>
+                      )}
+                    </div>
+                    <p className="mt-2 text-xs text-muted">
+                      {isToShip(o.fulfillment)
+                        ? "Al tocar el botón le llega al cliente el correo de que su par ya está listo, con la dirección del punto y el botón para coordinar la hora por WhatsApp."
+                        : "Ya le llegó el correo de que está listo para recoger. Cuando pase por él, toca el 2: le llega el correo que pide la reseña."}
                       {o.buyerEmail ? null : " Este pedido no tiene correo del cliente: los pasos se guardan, pero no le llega ningún aviso."}
                     </p>
                   </div>

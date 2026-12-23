@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import type { CatalogOrder } from "@/lib/catalog-orders";
-import { addOrderPhoto, claimGuide, clearGuide, deleteOrderPhoto, deleteOrders, getOrderById, listOrders, orderPhotoIds, photoRoom, releaseGuide, saveGuide, setSkyStatus, saveOrderEmail, saveOrderShipping, markSellerConfirmed, saveVerification, setPayoutStatus, updateFulfillment } from "@/lib/catalog-orders";
+import { addOrderPhoto, claimGuide, clearGuide, deleteOrderPhoto, deleteOrders, getOrderById, listOrders, orderPhotoIds, photoRoom, releaseGuide, saveGuide, setSkyStatus, saveOrderEmail, saveOrderShipping, setOrderPickup, markSellerConfirmed, saveVerification, setPayoutStatus, updateFulfillment } from "@/lib/catalog-orders";
 import { MAX_PHOTO_BYTES, isVerified, parseChecks, parseVerifResult } from "@/lib/verification-shared";
 import { createNotification } from "@/lib/notifications";
 import { verificationNotice } from "@/lib/verification-notice";
@@ -473,6 +473,28 @@ export async function saveFulfillment(fd: FormData): Promise<void> {
   revalidatePath("/admin/pedidos");
   revalidatePath(`/pedido/${res.order.reference}`);
   redirect(`/admin/pedidos?ok=${encodeURIComponent(res.order.reference)}${res.order.fulfillment === "entregado" ? "&g=5" : ""}${emailed ? `&m=${emailed}` : ""}`);
+}
+
+/**
+ * El cliente va a pasar por su par al punto en vez de recibirlo en casa: el pedido queda como "recoge en el punto",
+ * pasa a "listo para recoger" y le llega el correo con la dirección. Para pedidos que ya eran de recogida solo da el aviso.
+ */
+export async function readyForPickup(fd: FormData): Promise<void> {
+  await requireAdmin();
+  const order = await getOrderById(Number(fd.get("id")));
+  if (!order) back("No encontré ese pedido.");
+  const o = order!;
+  if (o.status !== "pagado" || o.fulfillment === "despachado" || o.fulfillment === "entregado") back(`${o.reference} ya salió o ya se entregó: no se puede pasar a recogida.`);
+  if (o.skyShipmentId) back(`${o.reference} ya tiene una guía comprada: cancélala primero si el cliente va a recogerlo.`);
+  if (o.delivery !== "recogida" && !(await setOrderPickup(o.id))) back(`No se pudo pasar ${o.reference} a recogida. Recarga la página.`);
+  const next = new FormData();
+  next.set("id", String(o.id));
+  next.set("step", "despachado");
+  next.set("carrier", "");
+  next.set("tracking", "");
+  next.set("note", o.shipNote);
+  next.set("notify", "on");
+  await saveFulfillment(next);
 }
 
 /**

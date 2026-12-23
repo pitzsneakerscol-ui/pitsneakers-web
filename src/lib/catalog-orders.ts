@@ -403,6 +403,19 @@ export async function saveOrderShipping(
   return r.rowsAffected > 0;
 }
 
+/**
+ * Pasa un pedido de "envío" a "recoge en el punto" (el cliente decidió pasar por él). Solo antes de despacharlo y si no tiene guía comprada.
+ * La dirección que dio se conserva, por si después vuelve a pedir envío.
+ */
+export async function setOrderPickup(id: number): Promise<boolean> {
+  const db = await getDb();
+  const r = await db.execute({
+    sql: "UPDATE catalog_orders SET delivery = 'recogida' WHERE id = ? AND status = 'pagado' AND sky_shipment_id = '' AND fulfillment NOT IN ('despachado', 'entregado')",
+    args: [id],
+  });
+  return r.rowsAffected > 0;
+}
+
 /** Guarda el correo del cliente en un pedido (ventas creadas a mano sin correo, o un correo mal escrito). */
 export async function saveOrderEmail(id: number, email: string): Promise<boolean> {
   const db = await getDb();
