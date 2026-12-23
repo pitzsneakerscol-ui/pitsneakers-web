@@ -68,7 +68,7 @@ export function stepsFor(o: CatalogOrder): Step[] {
       title: pickup ? "Listo para recoger" : direct ? (shipped ? "Salió con nuestro mensajero" : "Sale con nuestro mensajero") : "Entregado a la transportadora",
       text: pickup
         ? shipped
-          ? `Tu pedido está listo. Recógelo en nuestro punto de verificación en ${siteConfig.verificationPoint.city}: ${pickupAddress()}. Escríbenos por WhatsApp para coordinar el día y la hora.`
+          ? `Tu pedido está listo. Recógelo en nuestro punto de verificación en ${siteConfig.verificationPoint.city}: ${pickupAddress()}. Escríbenos por WhatsApp para coordinar el día y la hora, y lleva tu documento de identidad.`
           : `Cuando esté verificado te avisamos para que lo recojas en nuestro punto de verificación en ${siteConfig.verificationPoint.city}.`
         : shipped
           ? direct
