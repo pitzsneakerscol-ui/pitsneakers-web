@@ -332,6 +332,22 @@ export async function listOrders(): Promise<CatalogOrder[]> {
   return r.rows.map(toOrder);
 }
 
+/** Pedidos pagados de un mes (hora de Bogotá), del más viejo al más nuevo. `month` = "2026-12". */
+export async function listPaidOrdersOfMonth(month: string): Promise<CatalogOrder[]> {
+  const m = /^(\d{4})-(\d{2})$/.exec(month);
+  if (!m) return [];
+  const [y, mo] = [Number(m[1]), Number(m[2])];
+  // Bogotá va 5 horas detrás de UTC: el mes empieza a las 05:00 UTC del día 1.
+  const from = Date.UTC(y, mo - 1, 1, 5);
+  const to = Date.UTC(y, mo, 1, 5);
+  const db = await getDb();
+  const r = await db.execute({
+    sql: "SELECT * FROM catalog_orders WHERE status = 'pagado' AND COALESCE(paid_at, created_at) >= ? AND COALESCE(paid_at, created_at) < ? ORDER BY COALESCE(paid_at, created_at) ASC",
+    args: [from, to],
+  });
+  return r.rows.map(toOrder);
+}
+
 /** Pedidos pagados que todavía no salen (por preparar o en preparación). */
 export async function pendingPaidCount(): Promise<number> {
   const db = await getDb();
