@@ -1,5 +1,5 @@
 import "server-only";
-import { dailyNews, type NewsSlot } from "@/config/daily-news";
+import { dailyNews, newsSkips, type NewsSlot } from "@/config/daily-news";
 import { MAX_PER_SEND, pendingCount, sendCampaign } from "@/lib/campaigns";
 import { buildNewsEmail, newsPlan, type NewsEmail, type NewsPlan } from "@/lib/daily-news-content";
 import { getDb } from "@/lib/db";
@@ -45,6 +45,7 @@ export async function runDailyNews(slot: NewsSlot, opts: { now?: number; budgetM
   const deadline = Date.now() + (opts.budgetMs ?? 200_000);
   const plan = newsPlan(slot, now);
   if (!dailyNews.enabled || process.env.NOVEDADES_AUTO === "0") return none("El correo diario de novedades está apagado.", plan);
+  if (newsSkips[plan.dateKey]?.includes(slot)) return none("Este correo se apagó solo por hoy (ver newsSkips).", plan);
   if (!isEmailConfigured()) return none("El envío de correos no está configurado.", plan);
   if (now > plan.sendAt + dailyNews.maxLateHours * HOUR) return none("La hora de este correo ya pasó hace rato: no se envía tarde.", plan);
   if (now < plan.windowEnd - 10 * 60_000) return none("Todavía no es hora de armar este correo.", plan);

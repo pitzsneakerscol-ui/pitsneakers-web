@@ -27,3 +27,9 @@ export type NewsSlot = keyof typeof dailyNews.hours;
  * 14 dic 2026: el dueño encendió el correo a mediodía y pidió que el de la mañana saliera a las 2 p. m. solo ese día.
  */
 export const newsOverrides: Record<string, Partial<Record<NewsSlot, number>>> = {};
+
+/**
+ * Turnos que NO salen un día puntual (fecha de Bogotá → turnos). El resto de días sigue igual.
+ * 24 dic 2026: ese día salió el correo de Feliz Navidad a toda la lista y el dueño pidió no mandar el de las 7 p. m.
+ */
+export const newsSkips: Record<string, readonly NewsSlot[]> = { "2026-12-24": ["pm"] };
