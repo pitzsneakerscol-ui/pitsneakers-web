@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { after } from "next/server";
 import { syncTracking, skyStatusLabel } from "@/lib/tracking-sync";
+import { syncSalesSheet } from "@/lib/sales-sheet";
 import { backfillSellers, listOrderPhotos, listOrders, type OrderStatus } from "@/lib/catalog-orders";
 import { ORDER_MAIL_LABEL, currentMailKind, listOrderMails, type OrderMailKind } from "@/lib/order-mail-log";
 import { getPayoutInfos, sellerNames } from "@/lib/seller-payout";
@@ -71,6 +72,8 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
   const sky = isSkydropxConfigured();
   // Pone al día el rastreo de los pedidos en camino sin hacer esperar la página (se ve al recargar).
   if (sky) after(() => syncTracking({ staleMs: 10 * 60_000, limit: 10 }).catch(() => undefined));
+  // Hoja de ventas: manda las ventas que falten (nuevas o con cambios). Sin hoja conectada o sin pendientes no hace nada.
+  after(() => syncSalesSheet().catch(() => undefined));
   const credits = await skySaldo();
   const filter = FILTERS.some(([k]) => k === f) ? (f as (typeof FILTERS)[number][0]) : "todos";
   await backfillSellers().catch(() => undefined);
@@ -141,6 +144,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
           <div className="flex flex-wrap gap-2">
             <Link href="/admin/verificaciones" className={btnGhost}>Verificar pares</Link>
             <a href="#buscar" className={btnGhost}>Buscar un pedido</a>
+            <Link href="/admin/pedidos/hoja" className={btnGhost}>Hoja de ventas</Link>
             <Link href="/admin/pedidos/nuevo" className={btnPrimary}>Crear pedido de WhatsApp o Instagram</Link>
           </div>
         </div>

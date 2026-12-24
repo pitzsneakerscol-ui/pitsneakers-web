@@ -87,6 +87,13 @@ export interface CatalogOrder {
   sellerDroppedAt: number | null;
   /** de dónde llegó el comprador: "fuente|campaña|pieza" del enlace con el que entró a la página ("" = no se sabe) */
   source: string;
+  /** hoja de ventas: de quién es el par ("" = no se preguntó, "casa", "vendedor" = dueño escrito a mano) */
+  ownerKind: "" | "casa" | "vendedor";
+  ownerName: string;
+  ownerPhone: string;
+  ownerDocument: string;
+  /** hoja de ventas: lo que se le consigna al dueño escrito a mano */
+  ownerPayout: number;
 }
 
 const toOrder = (r: Record<string, unknown>): CatalogOrder => ({
@@ -146,13 +153,18 @@ const toOrder = (r: Record<string, unknown>): CatalogOrder => ({
   sellerConfirmedAt: r.seller_confirmed_at === null || r.seller_confirmed_at === undefined ? null : Number(r.seller_confirmed_at),
   sellerDroppedAt: r.seller_dropped_at === null || r.seller_dropped_at === undefined ? null : Number(r.seller_dropped_at),
   source: String(r.source ?? ""),
+  ownerKind: r.owner_kind === "casa" || r.owner_kind === "vendedor" ? r.owner_kind : "",
+  ownerName: String(r.owner_name ?? ""),
+  ownerPhone: String(r.owner_phone ?? ""),
+  ownerDocument: String(r.owner_document ?? ""),
+  ownerPayout: Number(r.owner_payout ?? 0),
 });
 
 // Sin 0/O/1/I: la referencia se dicta por WhatsApp sin confundirse.
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const newReference = () => "PITS-" + Array.from(randomBytes(7), (b) => ALPHABET[b % ALPHABET.length]).join("");
 
-export async function createOrder(o: Omit<CatalogOrder, "id" | "reference" | "status" | "wompiId" | "paymentMethod" | "emailed" | "createdAt" | "paidAt" | "fulfillment" | "carrier" | "tracking" | "shipNote" | "shippedAt" | "deliveredAt" | "skyShipmentId" | "labelUrl" | "shipCost" | "skyStatus" | "trackedAt" | "verifChecks" | "verifBy" | "verifAt" | "verifNote" | "verifResult" | "verifSellerNote" | "sellerId" | "payoutAmount" | "payoutStatus" | "payoutStartedAt" | "payoutPaidAt" | "sellerConfirmedAt" | "sellerDroppedAt" | "shipFee" | "bfMarkup" | "delivery" | "source"> & { shipFee?: number; bfMarkup?: number; delivery?: Delivery; shipPostal?: string; source?: string; noSeller?: boolean }): Promise<CatalogOrder> {
+export async function createOrder(o: Omit<CatalogOrder, "id" | "reference" | "status" | "wompiId" | "paymentMethod" | "emailed" | "createdAt" | "paidAt" | "fulfillment" | "carrier" | "tracking" | "shipNote" | "shippedAt" | "deliveredAt" | "skyShipmentId" | "labelUrl" | "shipCost" | "skyStatus" | "trackedAt" | "verifChecks" | "verifBy" | "verifAt" | "verifNote" | "verifResult" | "verifSellerNote" | "sellerId" | "payoutAmount" | "payoutStatus" | "payoutStartedAt" | "payoutPaidAt" | "sellerConfirmedAt" | "sellerDroppedAt" | "shipFee" | "bfMarkup" | "delivery" | "source" | "ownerKind" | "ownerName" | "ownerPhone" | "ownerDocument" | "ownerPayout"> & { shipFee?: number; bfMarkup?: number; delivery?: Delivery; shipPostal?: string; source?: string; noSeller?: boolean }): Promise<CatalogOrder> {
   const db = await getDb();
   for (let i = 0; i < 5; i++) {
     const reference = newReference();
@@ -239,7 +251,7 @@ export async function setPayoutStatus(id: number, status: PayoutStatus): Promise
   const paid = status === "pagado" ? now : null;
   const db = await getDb();
   await db.execute({
-    sql: "UPDATE catalog_orders SET payout_status = ?, payout_started_at = ?, payout_paid_at = ? WHERE id = ?",
+    sql: "UPDATE catalog_orders SET payout_status = ?, payout_started_at = ?, payout_paid_at = ?, sheet_sent_at = NULL WHERE id = ?",
     args: [status === "pendiente" ? "" : status, started, paid, id],
   });
   return { order: (await getOrderById(id))!, changed: true };
@@ -319,7 +331,7 @@ export async function advanceFulfillment(id: number, from: Fulfillment, to: "des
   const deliveredAt = to === "entregado" ? now : before.deliveredAt;
   const db = await getDb();
   const r = await db.execute({
-    sql: "UPDATE catalog_orders SET fulfillment = ?, shipped_at = ?, delivered_at = ? WHERE id = ? AND fulfillment = ?",
+    sql: "UPDATE catalog_orders SET fulfillment = ?, shipped_at = ?, delivered_at = ?, sheet_sent_at = NULL WHERE id = ? AND fulfillment = ?",
     args: [to, shippedAt, deliveredAt, id, from],
   });
   if (r.rowsAffected === 0) return null;
@@ -412,11 +424,37 @@ export async function saveOrderShipping(
 ): Promise<boolean> {
   const db = await getDb();
   const r = await db.execute({
-    sql: `UPDATE catalog_orders SET buyer_phone = ?, buyer_city = ?, ship_department = ?, ship_address = ?, ship_complement = ?, ship_document = ?, ship_notes = ?, ship_postal = ?
+    sql: `UPDATE catalog_orders SET buyer_phone = ?, buyer_city = ?, ship_department = ?, ship_address = ?, ship_complement = ?, ship_document = ?, ship_notes = ?, ship_postal = ?, sheet_sent_at = NULL
           WHERE id = ? AND sky_shipment_id = ''`,
     args: [s.phone, s.city, s.department, s.address, s.complement, s.document, s.notes, s.postal, id],
   });
   return r.rowsAffected > 0;
+}
+
+/** Hoja de ventas: guarda de quién es el par de un pedido creado a mano (de la casa, o un vendedor con sus datos y lo que se le consigna). */
+export async function saveOrderOwner(id: number, o: { kind: "casa" | "vendedor"; name: string; phone: string; document: string; payout: number }): Promise<void> {
+  const db = await getDb();
+  await db.execute({
+    sql: "UPDATE catalog_orders SET owner_kind = ?, owner_name = ?, owner_phone = ?, owner_document = ?, owner_payout = ?, sheet_sent_at = NULL WHERE id = ?",
+    args: [o.kind, o.name.slice(0, 80), o.phone.slice(0, 20), o.document.slice(0, 14), Math.max(0, Math.round(o.payout)), id],
+  });
+}
+
+/** Hoja de ventas: ventas pagadas que falta mandar (nuevas, o con un cambio que la hoja muestra), de la más vieja a la más nueva. */
+export async function listOrdersForSheet(sinceMs: number, limit = 40): Promise<CatalogOrder[]> {
+  const db = await getDb();
+  const r = await db.execute({
+    sql: "SELECT * FROM catalog_orders WHERE status = 'pagado' AND sheet_sent_at IS NULL AND COALESCE(paid_at, created_at) >= ? ORDER BY COALESCE(paid_at, created_at) ASC LIMIT ?",
+    args: [sinceMs, limit],
+  });
+  return r.rows.map((row) => toOrder(row as Record<string, unknown>));
+}
+
+/** Hoja de ventas: marca como enviadas las ventas que la hoja recibió. Solo si no cambiaron mientras se mandaban. */
+export async function markSheetSent(ids: number[], startedAt: number): Promise<void> {
+  if (ids.length === 0) return;
+  const db = await getDb();
+  await db.execute({ sql: `UPDATE catalog_orders SET sheet_sent_at = ? WHERE sheet_sent_at IS NULL AND id IN (${ids.map(() => "?").join(",")})`, args: [startedAt, ...ids] });
 }
 
 /**
@@ -435,7 +473,7 @@ export async function setOrderPickup(id: number): Promise<boolean> {
 /** Guarda el correo del cliente en un pedido (ventas creadas a mano sin correo, o un correo mal escrito). */
 export async function saveOrderEmail(id: number, email: string): Promise<boolean> {
   const db = await getDb();
-  const r = await db.execute({ sql: "UPDATE catalog_orders SET buyer_email = ? WHERE id = ?", args: [email, id] });
+  const r = await db.execute({ sql: "UPDATE catalog_orders SET buyer_email = ?, sheet_sent_at = NULL WHERE id = ?", args: [email, id] });
   return r.rowsAffected > 0;
 }
 
@@ -601,7 +639,7 @@ export async function updateFulfillment(id: number, input: FulfillmentInput): Pr
 
   const db = await getDb();
   await db.execute({
-    sql: "UPDATE catalog_orders SET fulfillment = ?, carrier = ?, tracking = ?, ship_note = ?, shipped_at = ?, delivered_at = ? WHERE id = ?",
+    sql: "UPDATE catalog_orders SET fulfillment = ?, carrier = ?, tracking = ?, ship_note = ?, shipped_at = ?, delivered_at = ?, sheet_sent_at = NULL WHERE id = ?",
     args: [input.step, keepShipment ? carrier : order.carrier, keepShipment ? tracking : order.tracking, note, shippedAt, deliveredAt, id],
   });
 

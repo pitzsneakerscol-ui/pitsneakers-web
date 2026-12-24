@@ -581,6 +581,12 @@ const SCHEMA = [
     sent_at INTEGER NOT NULL,
     PRIMARY KEY (campaign, phone)
   )`,
+  // Ajustes sueltos del panel (clave → valor). Hoy: el enlace de la hoja de ventas.
+  `CREATE TABLE IF NOT EXISTS app_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
   // Parte diario de Jarvis (uno por día). mensajes = lista JSON de los textos que se le mandan al dueño por WhatsApp.
   `CREATE TABLE IF NOT EXISTS jarvis_partes (
     fecha TEXT PRIMARY KEY,
@@ -681,6 +687,14 @@ const ADDED_COLUMNS: Record<string, [string, string][]> = {
     ["seller_dropped_at", "INTEGER"],
     // De dónde llegó el comprador ("fuente|campaña|pieza", por las etiquetas utm_* del enlace con el que entró). '' = no se sabe.
     ["source", "TEXT NOT NULL DEFAULT ''"],
+    // Hoja de ventas del dueño: de quién es el par ('' = no se preguntó, 'casa', 'vendedor') y, si es de un vendedor que se escribió a mano, sus datos y lo que se le consigna.
+    ["owner_kind", "TEXT NOT NULL DEFAULT ''"],
+    ["owner_name", "TEXT NOT NULL DEFAULT ''"],
+    ["owner_phone", "TEXT NOT NULL DEFAULT ''"],
+    ["owner_document", "TEXT NOT NULL DEFAULT ''"],
+    ["owner_payout", "INTEGER NOT NULL DEFAULT 0"],
+    // Cuándo se mandó la venta a la hoja de ventas. NULL = falta mandarla (o cambió algo y hay que volver a mandarla).
+    ["sheet_sent_at", "INTEGER"],
   ],
   users: [
     ["email", "TEXT NOT NULL DEFAULT ''"],

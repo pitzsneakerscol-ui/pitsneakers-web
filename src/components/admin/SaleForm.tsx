@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useMemo, useRef, useState, useTransition } from "react";
+import { useActionState, useMemo, useRef, useState, useTransition, type FormEvent } from "react";
 import { registerSale } from "@/app/admin/pedidos/nuevo/actions";
 import { flipModelPhoto, uploadModelPhoto } from "@/app/admin/catalogo/actions";
 import { MESSAGE_TYPES, SALE_CHANNELS, type SaleCopy, type SaleProduct, type SaleState } from "@/lib/sale-shared";
@@ -69,8 +69,12 @@ export default function SaleForm({ products, previous = [], startRef = "" }: { p
   const [picked, setPicked] = useState<SaleProduct | null>(null);
   const [size, setSize] = useState("");
   const [price, setPrice] = useState("");
-  const [seller, setSeller] = useState<"ninguno" | "revendedor">("ninguno");
+  // Hoja de ventas: de quién es el par. Vacío = todavía no se eligió (hay que elegir para crear el pedido).
+  const [seller, setSeller] = useState<"" | "casa" | "vendedor" | "revendedor">("");
+  const [ownerPayout, setOwnerPayout] = useState("");
   const [type, setType] = useState<string>("confirmada");
+  // Lo de siempre con un vendedor: el precio de la venta menos $50.000 de comisión y $20.000 de envío.
+  const suggestedPayout = Math.max(0, (Number(price.replace(/\D/g, "")) || 0) - 70_000);
   const [carrier, setCarrier] = useState("");
 
   // Par que no está en la página: su foto se prepara igual que las del catálogo.
@@ -99,6 +103,19 @@ export default function SaleForm({ products, previous = [], startRef = "" }: { p
     setMode(next);
     setSize("");
     setPrice(next === "catalogo" && picked ? String(picked.price) : "");
+    if (next === "nuevo" && seller === "revendedor") setSeller("");
+  }
+
+  // Antes de crear el pedido avisa qué le falta a la hoja de ventas. Se puede seguir sin esos datos: quedan vacíos en la hoja.
+  function askSheetData(e: FormEvent<HTMLFormElement>) {
+    const fd = new FormData(e.currentTarget);
+    const has = (k: string) => String(fd.get(k) ?? "").trim() !== "";
+    const missing = [!has("phone") && "el celular del cliente", !has("document") && "la cédula del cliente", !has("city") && "la ciudad", seller === "vendedor" && !has("ownerPhone") && "el celular del vendedor", seller === "vendedor" && !has("ownerDocument") && "la cédula del vendedor"].filter(Boolean);
+    if (seller && missing.length > 0 && !window.confirm(`Para la hoja de ventas falta: ${missing.join(", ")}.\n\nAceptar: crear el pedido así (esas casillas quedan vacías en la hoja).\nCancelar: volver a escribirlos.`)) {
+      e.preventDefault();
+      return;
+    }
+    submitWith(action)(e);
   }
 
   const sendPhoto = (file: File) =>
@@ -134,7 +151,7 @@ export default function SaleForm({ products, previous = [], startRef = "" }: { p
   const priceNumber = Number(digits(price));
 
   return (
-    <form ref={formRef} onSubmit={submitWith(action)} className="space-y-6">
+    <form ref={formRef} onSubmit={askSheetData} className="space-y-6">
       {state.error ? <p role="alert" className="rounded-xl bg-accent/10 px-4 py-3 text-sm font-semibold text-accent">{state.error}</p> : null}
 
       <section className={`${cardCls} space-y-3 p-4 sm:p-5`}>
@@ -284,19 +301,38 @@ export default function SaleForm({ products, previous = [], startRef = "" }: { p
           </div>
         ) : null}
 
-        {mode === "catalogo" && picked ? (
+        {mode === "nuevo" || picked ? (
           <fieldset className="rounded-lg border border-line p-3">
-            <legend className="px-1 text-[11px] font-semibold uppercase tracking-wider text-muted">¿De quién es el par?</legend>
+            <legend className="px-1 text-[11px] font-semibold uppercase tracking-wider text-muted">¿De quién es el par? (va a la hoja de ventas)</legend>
             <input type="hidden" name="seller" value={seller} />
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => setSeller("ninguno")} aria-pressed={seller === "ninguno"} className={tabCls(seller === "ninguno")}>Sin vendedor</button>
-              <button type="button" onClick={() => setSeller("revendedor")} aria-pressed={seller === "revendedor"} className={tabCls(seller === "revendedor")}>Del revendedor que lo publicó</button>
+              <button type="button" onClick={() => setSeller("casa")} aria-pressed={seller === "casa"} className={tabCls(seller === "casa")}>De la casa</button>
+              <button type="button" onClick={() => setSeller("vendedor")} aria-pressed={seller === "vendedor"} className={tabCls(seller === "vendedor")}>De un vendedor (escribo sus datos)</button>
+              {mode === "catalogo" ? <button type="button" onClick={() => setSeller("revendedor")} aria-pressed={seller === "revendedor"} className={tabCls(seller === "revendedor")}>Del revendedor que lo publicó</button> : null}
             </div>
             <p className="mt-2 text-xs text-muted">
-              {seller === "ninguno"
-                ? "El pedido queda solo tuyo: no se le avisa ni se le debe pago a ningún revendedor. El catálogo se usa solo para la foto y el nombre."
-                : "Si ese par está a nombre de un revendedor, el pedido queda a su nombre: lo confirmas y le pagas desde la lista de pedidos, como en una compra de la página."}
+              {seller === "casa"
+                ? "El par es de Pitsneakers: en la hoja sale a nombre de la casa y no se le debe pago a nadie."
+                : seller === "vendedor"
+                  ? "Escribe los datos del dueño del par y cuánto le consignas. Salen en la hoja de ventas tal cual; en el panel el pedido queda solo tuyo."
+                  : seller === "revendedor"
+                    ? "Si ese par está a nombre de un revendedor, el pedido queda a su nombre: lo confirmas y le pagas desde la lista de pedidos, y la hoja toma sus datos del panel."
+                    : "Elige una opción: con eso la hoja de ventas sabe a quién hay que consignarle."}
             </p>
+            {seller === "vendedor" ? (
+              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div><label className={labelCls} htmlFor="ownerName">Nombre completo del vendedor</label><input id="ownerName" name="ownerName" maxLength={80} autoComplete="off" className={inputCls} required /></div>
+                <div><label className={labelCls} htmlFor="ownerPhone">Celular del vendedor</label><input id="ownerPhone" name="ownerPhone" inputMode="tel" autoComplete="off" placeholder="3001234567" className={inputCls} /></div>
+                <div><label className={labelCls} htmlFor="ownerDocument">Cédula del vendedor</label><input id="ownerDocument" name="ownerDocument" inputMode="numeric" maxLength={14} autoComplete="off" className={inputCls} /></div>
+                <div>
+                  <label className={labelCls} htmlFor="ownerPayout">¿Cuánto se le consigna?</label>
+                  <input id="ownerPayout" name="ownerPayout" value={ownerPayout} onChange={(e) => setOwnerPayout(e.target.value)} inputMode="numeric" autoComplete="off" placeholder="680000" className={inputCls} required />
+                  {suggestedPayout > 0 && String(suggestedPayout) !== ownerPayout.replace(/\D/g, "") ? (
+                    <button type="button" onClick={() => setOwnerPayout(String(suggestedPayout))} className="mt-1 text-[11px] font-semibold underline">Usar {formatPrice(suggestedPayout)} (el precio menos $70.000)</button>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
           </fieldset>
         ) : null}
       </section>
@@ -363,10 +399,10 @@ export default function SaleForm({ products, previous = [], startRef = "" }: { p
 
       <section className={`${cardCls} space-y-4 p-4 sm:p-5`}>
         <h2 className="text-sm font-semibold uppercase tracking-wider">3 · Datos de envío</h2>
-        <p className="text-xs text-muted">Déjalos de una vez y el pedido queda listo para la guía: en la lista te sale el botón <strong>Generar guía</strong> de Skydropx y la compras cuando quieras, sin volver a escribir nada. Si todavía no los tienes, déjalos vacíos: el pedido se crea igual y los agregas después desde la lista.</p>
+        <p className="text-xs text-muted">Déjalos de una vez y el pedido queda listo para la guía: en la lista te sale el botón <strong>Generar guía</strong> de Skydropx y la compras cuando quieras, sin volver a escribir nada. Si todavía no los tienes, déjalos vacíos: el pedido se crea igual y los agregas después desde la lista. El celular, la cédula y la ciudad también salen en la hoja de ventas: si el cliente recoge el par, escribe al menos esos tres.</p>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div><label className={labelCls} htmlFor="phone">Celular de quien recibe</label><input id="phone" name="phone" defaultValue={start?.phone ?? ""} inputMode="tel" autoComplete="off" placeholder="3001234567" className={inputCls} /></div>
-          <div><label className={labelCls} htmlFor="document">Cédula (opcional)</label><input id="document" name="document" defaultValue={start?.document ?? ""} inputMode="numeric" autoComplete="off" maxLength={14} className={inputCls} /></div>
+          <div><label className={labelCls} htmlFor="document">Cédula del cliente (va a la hoja de ventas)</label><input id="document" name="document" defaultValue={start?.document ?? ""} inputMode="numeric" autoComplete="off" maxLength={14} className={inputCls} /></div>
           <div>
             <label className={labelCls} htmlFor="department">Departamento</label>
             <select id="department" name="department" defaultValue={start?.department ?? ""} className={`${selectAutoCls} w-full`}>

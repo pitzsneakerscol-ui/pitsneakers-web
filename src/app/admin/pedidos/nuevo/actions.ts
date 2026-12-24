@@ -3,7 +3,8 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { rateLimitHit, requireAdmin } from "@/lib/auth";
-import { createOrder, getOrderById, markEmailed, markManualPaid, saveVerification, updateFulfillment } from "@/lib/catalog-orders";
+import { createOrder, getOrderById, markEmailed, markManualPaid, saveOrderOwner, saveVerification, updateFulfillment } from "@/lib/catalog-orders";
+import { syncSalesSheet } from "@/lib/sales-sheet";
 import { getAllProducts } from "@/lib/products";
 import { isEmail } from "@/lib/reseller-shared";
 import { parseShipping } from "@/lib/shipping-shared";
@@ -70,10 +71,29 @@ export async function registerSale(_prev: SaleState, fd: FormData): Promise<Sale
   // Datos de envío (opcionales): con ellos el pedido queda listo para comprar la guía de Skydropx desde la lista.
   const phone = clean(fd, "phone", 20).replace(/\D/g, "").replace(/^57(?=\d{10}$)/, "");
   if (phone && !/^3\d{9}$/.test(phone)) return { error: "El celular debe tener 10 dígitos (empieza por 3) o déjalo vacío." };
-  const hasShip = ["department", "city", "address"].some((k) => clean(fd, k, 120));
+  // Con departamento o dirección es un envío y se valida completo. Solo ciudad o cédula (sin dirección) se guardan tal cual: son para la hoja de ventas.
+  const hasShip = ["department", "address"].some((k) => clean(fd, k, 120));
+  const looseCity = clean(fd, "city", 60);
+  const looseDocument = clean(fd, "document", 14).replace(/\D/g, "");
+  if (!hasShip && looseDocument && !/^\d{5,12}$/.test(looseDocument)) return { error: "La cédula debe tener entre 5 y 12 números, o déjala vacía." };
   const ship = hasShip ? parseShipping(fd) : null;
   if (ship && "error" in ship) return { error: ship.error };
   if (ship && !phone) return { error: "Para dejar listo el envío escribe también el celular de quien recibe: la transportadora lo exige." };
+
+  // Hoja de ventas: de quién es el par. "casa" = propio; "vendedor" = se escriben sus datos y lo que se le consigna; "revendedor" = el que lo publicó en la página (sus datos ya están en el panel).
+  const ownerChoice = clean(fd, "seller", 12);
+  if (!["casa", "vendedor", "revendedor"].includes(ownerChoice)) return { error: "Elige de quién es el par: de la casa o de un vendedor. Es para la hoja de ventas." };
+  if (ownerChoice === "revendedor" && offCatalog) return { error: "Ese par no está en la página: elige si es de la casa o escribe los datos del vendedor." };
+  const ownerName = clean(fd, "ownerName", 80);
+  const ownerPhone = clean(fd, "ownerPhone", 20).replace(/\D/g, "").replace(/^57(?=\d{10}$)/, "");
+  const ownerDocument = clean(fd, "ownerDocument", 14).replace(/\D/g, "");
+  const ownerPayout = Number(clean(fd, "ownerPayout", 20).replace(/\D/g, ""));
+  if (ownerChoice === "vendedor") {
+    if (ownerName.length < 3) return { error: "Escribe el nombre completo del vendedor dueño del par." };
+    if (ownerPhone && !/^3\d{9}$/.test(ownerPhone)) return { error: "El celular del vendedor debe tener 10 números (empieza por 3) o déjalo vacío." };
+    if (ownerDocument && !/^\d{5,12}$/.test(ownerDocument)) return { error: "La cédula del vendedor debe tener entre 5 y 12 números, o déjala vacía." };
+    if (!(ownerPayout > 0 && ownerPayout <= amount)) return { error: "Escribe cuánto se le consigna al vendedor (en pesos, sin puntos). No puede ser más que el precio de la venta." };
+  }
 
   const carrier = clean(fd, "carrier", 40);
   const tracking = clean(fd, "tracking", 60);
@@ -102,18 +122,20 @@ export async function registerSale(_prev: SaleState, fd: FormData): Promise<Sale
     buyerName: name,
     buyerEmail: email,
     buyerPhone: phone,
-    buyerCity: ship?.data.city ?? "",
+    buyerCity: ship?.data.city ?? looseCity,
     shipDepartment: ship?.data.department ?? "",
     shipAddress: ship?.data.address ?? "",
     shipComplement: ship?.data.complement ?? "",
-    shipDocument: ship?.data.document ?? "",
+    shipDocument: ship?.data.document ?? looseDocument,
     shipNotes: ship?.data.notes ?? "",
     shipPostal: ship?.data.postal ?? "",
     // Venta por fuera de la página: el anuncio lo escribe el equipo, según la "Ref. anuncio" del mensaje del cliente.
     source: manualSource(clean(fd, "adref", 60)),
     // Sin vendedor: par que no está en la página, o del catálogo cuando el dueño lo vende por su cuenta.
-    noSeller: offCatalog || clean(fd, "seller", 12) !== "revendedor",
+    noSeller: offCatalog || ownerChoice !== "revendedor",
   });
+  if (ownerChoice === "casa") await saveOrderOwner(created.id, { kind: "casa", name: "", phone: "", document: "", payout: 0 });
+  if (ownerChoice === "vendedor") await saveOrderOwner(created.id, { kind: "vendedor", name: ownerName, phone: ownerPhone, document: ownerDocument, payout: ownerPayout });
 
   // Deja el pedido en el paso del mensaje, para que el seguimiento y el correo muestren lo mismo.
   const start = type === "en_camino" ? "hacia_verificacion" : type === "recibido" || type === "verificado" ? "preparando" : "por_preparar";
@@ -138,6 +160,8 @@ export async function registerSale(_prev: SaleState, fd: FormData): Promise<Sale
   const sent = email ? await sendOrderEmail(order, kind, mail) : null;
   const pushStep: OrderPushStep = type === "en_camino" || type === "recibido" || type === "verificado" || type === "despachado" || type === "entregado" ? type : "confirmada";
   after(() => pushOrderStep(order, pushStep));
+  // La venta pasa sola a la hoja de ventas (si está conectada). Si falla, se reintenta al abrir la lista de pedidos.
+  after(() => syncSalesSheet().catch(() => undefined));
 
   revalidatePath("/admin/pedidos");
   redirect(`/admin/pedidos?ok=${encodeURIComponent(order.reference)}&g=4&m=${sent ? (sent.ok ? "1" : "0") : "sin"}#${order.reference}`);
