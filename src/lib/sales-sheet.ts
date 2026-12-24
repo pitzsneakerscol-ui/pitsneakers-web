@@ -15,7 +15,7 @@ export const SHEET_HEAD = [
 ];
 
 /** Cómo va la casa en las columnas del consignante cuando el par es propio. */
-const HOUSE = { name: "PITSNEAKERS", last: "SAS", phone: "3183892136", document: "901926970" };
+const HOUSE = { name: "PITSNEAKERS SAS", last: "PITSNEAKERS SAS", phone: "3183892136", document: "901926970(2)" };
 
 const loose = (v: string) => v.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^a-z0-9@]+/g, "");
 const words = (v: string) => v.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").split(/[^a-z0-9]+/).filter((w) => w.length >= 2);
@@ -119,7 +119,7 @@ export async function buildSheetRows(orders: CatalogOrder[], yesNo = false): Pro
       paidMs,
       cells: [
         o.buyerEmail.toUpperCase(), name, last, digits(o.buyerPhone.replace(/\D/g, "").slice(-10)), digits(o.shipDocument),
-        sName, sLast, digits(sPhone.replace(/\D/g, "").slice(-10)), digits(sDoc),
+        sName, sLast, digits(sPhone.replace(/\D/g, "").slice(-10)), house ? sDoc : digits(sDoc),
         `${o.brand} ${o.productName}`.toUpperCase(), o.size && o.size !== "Única" ? `${o.size} US` : "X", o.buyerCity.toUpperCase(),
         o.amount, toSeller || "", toSeller ? Math.round(toSeller * 0.004) : 0, 0, o.amount - toSeller - (yesNo && toSeller ? Math.round(toSeller * 0.004) : 0),
         paid, shipped, dayBogota(paidMs), o.reference, o.paymentMethod,

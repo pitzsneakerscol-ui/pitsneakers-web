@@ -96,6 +96,7 @@ function sumas(sh, totales, ultima) {
     totales = Math.max(sh.getLastRow(), ultima) + 2;
     sh.getRange(totales, C.CIUDAD).setValue("TOTALES");
     sh.getRange(totales + 1, C.CIUDAD).setValue("PENDIENTE POR PAGAR");
+    sh.getRange(2, C.CONSIGNADO, 1, 5).copyTo(sh.getRange(totales, C.CONSIGNADO, 2, 5), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
     sh.getRange(totales, C.CIUDAD, 2, 6).setFontWeight("bold");
   }
   var fin = totales - 1;
@@ -103,7 +104,6 @@ function sumas(sh, totales, ultima) {
   for (var i = 0; i < letras.length; i++) sh.getRange(totales, C.CONSIGNADO + i).setFormula("=SUM(" + letras[i] + "2:" + letras[i] + fin + ")");
   var abajo = String(sh.getRange(totales + 1, C.CIUDAD).getValue()).trim().toUpperCase();
   if (abajo === "PENDIENTE POR PAGAR") sh.getRange(totales + 1, C.CONSIGNAR).setFormula('=SUMPRODUCT((R2:R' + fin + '<>"SI")*N2:N' + fin + ")");
-  sh.getRange(2, C.CONSIGNADO, 1, 5).copyTo(sh.getRange(totales, C.CONSIGNADO, 2, 5), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
 }
 
 /** Pestaña de un mes nuevo: copia de la más reciente, sin sus ventas. */
