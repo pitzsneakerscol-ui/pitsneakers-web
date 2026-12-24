@@ -1,6 +1,7 @@
 import { after } from "next/server";
 import { applyTransaction, markEmailed } from "@/lib/catalog-orders";
 import { syncSalesSheet } from "@/lib/sales-sheet";
+import { addOrderContact } from "@/lib/order-contacts";
 import { isDbConfigured } from "@/lib/db";
 import { isEmailConfigured, sendEmail } from "@/lib/email";
 import { sendOrderEmail } from "@/lib/order-mail-log";
@@ -41,6 +42,8 @@ export async function POST(request: Request) {
   if (res.justPaid) await pushOrderStep(res.order, "confirmada");
   // La venta pasa sola a la hoja de ventas del dueño (si está conectada). Si falla, se reintenta al abrir la lista de pedidos.
   if (res.justPaid) after(() => syncSalesSheet().catch(() => undefined));
+  // El cliente entra a Contactos (la lista de los correos a la comunidad). Los pagos de prueba no.
+  if (res.justPaid && !isWompiTest()) after(() => addOrderContact(res.order));
   // Meta: la compra se avisa desde el servidor (no depende de que el cliente vuelva al sitio). El píxel de /pago/resultado usa el mismo
   // id de evento, así Meta la cuenta una sola vez. Los pagos de prueba no se cuentan.
   if (res.justPaid && !isWompiTest()) {

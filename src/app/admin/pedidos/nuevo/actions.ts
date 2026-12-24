@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { rateLimitHit, requireAdmin } from "@/lib/auth";
 import { createOrder, getOrderById, markEmailed, markManualPaid, saveOrderOwner, saveVerification, updateFulfillment } from "@/lib/catalog-orders";
 import { syncSalesSheet } from "@/lib/sales-sheet";
+import { addOrderContact } from "@/lib/order-contacts";
 import { getAllProducts } from "@/lib/products";
 import { isEmail } from "@/lib/reseller-shared";
 import { parseShipping } from "@/lib/shipping-shared";
@@ -148,6 +149,8 @@ export async function registerSale(_prev: SaleState, fd: FormData): Promise<Sale
 
   const order = await getOrderById(created.id);
   if (!order) return { error: "No se pudo crear el pedido. Intenta de nuevo." };
+  // Si la venta trae correo, el cliente entra a Contactos (la lista de los correos a la comunidad).
+  if (order.buyerEmail) after(() => addOrderContact(order));
   const mail =
     type === "confirmada" ? buyerPaidEmail(order)
     : type === "en_camino" ? buyerOnTheWayEmail(order)

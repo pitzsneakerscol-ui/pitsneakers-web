@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
+import { addOrderContact } from "@/lib/order-contacts";
 import type { CatalogOrder } from "@/lib/catalog-orders";
 import { addOrderPhoto, claimGuide, clearGuide, deleteOrderPhoto, deleteOrders, getOrderById, listOrders, orderPhotoIds, photoRoom, releaseGuide, saveGuide, setSkyStatus, saveOrderEmail, saveOrderShipping, setOrderPickup, markSellerConfirmed, saveVerification, setPayoutStatus, updateFulfillment } from "@/lib/catalog-orders";
 import { MAX_PHOTO_BYTES, isVerified, parseChecks, parseVerifResult } from "@/lib/verification-shared";
@@ -186,6 +187,7 @@ export async function saveBuyerEmail(fd: FormData): Promise<void> {
   const email = text(fd, "email").trim().toLowerCase().slice(0, 120);
   if (!isEmail(email)) fail("Ese correo no es válido. Revisa cómo está escrito.");
   if (!(await saveOrderEmail(o.id, email))) fail("No se guardó el correo. Recarga la página e inténtalo de nuevo.");
+  if (o.status === "pagado") await addOrderContact({ ...o, buyerEmail: email });
   revalidatePath("/admin", "layout");
   redirect(`${home}?ok=${encodeURIComponent(o.reference)}&${home.endsWith("verificaciones") ? "v=3" : "g=10"}#${o.reference}`);
 }

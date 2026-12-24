@@ -3,15 +3,15 @@ import Link from "next/link";
 import { contactStats, listContacts, PAGE_SIZE } from "@/lib/contacts";
 import ContactImportForm from "@/components/admin/ContactImportForm";
 import { btnGhost, btnPrimary, cardCls, inputCls, selectAutoCls } from "@/components/reseller/ui";
-import { contactAction } from "./actions";
+import { contactAction, importOrdersToContacts } from "./actions";
 
 export const metadata: Metadata = { title: "Contactos" };
 export const dynamic = "force-dynamic";
 
 type Filter = "todos" | "activos" | "bajas";
 
-export default async function ContactosPage({ searchParams }: { searchParams: Promise<{ q?: string; f?: string; pag?: string }> }) {
-  const { q = "", f = "todos", pag = "1" } = await searchParams;
+export default async function ContactosPage({ searchParams }: { searchParams: Promise<{ q?: string; f?: string; pag?: string; ok?: string }> }) {
+  const { q = "", f = "todos", pag = "1", ok = "" } = await searchParams;
   const filter: Filter = f === "activos" || f === "bajas" ? f : "todos";
   const query = q.trim().slice(0, 60);
   const stats = await contactStats();
@@ -37,13 +37,17 @@ export default async function ContactosPage({ searchParams }: { searchParams: Pr
             Correos y celulares de la comunidad. Escríbeles desde “Enviar campaña de correo” (cada correo lleva su enlace de baja) o descarga el CSV para usarlo en Resend.
           </p>
         </div>
-        {stats.active > 0 && (
-          <div className="flex flex-wrap gap-2">
-            <Link href="/admin/contactos/campana" className={btnPrimary}>Enviar campaña de correo</Link>
-            <a href="/admin/contactos/exportar" className={btnGhost}>Descargar CSV para Resend</a>
-          </div>
-        )}
+        <div className="flex flex-wrap gap-2">
+          <form action={importOrdersToContacts}>
+            <button type="submit" className={btnGhost}>Traer correos de los pedidos</button>
+          </form>
+          {stats.active > 0 && <Link href="/admin/contactos/campana" className={btnPrimary}>Enviar campaña de correo</Link>}
+          {stats.active > 0 && <a href="/admin/contactos/exportar" className={btnGhost}>Descargar CSV para Resend</a>}
+        </div>
       </header>
+
+      {ok && <p role="status" className="rounded-xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">{ok.slice(0, 200)}</p>}
+      <p className="text-xs text-muted">Quien compra entra solo a esta lista cuando su pedido queda pagado. Si alguien se dio de baja, sigue de baja.</p>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
         <div className={`${cardCls} p-4`}>

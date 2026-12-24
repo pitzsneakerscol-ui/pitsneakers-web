@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { contactsFromCsv, deleteContact, importContacts, MAX_IMPORT_BYTES, MAX_IMPORT_ROWS, setContactUnsubscribed } from "@/lib/contacts";
 import type { ActionState } from "@/lib/reseller-shared";
+import { redirect } from "next/navigation";
+import { importOrderContacts } from "@/lib/order-contacts";
 
 /** Carga un CSV de contactos (el que prepara Claude desde el Excel viejo, o uno exportado de Resend con la columna unsubscribed). */
 export async function importContactsAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
@@ -45,4 +47,13 @@ export async function contactAction(fd: FormData): Promise<void> {
   else if (action === "borrar") await deleteContact(id);
   else return;
   revalidatePath("/admin/contactos");
+}
+
+/** Pasa a Contactos los correos de los pedidos pagados. Los nuevos entran solos; este botón sirve para ponerse al día. */
+export async function importOrdersToContacts(): Promise<void> {
+  await requireAdmin();
+  const r = await importOrderContacts();
+  revalidatePath("/admin/contactos");
+  const msg = `${r.added} nuevo${r.added === 1 ? "" : "s"} desde los pedidos, ${r.updated} ya estaban${r.invalid ? `, ${r.invalid} con correo no válido` : ""}.`;
+  redirect(`/admin/contactos?ok=${encodeURIComponent(msg)}`);
 }
