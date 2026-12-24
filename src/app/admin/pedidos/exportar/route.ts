@@ -3,6 +3,8 @@ import { getDb, isDbConfigured } from "@/lib/db";
 import { listPaidOrdersOfMonth } from "@/lib/catalog-orders";
 import { getPayoutInfos } from "@/lib/seller-payout";
 import { todayBogota } from "@/lib/reseller-shared";
+import { sellerForProductId } from "@/lib/offer-seller";
+import { sellerBreakdown } from "@/lib/payout";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +13,7 @@ const HEAD = [
   "CORREO", "NOMBRE COMPRADOR", "APELLIDO COMPRADOR", "CELULAR COMPRADOR", "CEDULA COMPRADOR",
   "NOMBRE DE CONSIGNANTE", "APELLIDO CONSIGNANTE", "CELULAR CONSIGNANTE", "CEDULA DE CONSIGNANTE",
   "REFERENCIA", "TALLA", "CIUDAD", "CONSIGNADO", "CONSIGNAR", "4X1000", "IVA 19%", "TOTAL", "PAGO", "DESPACHADO",
-  "FECHA", "PEDIDO", "CANAL",
+  "FECHA", "PEDIDO", "CANAL", "VENDEDOR SEGUN", "CODIGO DEL PAR",
 ];
 
 const clean = (v: string | number) => String(v).replace(/[\t\r\n]+/g, " ").trim();
@@ -35,7 +37,14 @@ export async function GET(request: Request) {
   const month = /^\d{4}-\d{2}$/.test(asked) ? asked : todayBogota().slice(0, 7);
   const orders = await listPaidOrdersOfMonth(month);
 
-  const sellerIds = [...new Set(orders.map((o) => o.sellerId).filter((id): id is number => Boolean(id)))];
+  // Pedido sin vendedor en el panel (casi siempre creado a mano): se busca de quién es el par en el catálogo y cuánto le tocaría.
+  const guessed = new Map<number, { userId: number; receives: number }>();
+  for (const o of orders) {
+    if (o.sellerId) continue;
+    const s = await sellerForProductId(o.productId).catch(() => null);
+    if (s) guessed.set(o.id, { userId: s.userId, receives: sellerBreakdown(Math.max(0, o.amount + o.discount - o.fee - o.shipFee - o.bfMarkup), s.kind).receives });
+  }
+  const sellerIds = [...new Set([...orders.map((o) => o.sellerId), ...[...guessed.values()].map((g) => g.userId)].filter((id): id is number => Boolean(id)))];
   const sellers = new Map<number, { name: string; whatsapp: string }>();
   if (sellerIds.length > 0) {
     const db = await getDb();
@@ -47,10 +56,12 @@ export async function GET(request: Request) {
   const lines = [HEAD.join("\t")];
   for (const o of orders) {
     const [name, last] = splitName(o.buyerName);
-    const seller = o.sellerId ? sellers.get(o.sellerId) : undefined;
-    const info = o.sellerId ? payInfos.get(o.sellerId) : undefined;
+    const guess = guessed.get(o.id);
+    const sid = o.sellerId || guess?.userId || 0;
+    const seller = sid ? sellers.get(sid) : undefined;
+    const info = sid ? payInfos.get(sid) : undefined;
     const [sName, sLast] = splitName(info?.holder || seller?.name || "");
-    const toSeller = o.sellerId ? o.payoutAmount : 0;
+    const toSeller = o.sellerId ? o.payoutAmount : guess?.receives ?? 0;
     lines.push([
       o.buyerEmail.toUpperCase(), name, last, o.buyerPhone.replace(/\D/g, "").slice(-10), o.shipDocument.replace(/\D/g, ""),
       sName, sLast, (seller?.whatsapp ?? "").replace(/\D/g, "").slice(-10), (info?.document ?? "").replace(/\D/g, ""),
@@ -58,6 +69,7 @@ export async function GET(request: Request) {
       o.amount, toSeller || "", toSeller ? Math.round(toSeller * 0.004) : 0, 0, o.amount - toSeller,
       o.sellerId && o.payoutStatus === "pagado" ? "SI" : "", ["despachado", "entregado"].includes(o.fulfillment) ? "SI" : "",
       dayBogota(o.paidAt ?? o.createdAt), o.reference, o.paymentMethod,
+      o.sellerId ? "PANEL" : guess ? "CATALOGO" : "SIN ENCONTRAR", o.productId,
     ].map(clean).join("\t"));
   }
   return new Response(lines.join("\n"), { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
