@@ -6,7 +6,7 @@ import { Product, ProductCategory, ProductGroup } from "@/types/product";
 import { siteConfig } from "@/config/site";
 import { fetchProductsFromSheet } from "@/lib/sheet-source";
 import { groupPriceRange, groupProducts, groupPromo } from "@/lib/grouping";
-import { loadLiveOverlay, normSizeKey, type PriceOverride } from "@/lib/catalog-live";
+import { loadFreshOverlay, loadLiveOverlay, normSizeKey, type LiveOverlay, type PriceOverride } from "@/lib/catalog-live";
 import { bfPricesLive, campaignMarkup } from "@/lib/sale";
 import { applyCampaignMarkup } from "@/lib/campaign-pricing";
 import { modelStoryOf } from "@/lib/model-stories";
@@ -71,10 +71,10 @@ export function applyBfPrices(products: Product[], bf: Map<string, number>): Pro
   });
 }
 
-async function loadCatalog(): Promise<{ products: Product[]; bf: Map<string, number> }> {
+async function loadCatalog(overlay?: LiveOverlay): Promise<{ products: Product[]; bf: Map<string, number> }> {
   // Mientras la sección de Lujo esté velada, sus piezas (LUX-…) no salen en ningún lado de la tienda.
   const base = withArrivalDates(await loadProducts()).filter((p) => !(luxuryConfig.locked && p.id.startsWith("LUX-")));
-  const { live, hidden, hiddenSizes, overrides, extras, bf, arrivals } = await loadLiveOverlay();
+  const { live, hidden, hiddenSizes, overrides, extras, bf, arrivals } = overlay ?? (await loadLiveOverlay());
   // Del archivo salen los pares que su revendedor ya no tiene y, de los que siguen, las tallas que se le acabaron.
   const inStock = base.flatMap((raw) => {
     if (hidden.has(raw.id)) return [];
@@ -96,8 +96,8 @@ export async function getRegularProducts(): Promise<Product[]> {
   return [...(await loadCatalog()).products].sort(byNewest);
 }
 
-export async function getAllProducts(): Promise<Product[]> {
-  const { products, bf } = await loadCatalog();
+export async function getAllProducts(overlay?: LiveOverlay): Promise<Product[]> {
+  const { products, bf } = await loadCatalog(overlay);
   // Precio de Black Friday de los revendedores (si toca) y, encima, el aumento de la campaña que cubre el envío gratis.
   return [...applyCampaignMarkup(applyBfPrices(products, bfPricesLive() ? bf : new Map()), campaignMarkup())].sort(byNewest);
 }
@@ -117,16 +117,17 @@ export async function getCampaignTeaserGroups(markup: number): Promise<ProductGr
   );
 }
 
-export async function getAllGroups(): Promise<ProductGroup[]> {
-  const products = await getAllProducts();
+export async function getAllGroups(overlay?: LiveOverlay): Promise<ProductGroup[]> {
+  const products = await getAllProducts(overlay);
   return groupProducts(products).sort(
     (a, b) => new Date(b.dateAdded).getTime() - new Date(a.dateAdded).getTime()
   );
 }
 
 export async function getGroupBySlug(slug: string): Promise<ProductGroup | undefined> {
-  const groups = await getAllGroups();
-  return groups.find((g) => g.groupSlug === slug);
+  const find = (groups: ProductGroup[]) => groups.find((g) => g.groupSlug === slug);
+  // Si no está, puede ser un par recién publicado que este servidor todavía no conoce: se relee el catálogo antes de darlo por perdido.
+  return find(await getAllGroups()) ?? find(await getAllGroups(await loadFreshOverlay()));
 }
 
 export async function getGroupsByCategory(

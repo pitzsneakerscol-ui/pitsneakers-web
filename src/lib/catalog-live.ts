@@ -119,3 +119,29 @@ export const loadLiveOverlay = cache(async (): Promise<LiveOverlay> => {
   memo.__liveOverlay = { at: hit?.at ?? 0, value: hit?.value ?? EMPTY(), pending };
   return pending;
 });
+
+/** Con una lectura de hace menos de esto no se vuelve a la base (para que muchas direcciones inventadas no la golpeen). */
+const FRESH_MS = 3_000;
+let refreshing: Promise<LiveOverlay> | undefined;
+
+/**
+ * El catálogo en vivo releído de la base, sin esperar el minuto de memoria. Se usa antes de decir que un par no existe: otro
+ * servidor pudo publicarlo hace segundos, y el "no encontrada" quedaría guardado varios minutos.
+ */
+export async function loadFreshOverlay(): Promise<LiveOverlay> {
+  const hit = memo.__liveOverlay;
+  if (hit && Date.now() - hit.at < FRESH_MS) return hit.value;
+  refreshing ??= fetchOverlay()
+    .then((value) => {
+      memo.__liveOverlay = { at: Date.now(), value };
+      return value;
+    })
+    .catch((e) => {
+      console.error("[catalogo] no se pudo releer el catálogo en vivo:", e);
+      return hit?.value ?? EMPTY();
+    })
+    .finally(() => {
+      refreshing = undefined;
+    });
+  return refreshing;
+}
