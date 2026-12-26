@@ -27,3 +27,21 @@ export function euOf(size: string, p: { category?: string; brand?: string; name?
   const eu = EU[men];
   return eu === undefined ? null : fmtSize(eu);
 }
+
+/** Tallaje de un par de tenis: en la talla guardada, las de mujer llevan W ("8.5W") y las de hombre van solas ("8.5"). */
+export type SizeGender = "hombre" | "mujer";
+
+const US_SIZE = /^(\d+(?:[.,]\d+)?)\s*(w)?$/i;
+
+/** De qué tallaje es una talla escrita; null si no es una talla US de adulto (niño "5Y", "Única"…). */
+export function sizeGender(size: string): SizeGender | null {
+  const m = size.trim().match(US_SIZE);
+  return m ? (m[2] ? "mujer" : "hombre") : null;
+}
+
+/** La misma talla marcada como de hombre o de mujer. Lo que no es talla US de adulto queda igual. */
+export function withGender(size: string, gender: SizeGender): string {
+  const m = size.trim().match(US_SIZE);
+  if (!m) return size.trim();
+  return `${m[1].replace(",", ".")}${gender === "mujer" ? "W" : ""}`;
+}

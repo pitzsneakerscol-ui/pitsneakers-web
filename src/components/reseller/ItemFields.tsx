@@ -5,6 +5,7 @@ import Link from "next/link";
 import { formatPrice } from "@/lib/format";
 import { formatPercent, parseKind, type Item, type ItemKind } from "@/lib/reseller-shared";
 import { commissionRule, sellerBreakdown } from "@/lib/payout";
+import { euOf, sizeGender, withGender, type SizeGender } from "@/lib/sizes";
 import { inputCls, labelCls } from "@/components/reseller/ui";
 
 export interface CatalogEntry {
@@ -46,6 +47,10 @@ export default function ItemFields({
   );
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<ItemKind>(item?.kind ?? "tenis");
+  const [size, setSize] = useState(item?.size ?? "");
+  // En tenis, la W de la talla dice si es de mujer; el selector la pone o la quita.
+  const gender = kind === "tenis" ? sizeGender(size) : null;
+  const sizeEu = gender ? euOf(size, { brand, name }) : null;
 
   const linked = useMemo(() => catalog.find((c) => c.slug === slug), [catalog, slug]);
 
@@ -196,7 +201,21 @@ export default function ItemFields({
       ) : (
         <div>
           <label className={labelCls} htmlFor={`size-${item?.id}`}>Talla *</label>
-          <input id={`size-${item?.id}`} name="size" required maxLength={12} defaultValue={item?.size ?? ""} className={inputCls} />
+          <input id={`size-${item?.id}`} name="size" required maxLength={12} value={size} onChange={(e) => setSize(e.target.value)} className={inputCls} />
+          {gender && (
+            <>
+              <select
+                aria-label="La talla es de hombre o de mujer"
+                value={gender}
+                onChange={(e) => setSize(withGender(size, e.target.value as SizeGender))}
+                className={`${inputCls} mt-2`}
+              >
+                <option value="hombre">Talla de hombre</option>
+                <option value="mujer">Talla de mujer (W)</option>
+              </select>
+              {sizeEu && <p className="mt-1.5 text-xs text-muted">En la página sale: Talla {size.trim()} · EU {sizeEu}</p>}
+            </>
+          )}
         </div>
       )}
 

@@ -8,6 +8,7 @@ import type { ItemKind } from "@/lib/reseller-shared";
 import { commissionRule, priceForReceives, sellerBreakdown } from "@/lib/payout";
 import PairPreview from "@/components/reseller/PairPreview";
 import { shrinkImage } from "@/lib/shrink-image";
+import { euOf, sizeGender, withGender, type SizeGender } from "@/lib/sizes";
 import { USED_MAX_PHOTOS, USED_MIN_PHOTOS, USED_PHOTO_GUIDE, USED_WEAR } from "@/lib/used-shared";
 import { btnAccent, btnGhost, inputCls, labelCls, submitWith } from "@/components/reseller/ui";
 
@@ -134,6 +135,8 @@ export default function AddWizard({
   const [photoBusy, setPhotoBusy] = useState(false);
   const [qtyBySize, setQtyBySize] = useState<Record<string, number>>({});
   const [customSize, setCustomSize] = useState("");
+  /** Tallaje de los tenis. Sin valor inicial a propósito: hay que responderlo para que no quede la duda de si un 8.5 es de hombre o de mujer. */
+  const [gender, setGender] = useState<SizeGender | null>(null);
   const [cost, setCost] = useState("");
   const [extra, setExtra] = useState("");
   const [expected, setExpected] = useState("");
@@ -191,6 +194,16 @@ export default function AddWizard({
     }
   }
 
+  /** La talla como se guarda: en tenis de mujer lleva W ("8.5W"). */
+  const sizeKey = (s: string) => (kind === "tenis" && gender ? withGender(s, gender) : s);
+
+  function changeGender(next: SizeGender) {
+    setGender(next);
+    setWarn(null);
+    // Las tallas ya elegidas pasan al tallaje nuevo, sin perder las cantidades.
+    setQtyBySize((prev) => Object.fromEntries(Object.entries(prev).map(([s, q]) => [withGender(s, next), q])));
+  }
+
   function toggleSize(s: string) {
     if (needsReview) {
       setQtyBySize((prev) => (prev[s] ? {} : { [s]: 1 }));
@@ -205,8 +218,11 @@ export default function AddWizard({
   }
 
   function addCustomSize() {
-    const s = customSize.trim().slice(0, 12);
-    if (!s) return;
+    const raw = customSize.trim().slice(0, 12);
+    if (!raw) return;
+    // Quien escribe "8.5W" ya está diciendo que es de mujer.
+    if (kind === "tenis" && gender !== "mujer" && sizeGender(raw) === "mujer") changeGender("mujer");
+    const s = kind === "tenis" && sizeGender(raw) === "mujer" ? withGender(raw, "mujer") : sizeKey(raw);
     setQtyBySize((prev) => (needsReview ? { [s]: 1 } : { ...prev, [s]: prev[s] ?? 1 }));
     setCustomSize("");
   }
@@ -235,6 +251,7 @@ export default function AddWizard({
   function validate(target: number): string | null {
     if (target > 0 && !name.trim()) return `Primero dinos qué ${K.unit} es.`;
     if (target > 0 && needsReview && kind === "tenis" && !slug) return "Para un par usado elige la silueta de la lista del catálogo (toca el modelo que aparece al escribir).";
+    if (target > 1 && kind === "tenis" && !gender) return "Dinos si la talla es de hombre o de mujer.";
     if (target > 1 && totalPairs === 0) return "Elige al menos una talla.";
     if (target > 2 && needsReview && photos.length < USED_MIN_PHOTOS) return `Sube al menos ${USED_MIN_PHOTOS} fotos reales del par (de lado, la suela y el talón).`;
     if (target > 2 && cost === "") return `Escribe cuánto pagaste por el ${K.unit} (puede ser 0).`;
@@ -476,11 +493,37 @@ export default function AddWizard({
 
             {/* Paso 2: talla y estado */}
             <div className="aw-panel space-y-5" hidden={step !== 1}>
-              {K.groups.map((g) => (
+              {kind === "tenis" && (
+                <div>
+                  <p className={labelCls}>¿La talla es de hombre o de mujer? *</p>
+                  <div role="radiogroup" aria-label="Tallaje del par" className="grid grid-cols-2 gap-2">
+                    {(
+                      [
+                        ["hombre", "Hombre", "La caja dice US, M o MEN'S"],
+                        ["mujer", "Mujer", "La caja dice W, WMNS o WOMEN'S"],
+                      ] as const
+                    ).map(([key, label, hint]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        role="radio"
+                        aria-checked={gender === key}
+                        onClick={() => changeGender(key)}
+                        className={`rounded-xl border-2 px-3 py-3 text-left transition active:scale-95 ${gender === key ? "border-accent bg-accent/10" : "border-line bg-paper-raised hover:border-ink"}`}
+                      >
+                        <span className="block text-sm font-semibold">{label}</span>
+                        <span className="block text-[11px] text-muted">{hint}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-xs text-muted">Mira la etiqueta de la caja: un 8.5 de mujer es un 7 de hombre. Las de mujer salen con una W en la página (8.5W).</p>
+                </div>
+              )}
+              {(kind !== "tenis" || gender) && K.groups.map((g) => (
                 <div key={g.title}>
                   <p className={labelCls}>{g.title}</p>
                   <div className="flex flex-wrap gap-2">
-                    {g.sizes.map((sz) => {
+                    {g.sizes.map(sizeKey).map((sz) => {
                       const on = Boolean(qtyBySize[sz]);
                       return (
                         <button
@@ -501,7 +544,7 @@ export default function AddWizard({
                 </div>
               ))}
 
-              <div>
+              <div hidden={kind === "tenis" && !gender}>
                 <p className={labelCls}>Otra talla</p>
                 <div className="flex flex-wrap items-center gap-2">
                   <input
@@ -527,7 +570,14 @@ export default function AddWizard({
                 <ul className="space-y-2" aria-label="Cantidad por talla">
                   {sizeList.map(([s, q]) => (
                     <li key={s} className="aw-pop flex items-center justify-between rounded-xl border border-line bg-paper-raised px-4 py-2.5">
-                      <span className="text-sm font-semibold">{s === "Única" ? "Talla única" : `Talla ${s}`}</span>
+                      <span className="text-sm font-semibold">{s === "Única" ? "Talla única" : `Talla ${s}`}
+                        {kind === "tenis" && sizeGender(s) && (
+                          <span className="ml-1.5 font-normal text-muted">
+                            {sizeGender(s)}
+                            {euOf(s, { brand, name }) ? ` · EU ${euOf(s, { brand, name })}` : ""}
+                          </span>
+                        )}
+                      </span>
                       <span className="flex items-center gap-3">
                         <button type="button" aria-label={`Menos pares talla ${s}`} onClick={() => setQtyBySize((p) => (p[s] <= 1 ? Object.fromEntries(Object.entries(p).filter(([k]) => k !== s)) : { ...p, [s]: p[s] - 1 }))} className="flex h-8 w-8 items-center justify-center rounded-full border border-line text-lg hover:border-ink active:scale-90">−</button>
                         <span key={q} className="aw-pop w-6 text-center font-display text-xl">{q}</span>

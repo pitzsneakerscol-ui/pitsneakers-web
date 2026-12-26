@@ -13,6 +13,9 @@ export default function ImportForm() {
         ¿Ya llevas tu inventario en Excel o Google Sheets? Descárgalo como CSV y súbelo aquí.
         También puedes exportar todo para tener tu respaldo.
       </p>
+      <p className="mt-2 text-sm text-muted">
+        Si la talla es de mujer, escríbela con una W: <strong className="text-ink">8.5W</strong>. Sin la W se toma como talla de hombre.
+      </p>
       <div className="mt-4 flex flex-wrap gap-2">
         <a href="/revendedores/plantilla" className={btnGhost}>Descargar plantilla</a>
         <a href="/revendedores/exportar" className={btnGhost}>Exportar mi inventario (CSV)</a>
