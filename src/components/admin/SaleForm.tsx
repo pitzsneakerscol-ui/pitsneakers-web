@@ -8,7 +8,7 @@ import { CARRIERS, DIRECT_CARRIER } from "@/lib/fulfillment-shared";
 import { DEPARTMENTS } from "@/lib/shipping-shared";
 import { parsePastedBuyer } from "@/lib/paste-buyer";
 import { formatPrice } from "@/lib/format";
-import { shrinkImage } from "@/lib/shrink-image";
+import { shrinkModelPhoto } from "@/lib/shrink-image";
 import { btnGhost, btnPrimary, cardCls, inputCls, labelCls, selectAutoCls, submitWith } from "@/components/reseller/ui";
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -122,13 +122,13 @@ export default function SaleForm({ products, previous = [], startRef = "" }: { p
     startPhoto(async () => {
       setPhotoError("");
       // Se reduce en el navegador: las fotos del celular pesan varios megas.
-      const small = await shrinkImage(file, 2000, 0.92);
+      const small = await shrinkModelPhoto(file);
       if (!small) {
         setPhotoError("No se pudo leer esa foto. Prueba con otra (JPG, PNG o WebP).");
         return;
       }
       const fd = new FormData();
-      fd.set("photo", new File([small], "foto.jpg", { type: "image/jpeg" }));
+      fd.set("photo", small);
       fd.set("kind", kind);
       const res = await uploadModelPhoto(fd);
       if (!res.ok) {

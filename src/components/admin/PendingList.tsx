@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { createModelFromPhoto, flipModelPhoto, linkPending, uploadModelPhoto, type PhotoResult } from "@/app/admin/catalogo/actions";
 import { formatPrice } from "@/lib/format";
-import { shrinkImage } from "@/lib/shrink-image";
+import { shrinkModelPhoto } from "@/lib/shrink-image";
 import { btnGhost, btnPrimary, inputCls, labelCls, selectAutoCls } from "@/components/reseller/ui";
 
 export interface PendingModel {
@@ -85,13 +85,13 @@ function PhotoUpload({ group }: { group: PendingGroup }) {
     start(async () => {
       setError("");
       // Se reduce en el navegador: las fotos del celular pesan varios megas y el producto no necesita más de 2000 px.
-      const small = await shrinkImage(file, 2000, 0.92);
+      const small = await shrinkModelPhoto(file);
       if (!small) {
         setError("No se pudo leer esa foto. Prueba con otra (JPG, PNG o WebP).");
         return;
       }
       const fd = new FormData();
-      fd.set("photo", new File([small], "foto.jpg", { type: "image/jpeg" }));
+      fd.set("photo", small);
       fd.set("kind", kind);
       const res = await uploadModelPhoto(fd);
       if (res.ok) setPhoto(res);
