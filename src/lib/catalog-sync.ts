@@ -2,7 +2,7 @@ import "server-only";
 import assignmentsJson from "@/data/assignments.json";
 import aliasesJson from "@/data/catalog-aliases.json";
 import { getDb } from "@/lib/db";
-import { resetLiveOverlay } from "@/lib/catalog-live";
+import { markCatalogChanged } from "@/lib/catalog-live";
 import { catalogIndex } from "@/lib/catalog-index";
 import { fullTitle, linkedByBaseNameOnly, looseKey } from "@/lib/catalog-match";
 import { getSyncProducts } from "@/lib/catalog-models";
@@ -566,7 +566,7 @@ export async function applyCatalogPlan(plan: CatalogPlan, now: number): Promise<
       args: [now, plan.live.length, plan.hidden.length, plan.pending.length],
     },
   ]);
-  resetLiveOverlay();
+  await markCatalogChanged();
 }
 
 /** Lo que identifica una publicación en vivo sin importar de qué registro del inventario salió: modelo, talla, precio y estado. */
@@ -627,7 +627,7 @@ export async function syncSellerRemovals(sellerId: number, now: number): Promise
 
   if (statements.length === 0) return false;
   await db.batch(statements, "write");
-  resetLiveOverlay();
+  await markCatalogChanged();
   return true;
 }
 
@@ -705,7 +705,7 @@ export async function syncSellerPrice(sellerId: number, itemId: number, now: num
 
   if (statements.length > 0) {
     await db.batch(statements, "write");
-    resetLiveOverlay();
+    await markCatalogChanged();
   }
   return result;
 }

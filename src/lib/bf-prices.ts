@@ -1,6 +1,6 @@
 import "server-only";
 import { getDb } from "@/lib/db";
-import { resetLiveOverlay } from "@/lib/catalog-live";
+import { markCatalogChanged } from "@/lib/catalog-live";
 import { getRegularProducts } from "@/lib/products";
 import { sellerSkus } from "@/lib/seller-sync";
 import { sellerBreakdown } from "@/lib/payout";
@@ -101,7 +101,7 @@ export async function saveBfPrices(userId: number, username: string, wanted: Map
   if (writes.length > 0) {
     const db = await getDb();
     await db.batch(writes, "write");
-    resetLiveOverlay();
+    await markCatalogChanged();
   }
   return { ok: true, set, cleared };
 }
@@ -176,6 +176,6 @@ export async function setBfStatus(skus: string[], status: Exclude<BfStatus, "pen
     })),
     "write",
   );
-  resetLiveOverlay();
+  await markCatalogChanged();
   return { changed: found.rows.length, byUser };
 }

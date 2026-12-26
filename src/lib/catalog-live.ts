@@ -34,9 +34,16 @@ export interface PriceOverride {
   sizes: string[] | null;
 }
 
-// El layout lee esto en cada página: se guarda en memoria unos segundos para no ir a la base remota en cada visita.
+// El layout lee esto en cada página: se guarda en memoria para no releer todo el catálogo en vivo en cada visita.
 const TTL_MS = 60_000;
-const memo = globalThis as unknown as { __liveOverlay?: { at: number; value: LiveOverlay; pending?: Promise<LiveOverlay> } };
+interface Memo {
+  at: number;
+  value: LiveOverlay;
+  /** Marca del catálogo con la que se leyó (ver VERSION_KEY). */
+  version: string | null;
+  pending?: { version: string | null; promise: Promise<LiveOverlay> };
+}
+const memo = globalThis as unknown as { __liveOverlay?: Memo };
 
 function parseSizes(v: unknown): string[] | null {
   if (v === null || v === undefined || v === "") return null;
@@ -95,53 +102,69 @@ async function fetchOverlay(): Promise<LiveOverlay> {
   }
 }
 
-/** Descarta lo guardado en memoria (lo llama la actualización del catálogo para que se vea al instante). */
-export function resetLiveOverlay(): void {
-  memo.__liveOverlay = undefined;
+/**
+ * Marca del catálogo: cambia con cada ajuste (precio, tallas, pares publicados o quitados). La tienda corre en varios servidores y
+ * cada uno tiene su propia memoria; comparando la marca saben que otro servidor cambió algo, sin releer todo en cada visita.
+ */
+const VERSION_KEY = "catalog_version";
+
+/** null = no se pudo leer (base caída o sin preparar): se sigue con lo que haya en memoria. */
+async function readVersion(): Promise<string | null> {
+  try {
+    const r = await getReadDb().execute({ sql: "SELECT value FROM app_settings WHERE key = ?", args: [VERSION_KEY] });
+    return String(r.rows[0]?.value ?? "");
+  } catch {
+    return null;
+  }
 }
 
-export const loadLiveOverlay = cache(async (): Promise<LiveOverlay> => {
-  const hit = memo.__liveOverlay;
-  if (hit && Date.now() - hit.at < TTL_MS) return hit.value;
-  if (hit?.pending) return hit.pending;
+/** Avisa que el catálogo cambió. Va después de guardar el cambio y antes de rehacer las páginas (revalidatePath). */
+export async function markCatalogChanged(): Promise<void> {
+  memo.__liveOverlay = undefined;
+  try {
+    const db = await getDb();
+    await db.execute({
+      sql: "INSERT INTO app_settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+      args: [VERSION_KEY, crypto.randomUUID(), Date.now()],
+    });
+  } catch (e) {
+    // El cambio ya quedó guardado: los demás servidores lo ven cuando venza su memoria.
+    console.error("[catalogo] no se pudo avisar el cambio a los demás servidores:", e);
+  }
+}
 
-  const pending = fetchOverlay()
+/** Lee el catálogo en vivo y lo deja en memoria. La marca se lee antes que los datos: si algo cambia en medio, se vuelve a leer. */
+function refresh(version: string | null): Promise<LiveOverlay> {
+  const hit = memo.__liveOverlay;
+  if (hit?.pending && hit.pending.version === version) return hit.pending.promise;
+  const promise = fetchOverlay()
     .then((value) => {
-      memo.__liveOverlay = { at: Date.now(), value };
+      memo.__liveOverlay = { at: Date.now(), value, version };
       return value;
     })
     .catch((e) => {
       console.error("[catalogo] no se pudo leer el catálogo en vivo:", e);
+      if (memo.__liveOverlay?.pending?.promise === promise) memo.__liveOverlay = hit && { ...hit, pending: undefined };
       // Si había una lectura anterior, se sigue mostrando esa en vez de vaciar el catálogo.
-      if (hit) return hit.value;
-      return EMPTY();
+      return hit?.value ?? EMPTY();
     });
-  memo.__liveOverlay = { at: hit?.at ?? 0, value: hit?.value ?? EMPTY(), pending };
-  return pending;
+  memo.__liveOverlay = { at: hit?.at ?? 0, value: hit?.value ?? EMPTY(), version: hit?.version ?? null, pending: { version, promise } };
+  return promise;
+}
+
+export const loadLiveOverlay = cache(async (): Promise<LiveOverlay> => {
+  const version = await readVersion();
+  const hit = memo.__liveOverlay;
+  if (hit && Date.now() - hit.at < TTL_MS && (version === null || version === hit.version)) return hit.value;
+  return refresh(version);
 });
 
 /** Con una lectura de hace menos de esto no se vuelve a la base (para que muchas direcciones inventadas no la golpeen). */
 const FRESH_MS = 3_000;
-let refreshing: Promise<LiveOverlay> | undefined;
 
-/**
- * El catálogo en vivo releído de la base, sin esperar el minuto de memoria. Se usa antes de decir que un par no existe: otro
- * servidor pudo publicarlo hace segundos, y el "no encontrada" quedaría guardado varios minutos.
- */
+/** El catálogo en vivo releído de la base aunque la marca no haya cambiado. Se usa antes de decir que un par no existe. */
 export async function loadFreshOverlay(): Promise<LiveOverlay> {
   const hit = memo.__liveOverlay;
   if (hit && Date.now() - hit.at < FRESH_MS) return hit.value;
-  refreshing ??= fetchOverlay()
-    .then((value) => {
-      memo.__liveOverlay = { at: Date.now(), value };
-      return value;
-    })
-    .catch((e) => {
-      console.error("[catalogo] no se pudo releer el catálogo en vivo:", e);
-      return hit?.value ?? EMPTY();
-    })
-    .finally(() => {
-      refreshing = undefined;
-    });
-  return refreshing;
+  return refresh(await readVersion());
 }

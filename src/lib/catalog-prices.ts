@@ -1,7 +1,7 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { getDb } from "@/lib/db";
-import { loadLiveOverlay, resetLiveOverlay } from "@/lib/catalog-live";
+import { loadLiveOverlay, markCatalogChanged } from "@/lib/catalog-live";
 import { getStaticProducts } from "@/lib/products";
 import type { Product, ProductCondition } from "@/types/product";
 
@@ -71,7 +71,7 @@ export async function saveOverride(sku: string, base: { price: number; priceBefo
       args: [sku, next.price, next.priceBefore, next.hidden ? 1 : 0, sizes === null ? null : JSON.stringify(sizes), Date.now()],
     });
   }
-  resetLiveOverlay();
+  await markCatalogChanged();
 }
 
 /** El par tal como viene del archivo, del stock del revendedor o de una variante agregada, sin los ajustes manuales encima. */
@@ -116,7 +116,7 @@ export async function addVariant(fromSku: string, v: { sizes: string[]; price: n
     isNew: false,
   };
   await db.execute({ sql: "INSERT INTO catalog_extras (id, payload, created_at) VALUES (?, ?, ?)", args: [id, JSON.stringify(product), Date.now()] });
-  resetLiveOverlay();
+  await markCatalogChanged();
   return { id };
 }
 
@@ -125,7 +125,7 @@ export async function deleteExtra(sku: string): Promise<boolean> {
   const db = await getDb();
   const r = await db.execute({ sql: "DELETE FROM catalog_extras WHERE id = ?", args: [sku] });
   if (r.rowsAffected > 0) await db.execute({ sql: "DELETE FROM catalog_overrides WHERE sku = ?", args: [sku] });
-  resetLiveOverlay();
+  await markCatalogChanged();
   return r.rowsAffected > 0;
 }
 
@@ -137,11 +137,11 @@ export async function setFeatured(slug: string, on: boolean): Promise<void> {
           ON CONFLICT(slug) DO UPDATE SET pinned = excluded.pinned, updated_at = excluded.updated_at`,
     args: [slug, on ? 1 : 0, Date.now()],
   });
-  resetLiveOverlay();
+  await markCatalogChanged();
 }
 
 export async function clearOverride(sku: string): Promise<void> {
   const db = await getDb();
   await db.execute({ sql: "DELETE FROM catalog_overrides WHERE sku = ?", args: [sku] });
-  resetLiveOverlay();
+  await markCatalogChanged();
 }

@@ -7,6 +7,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
   const group = await getGroupBySlug(slug);
   if (!group) return NextResponse.json({ error: "No encontrado" }, { status: 404 });
   return NextResponse.json(group, {
-    headers: { "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600" },
+    // Corto a propósito: aquí va el precio, y un cambio tiene que verse enseguida.
+    headers: { "Cache-Control": "public, s-maxage=10" },
   });
 }
