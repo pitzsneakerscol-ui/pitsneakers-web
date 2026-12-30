@@ -5,7 +5,8 @@ import Link from "next/link";
 import { makeOffer } from "@/app/cuenta/offer-actions";
 import { formatPrice } from "@/lib/format";
 import { minOffer } from "@/lib/buyer-shared";
-import { btnAccent, btnGhost, inputCls, labelCls, submitWith } from "@/components/reseller/ui";
+import { buyBtn, offerBtn } from "@/lib/clean-look";
+import { inputCls, labelCls, submitWith } from "@/components/reseller/ui";
 
 type Me = { in: boolean; enabled: boolean; verified?: boolean; minOfferPct?: number; payHours?: number; league?: string } | null;
 
@@ -37,7 +38,7 @@ export default function OfferBox({ productId, size, name, price, slug }: { produ
       <Link
         href={`/cuenta/ingresar?next=${encodeURIComponent(`/producto/${slug}`)}`}
         aria-label="Inicia sesión para hacer una oferta"
-        className={`${btnGhost} w-full whitespace-nowrap !px-3 !py-4 !text-sm`}
+        className={offerBtn}
       >
         Hacer oferta
       </Link>
@@ -56,7 +57,7 @@ export default function OfferBox({ productId, size, name, price, slug }: { produ
 
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className={`${btnGhost} w-full whitespace-nowrap !px-3 !py-4 !text-sm`}>
+      <button type="button" onClick={() => setOpen(true)} className={offerBtn}>
         Hacer oferta
       </button>
     );
@@ -82,7 +83,7 @@ export default function OfferBox({ productId, size, name, price, slug }: { produ
         <p className="mt-1.5 text-xs text-muted">Mínimo {formatPrice(min)}. Si la aceptamos, tienes {payHours} horas para pagarla desde tu cuenta{me.league && me.league !== "Bronce" ? ` (beneficio de tu liga ${me.league})` : ""}; si no, te respondemos con una contraoferta.</p>
       </div>
       {state?.error && <p role="alert" className="rounded-lg bg-accent/10 px-3 py-2 text-sm text-accent">{state.error}</p>}
-      <button type="submit" disabled={pending} className={`${btnAccent} w-full`}>
+      <button type="submit" disabled={pending} className={buyBtn}>
         {pending ? "Enviando…" : "Enviar oferta"}
       </button>
     </form>

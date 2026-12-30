@@ -19,6 +19,7 @@ import { isWompiConfigured, isWompiTest } from "@/lib/wompi";
 import { loadLiveOverlay } from "@/lib/catalog-live";
 import AdminProductEditor from "@/components/admin/AdminProductEditor";
 import RecentlyViewed from "@/components/RecentlyViewed";
+import { cleanLook } from "@/lib/clean-look";
 import ModelStory from "@/components/ModelStory";
 import { modelStoryOf } from "@/lib/model-stories";
 import { siteConfig } from "@/config/site";
@@ -85,12 +86,13 @@ export default async function ProductPage({
   const featured = canFeature && (await getFeaturedGroups(6)).some((g) => g.groupSlug === group.groupSlug);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 pb-24 pt-6 sm:px-6 sm:py-16 lg:px-8 lg:pb-16">
+    <div className={cleanLook}>
+    <div className="mx-auto max-w-7xl px-4 pb-24 pt-6 sm:px-6 sm:py-12 lg:px-8 lg:pb-16">
       {/* Datos estructurados para Google: precio, disponibilidad, marca y fotos de este par. */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString([productJsonLd(group), breadcrumbJsonLd(group)]) }} />
       {/* Píxel de Meta: alguien vio este par (sirve para el retargeting y el catálogo dinámico). */}
       <MetaTrack event="ViewContent" params={productParams({ slug: group.groupSlug, name: `${group.brand} ${group.name}`, value: groupPriceRange(group).min, category: group.category })} />
-      <div className="grid gap-10 lg:grid-cols-2 lg:gap-16">
+      <div className="grid gap-6 lg:grid-cols-2 lg:gap-16">
         <ProductGallery group={group} spinCount={(spins as Record<string, number>)[group.groupSlug] ?? 0} />
         {/* La historia del par va dentro del panel, justo debajo de la descripción (solo con datos comprobados). */}
         <ProductPurchasePanel
@@ -133,6 +135,7 @@ export default async function ProductPage({
 
       {/* Anota este par como visto; la fila "Vistos hace poco" se muestra en el inicio. */}
       <RecentlyViewed track={group.groupSlug} silent />
+    </div>
     </div>
   );
 }

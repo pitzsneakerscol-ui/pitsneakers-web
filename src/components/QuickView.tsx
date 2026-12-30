@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import type { ProductGroup } from "@/types/product";
 import ProductGallery from "@/components/ProductGallery";
 import ProductPurchasePanel from "@/components/ProductPurchasePanel";
+import { cleanLook } from "@/lib/clean-look";
 
 type State = { status: "loading" } | { status: "error" } | { status: "ready"; group: ProductGroup };
 
@@ -43,7 +44,7 @@ function Modal({ slug, name, onClose }: { slug: string; name: string; onClose: (
       className="quickview-backdrop fixed inset-0 z-[70] flex items-end justify-center bg-ink/60 p-0 backdrop-blur-sm sm:items-center sm:p-6"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div className="quickview-panel relative max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-t-2xl bg-paper p-5 sm:rounded-2xl sm:p-8">
+      <div className={`quickview-panel relative max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-t-2xl ${cleanLook} [&_button[aria-label^=Compartir]]:mr-7 p-5 sm:rounded-2xl sm:p-8`}>
         <button
           type="button"
           onClick={onClose}
@@ -97,7 +98,7 @@ export default function QuickViewButton({ slug, name }: { slug: string; name: st
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="quick-btn absolute inset-x-3 bottom-3 z-10 rounded-full bg-white/95 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-ink shadow-sm transition hover:bg-ink hover:text-white"
+        className="quick-btn absolute inset-x-3 bottom-3 z-10 hidden rounded-md bg-white py-2.5 text-xs font-semibold text-[#111] [@media(hover:hover)]:block transition hover:bg-ink hover:text-white"
       >
         Vista rápida
       </button>

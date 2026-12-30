@@ -59,7 +59,7 @@ export default function SizeHelp({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="mt-2 text-xs font-semibold uppercase tracking-wide text-accent underline underline-offset-4"
+        className="-my-2 py-2 text-sm text-muted underline underline-offset-4 hover:text-ink"
       >
         ¿Qué talla pido?
       </button>

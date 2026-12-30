@@ -6,7 +6,8 @@ import { startCheckout } from "@/app/comprar/actions";
 import { formatPrice } from "@/lib/format";
 import { processingFee } from "@/lib/fees";
 import { feeAfterPerk } from "@/lib/leagues";
-import { btnAccent, inputCls, labelCls, submitWith } from "@/components/reseller/ui";
+import { buyBtn } from "@/lib/clean-look";
+import { inputCls, labelCls, submitWith } from "@/components/reseller/ui";
 import DeliveryFields from "@/components/DeliveryFields";
 import { shipFeeFor, type Delivery } from "@/lib/delivery-shared";
 import { feedItemId, trackMeta } from "@/lib/meta-client";
@@ -75,10 +76,8 @@ export default function CheckoutForm({ productId, size, name, price, test, image
 
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} aria-label={`Comprar ahora por ${formatPrice(price)}`} className={`${btnAccent} btn-buy buy-pop w-full whitespace-nowrap !px-3 !py-4 !text-sm`}>
+      <button type="button" onClick={() => setOpen(true)} aria-label={`Comprar ahora por ${formatPrice(price)}`} className={buyBtn}>
         Comprar ahora
-        {/* En celulares angostos el botón va a media tarjeta: la flecha solo sale cuando cabe. */}
-        <span className="buy-arrow hidden min-[430px]:inline" aria-hidden="true">→</span>
       </button>
     );
   }
@@ -145,7 +144,7 @@ export default function CheckoutForm({ productId, size, name, price, test, image
       </dl>
       <p className="text-[11px] text-muted">Es lo que cobra la pasarela por procesar PSE, Nequi o tarjeta. Si prefieres no pagarlo, escríbenos por WhatsApp y acordamos otro medio de pago. Si usas un código de crédito, el costo se recalcula sobre el valor ya descontado.</p>
       {state?.error && <p role="alert" className="rounded-lg bg-accent/10 px-3 py-2 text-sm text-accent">{state.error}</p>}
-      <button type="submit" disabled={pending} className={`${btnAccent} btn-buy w-full !py-3.5 !text-sm`}>
+      <button type="submit" disabled={pending} className={buyBtn}>
         <LockIcon />
         {pending ? "Llevándote a Wompi…" : `Pagar ${formatPrice(total)} con Wompi`}
       </button>

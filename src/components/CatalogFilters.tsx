@@ -97,7 +97,7 @@ export default function CatalogFilters({
   const hasFilters = brand || size || price || condition || favActive;
 
   return (
-    <div className="sticky top-16 z-30 -mx-4 mt-8 border-y border-line bg-paper/95 backdrop-blur sm:static sm:mx-0 sm:overflow-hidden sm:rounded-lg sm:border sm:bg-paper-raised sm:backdrop-blur-none">
+    <div className="sticky top-16 z-30 -mx-4 mt-8 border-y border-line bg-paper-raised/95 backdrop-blur sm:static sm:mx-0 sm:overflow-hidden sm:rounded-lg sm:border sm:bg-paper-raised sm:backdrop-blur-none">
       <div
         className={`scrollbar-hide flex gap-2 overflow-x-auto px-4 py-3 sm:grid sm:gap-0 sm:divide-x sm:divide-line sm:overflow-visible sm:p-0 ${
           showCondition ? "sm:grid-cols-4" : "sm:grid-cols-3"

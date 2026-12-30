@@ -5,6 +5,7 @@ import { applyCatalogFilters, CatalogSearchParams } from "@/lib/filters";
 import { groupSizes } from "@/lib/grouping";
 import ProductGrid from "@/components/ProductGrid";
 import CatalogFilters from "@/components/CatalogFilters";
+import { cleanLook } from "@/lib/clean-look";
 import CommunityNotice from "@/components/CommunityNotice";
 
 export const metadata: Metadata = {
@@ -25,7 +26,8 @@ export default async function ColeccionablesPage({
   const groups = applyCatalogFilters(all, params);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+    <div className={cleanLook}>
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
       <div className="max-w-2xl">
         <p className="text-xs font-semibold uppercase tracking-[0.3em] text-muted">Catálogo</p>
         <h1 className="mt-3 font-display text-4xl tracking-wide sm:text-5xl">Coleccionables</h1>
@@ -43,6 +45,7 @@ export default async function ColeccionablesPage({
       </div>
 
       <CommunityNotice />
+    </div>
     </div>
   );
 }

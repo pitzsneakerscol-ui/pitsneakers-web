@@ -4,6 +4,7 @@ import { getGroupsByCategory, getBrands, getSizes } from "@/lib/products";
 import { applyCatalogFilters, CatalogSearchParams } from "@/lib/filters";
 import ProductGrid from "@/components/ProductGrid";
 import CatalogFilters from "@/components/CatalogFilters";
+import { cleanLook } from "@/lib/clean-look";
 import CommunityNotice from "@/components/CommunityNotice";
 import GenderTabs from "@/components/GenderTabs";
 
@@ -27,7 +28,8 @@ export default async function SneakersPage({
   const groups = applyCatalogFilters(allSneakers, params);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+    <div className={cleanLook}>
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
       <div className="max-w-2xl">
         <p className="text-xs font-semibold uppercase tracking-[0.3em] text-muted">
           Catálogo
@@ -52,6 +54,7 @@ export default async function SneakersPage({
       </div>
 
       <CommunityNotice />
+    </div>
     </div>
   );
 }
