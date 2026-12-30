@@ -5,7 +5,8 @@ import { requireAdmin } from "@/lib/auth";
 import { contactsFromCsv, deleteContact, importContacts, MAX_IMPORT_BYTES, MAX_IMPORT_ROWS, setContactUnsubscribed } from "@/lib/contacts";
 import type { ActionState } from "@/lib/reseller-shared";
 import { redirect } from "next/navigation";
-import { importOrderContacts } from "@/lib/order-contacts";
+import { importOrderContacts, importShippingContacts, type ShippingImport } from "@/lib/order-contacts";
+import { isSkydropxConfigured } from "@/lib/skydropx";
 
 /** Carga un CSV de contactos (el que prepara Claude desde el Excel viejo, o uno exportado de Resend con la columna unsubscribed). */
 export async function importContactsAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
@@ -56,4 +57,22 @@ export async function importOrdersToContacts(): Promise<void> {
   revalidatePath("/admin/contactos");
   const msg = `${r.added} nuevo${r.added === 1 ? "" : "s"} desde los pedidos, ${r.updated} ya estaban${r.invalid ? `, ${r.invalid} con correo no válido` : ""}.`;
   redirect(`/admin/contactos?ok=${encodeURIComponent(msg)}`);
+}
+
+/** Pasa a Contactos a los clientes de los envíos hechos con Skydropx. */
+export async function importShipmentsToContacts(fd: FormData): Promise<void> {
+  await requireAdmin();
+  const back = (msg: string, next = 0) => redirect(`/admin/contactos?ok=${encodeURIComponent(msg)}${next ? `&desde=${next}` : ""}`);
+  if (!isSkydropxConfigured()) return back("Skydropx no está conectado.");
+  let r: ShippingImport;
+  try {
+    r = await importShippingContacts(Math.max(1, Math.trunc(Number(fd.get("desde"))) || 1));
+  } catch (e) {
+    return back(`No se pudo leer Skydropx: ${e instanceof Error ? e.message : "intenta de nuevo"}`);
+  }
+  revalidatePath("/admin/contactos");
+  const parts = [`${r.shipments} envíos leídos`, `${r.people} clientes con correo`, `${r.added} nuevos`, `${r.updated} ya estaban`];
+  if (r.noEmail) parts.push(`${r.noEmail} envíos sin correo válido`);
+  if (r.excluded.length) parts.push(`no se agregaron por no ser de clientes: ${r.excluded.slice(0, 8).join(", ")}${r.excluded.length > 8 ? ` y ${r.excluded.length - 8} más` : ""}`);
+  back(`Skydropx: ${parts.join(" · ")}.${r.next ? " Faltan envíos por leer: pulsa otra vez el botón." : ""}`, r.next);
 }

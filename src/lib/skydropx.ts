@@ -191,6 +191,35 @@ export async function cancelGuide(shipmentId: string, reason = "Se vuelve a gene
   return { status: str(data.status) };
 }
 
+export interface Recipient {
+  email: string;
+  name: string;
+  phone: string;
+  city: string;
+}
+
+/**
+ * Una página del historial de envíos (de diez en diez, los hace Skydropx así): a quién se le envió y desde qué correo.
+ * No cuenta los envíos cancelados ni los que fallaron. `next` = 0 cuando no hay más páginas.
+ */
+export async function listRecipients(page: number): Promise<{ recipients: Recipient[]; senders: string[]; shipments: number; next: number; total: number }> {
+  const { data } = await api("GET", `/api/v1/shipments?page=${page}`, undefined, "leyendo envíos");
+  const included = new Map((Array.isArray(data.included) ? data.included : []).map((x) => [str(obj(x).id), obj(obj(x).attributes)] as const));
+  const rows = (Array.isArray(data.data) ? data.data : []).map(obj);
+  const recipients: Recipient[] = [];
+  const senders: string[] = [];
+  for (const r of rows) {
+    const side = (key: string) => included.get(str(obj(obj(obj(r.relationships)[key]).data).id)) ?? {};
+    const from = str(side("address_from").email).trim().toLowerCase();
+    if (from) senders.push(from);
+    if (/cancel|fail|error/i.test(str(obj(r.attributes).workflow_status))) continue;
+    const to = side("address_to");
+    recipients.push({ email: str(to.email), name: str(to.name) || str(to.company), phone: str(to.phone), city: str(to.area_level2) });
+  }
+  const meta = obj(data.meta);
+  return { recipients, senders, shipments: rows.length, next: num(meta.next_page), total: num(meta.total_count) };
+}
+
 /** Consulta el estado actual de un envío ya creado (para completar la guía si tardó). */
 export async function getGuide(shipmentId: string): Promise<Guide> {
   const { data } = await api("GET", `/api/v1/shipments/${encodeURIComponent(shipmentId)}`);
