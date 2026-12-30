@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { answerQuestion, enterName, leaveEmail } from "@/app/trivia/actions";
+import { formatWhen } from "@/lib/auction-shared";
 import { formatPrice } from "@/lib/format";
 import { haptic } from "@/lib/native";
 import type { TriviaState } from "@/lib/trivia-shared";
@@ -18,8 +19,11 @@ function clock(ms: number): string {
   return `${m}:${pad(sec)}`;
 }
 
-const inputCls = "w-full rounded-full border border-white/20 bg-white/10 px-5 py-3.5 text-base text-white outline-none backdrop-blur transition placeholder:text-white/40 focus:border-accent focus:ring-2 focus:ring-accent/30";
-const buttonCls = "pl-cta w-full rounded-full bg-accent px-7 py-3.5 text-xs font-semibold uppercase tracking-wide text-white transition hover:brightness-110 disabled:opacity-60";
+const inputCls = "w-full rounded-none border border-[#8a8a8a] bg-white px-4 py-3.5 text-base text-[#111] outline-none transition placeholder:text-[#757575] focus:border-[#111] focus:ring-1 focus:ring-[#111]";
+const buttonCls = "w-full bg-[#111] px-7 py-4 text-xs font-bold uppercase tracking-[0.2em] text-white transition hover:bg-[#333] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111] disabled:opacity-60";
+const titleCls = "text-balance text-[2rem] font-bold leading-[1.1] tracking-[-0.03em] sm:text-[2.5rem]";
+const textCls = "mt-4 text-base leading-relaxed text-[#4a4a4a]";
+const errorCls = "border-l-2 border-[#b3261e] bg-[#fdf1f0] px-4 py-3 text-sm text-[#8c1d18]";
 
 /** Al final, el invitado deja su correo para ver la lista de ganadores y si ganó. */
 function EmailForm({ played, onDone }: { played: boolean; onDone: () => Promise<void> }) {
@@ -40,20 +44,20 @@ function EmailForm({ played, onDone }: { played: boolean; onDone: () => Promise<
   }
 
   return (
-    <form onSubmit={submit} className="mx-auto mt-5 max-w-sm space-y-3 text-left">
-      <p className="text-center text-sm text-white/80">
+    <form onSubmit={submit} className="mt-7 space-y-3">
+      <p className="text-base leading-relaxed text-[#4a4a4a]">
         {played ? "Escribe tu correo para ver la lista de ganadores y saber si ganaste. Si ganaste, ahí mismo te llega tu código." : "Déjanos tu correo y te avisamos cuando sea la próxima."}
       </p>
       <label htmlFor="trivia-email" className="sr-only">Tu correo</label>
       <input id="trivia-email" name="email" type="email" required autoComplete="email" maxLength={120} placeholder="tu@correo.com" value={email} onChange={(e) => setEmail(e.target.value)} className={inputCls} />
       <input name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" value={website} onChange={(e) => setWebsite(e.target.value)} className="hidden" />
-      {error && <p role="alert" className="rounded-lg bg-accent/15 px-4 py-3 text-sm text-white">{error}</p>}
+      {error && <p role="alert" className={errorCls}>{error}</p>}
       <button type="submit" disabled={busy} className={buttonCls}>
         {busy ? "Guardando…" : played ? "Ver los ganadores" : "Avisarme"}
       </button>
-      <p className="text-center text-[11px] leading-relaxed text-white/50">
+      <p className="text-xs leading-relaxed text-[#6f6f6f]">
         Al dejar tu correo aceptas recibir novedades y promociones de Pitsneakers; puedes darte de baja cuando quieras. Tratamos tus datos según nuestras{" "}
-        <Link href="/politicas" className="underline underline-offset-2 hover:text-white">políticas</Link>.
+        <Link href="/politicas" className="text-[#111] underline underline-offset-2">políticas</Link>.
       </p>
     </form>
   );
@@ -77,21 +81,36 @@ function NameForm({ onDone }: { onDone: () => Promise<void> }) {
   }
 
   return (
-    <form onSubmit={submit} className="mx-auto mt-5 max-w-sm space-y-3 text-left">
-      <label htmlFor="trivia-name" className="block text-center text-sm text-white/80">Para jugar, escribe tu nombre</label>
+    <form onSubmit={submit} className="mt-7 space-y-3">
+      <label htmlFor="trivia-name" className="block text-sm font-bold">Para jugar, escribe tu nombre</label>
       <input id="trivia-name" name="name" required autoComplete="given-name" minLength={2} maxLength={30} placeholder="Tu nombre" value={name} onChange={(e) => setName(e.target.value)} className={inputCls} />
-      {error && <p role="alert" className="rounded-lg bg-accent/15 px-4 py-3 text-sm text-white">{error}</p>}
+      {error && <p role="alert" className={errorCls}>{error}</p>}
       <button type="submit" disabled={busy} className={buttonCls}>{busy ? "Guardando…" : "Entrar a jugar"}</button>
-      <p className="text-center text-[11px] leading-relaxed text-white/50">En la lista de ganadores tu nombre sale tapado (por ejemplo, Sa***).</p>
+      <p className="text-xs leading-relaxed text-[#6f6f6f]">En la lista de ganadores tu nombre sale tapado (por ejemplo, Sa***).</p>
     </form>
   );
 }
 
-/** Cómo se reparten los premios de este juego, en una frase. */
-function prizeText(g: NonNullable<TriviaState["game"]>): string {
-  const who = g.maxWinners === 1 ? "El mejor puntaje gana" : g.maxWinners > 0 ? `Los ${g.maxWinners} mejores puntajes ganan` : "Los mejores puntajes ganan";
-  const bonus = g.perfectPrize > g.prize ? (g.perfectCap === 1 ? ` El más rápido en acertar las ${g.total} se lleva ${formatPrice(g.perfectPrize)}.` : ` Quien acierte las ${g.total} se lleva ${formatPrice(g.perfectPrize)}.`) : "";
-  return `${who} ${formatPrice(g.prize)} de crédito; si hay empate, gana quien respondió más rápido.${bonus}`;
+/** Las reglas y los premios de este juego, en filas como las del correo. */
+function GameFacts({ g }: { g: NonNullable<TriviaState["game"]> }) {
+  const rows: [string, string][] = [
+    ["Preguntas", `${g.total}, de ${g.seconds} segundos`],
+    [g.maxWinners === 1 ? "El mejor puntaje" : g.maxWinners > 0 ? `Los ${g.maxWinners} mejores puntajes` : "Los mejores puntajes", `${formatPrice(g.prize)} de crédito`],
+    ...(g.perfectPrize > g.prize ? [[g.perfectCap === 1 ? `El más rápido en acertar las ${g.total}` : `Si aciertas las ${g.total}`, `${formatPrice(g.perfectPrize)} de crédito`] as [string, string]] : []),
+  ];
+  return (
+    <>
+      <dl className="mt-7 divide-y divide-[#ebebeb] border-y border-[#ebebeb]">
+        {rows.map(([k, v]) => (
+          <div key={k} className="flex items-baseline justify-between gap-4 py-3.5 text-[15px]">
+            <dt className="text-[#4a4a4a]">{k}</dt>
+            <dd className="shrink-0 font-bold tabular-nums">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-3 text-xs text-[#6f6f6f]">Si hay empate, gana quien respondió más rápido.</p>
+    </>
+  );
 }
 
 /** Trivia en vivo: la pantalla se mueve sola al ritmo del servidor (cuenta regresiva local, consulta solo en cada cambio de fase). */
@@ -103,16 +122,19 @@ export default function TriviaPlayer({ initial }: { initial: TriviaState }) {
   const offset = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Si una consulta falla (se fue la señal un momento), se sube este número y se vuelve a intentar a los 2 segundos.
+  const [retry, setRetry] = useState(0);
+
   const load = useCallback(async () => {
     try {
       const res = await fetch("/api/trivia/estado", { cache: "no-store" });
-      if (!res.ok) return;
+      if (!res.ok) throw new Error(String(res.status));
       const data = (await res.json()) as TriviaState;
       offset.current = data.now - Date.now();
       setSt(data);
       setPicked(data.mine);
     } catch {
-      /* sin red: se reintenta en el próximo cambio */
+      setRetry((n) => n + 1);
     }
   }, []);
 
@@ -121,6 +143,12 @@ export default function TriviaPlayer({ initial }: { initial: TriviaState }) {
     const tick = setInterval(() => setNow(Date.now() + offset.current), 250);
     return () => clearInterval(tick);
   }, [initial.now]);
+
+  useEffect(() => {
+    if (retry === 0) return;
+    const t = setTimeout(load, 2000 + Math.random() * 1000);
+    return () => clearTimeout(t);
+  }, [retry, load]);
 
   // Siguiente consulta: justo cuando cambia la fase (con un poco de aleatoriedad para no pegarle todos al servidor a la vez).
   useEffect(() => {
@@ -149,80 +177,75 @@ export default function TriviaPlayer({ initial }: { initial: TriviaState }) {
   const g = st.game;
   if (!g) {
     return (
-      <div className="mx-auto mt-10 max-w-lg rounded-3xl border border-white/10 bg-white/5 p-8 text-center backdrop-blur">
-        <p className="text-4xl" aria-hidden="true">🎮</p>
-        <h1 className="mt-2 font-display text-4xl tracking-wide">Aún no hay trivia</h1>
-        <p className="mt-2 text-white/70">Vuelve pronto: aquí mismo aparece la próxima.</p>
-      </div>
+      <>
+        <h1 className={titleCls}>Aún no hay trivia</h1>
+        <p className={textCls}>Vuelve pronto: aquí mismo aparece la próxima.</p>
+      </>
     );
   }
 
   const left = st.until === null ? 0 : st.until - now;
-  const card = "mx-auto max-w-2xl rounded-3xl border border-white/10 bg-white/5 p-6 text-center backdrop-blur sm:p-8";
 
   if (st.phase === "lobby") {
     return (
-      <div className={`${card} mt-8`}>
-        <span className="rounded-full border border-accent/40 bg-accent/10 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.25em] text-accent">🎮 Trivia en vivo</span>
-        <h1 className="mt-4 font-display text-5xl leading-[1.02] tracking-wide sm:text-6xl">{g.title}</h1>
-        <p className="mt-3 text-white/70">{g.total} preguntas · {g.seconds} segundos cada una. {prizeText(g)}</p>
-        <p className="mt-6 text-[11px] font-semibold uppercase tracking-[0.25em] text-white/50">Empieza en</p>
-        <p className="font-display text-7xl tracking-wide text-accent tabular-nums">{clock(left)}</p>
+      <>
+        <h1 className={titleCls}>{g.title}</h1>
+        <div className="mt-6 bg-[#f5f5f5] px-5 py-6">
+          <p className="text-sm text-[#4a4a4a]">Empieza en</p>
+          <p className={`mt-1 whitespace-nowrap font-bold tracking-[-0.03em] tabular-nums ${left > 86_400_000 ? "text-[2.25rem] leading-tight sm:text-5xl" : "text-5xl sm:text-6xl"}`}>{clock(left)}</p>
+          {left > 86_400_000 && st.until !== null ? <p className="mt-2 text-sm text-[#4a4a4a]">{formatWhen(st.until)}</p> : null}
+        </div>
         {st.named ? (
-          <>
-            <p className="mt-4 text-sm text-white/60">Ya estás adentro. Deja esta pantalla abierta: la primera pregunta aparece sola.</p>
-            <p className="mt-1 text-sm text-white/60">Al final dejas tu correo para ver la lista de ganadores.</p>
-          </>
+          <p className={textCls}>Ya estás adentro. Deja esta pantalla abierta: la primera pregunta aparece sola. Al final dejas tu correo para ver la lista de ganadores.</p>
         ) : (
           <NameForm onDone={load} />
         )}
-      </div>
+        <GameFacts g={g} />
+      </>
     );
   }
 
   // Juego en curso y todavía sin nombre: primero el nombre (las preguntas siguen corriendo para todos).
   if (st.phase !== "ended" && !st.named) {
     return (
-      <div className={`${card} mt-8`}>
-        <span className="rounded-full border border-accent/40 bg-accent/10 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.25em] text-accent">🎮 Ya empezó</span>
-        <h1 className="mt-4 font-display text-5xl leading-[1.02] tracking-wide sm:text-6xl">{g.title}</h1>
-        <p className="mt-3 text-white/70">Va la pregunta {st.index + 1} de {g.total}. Entra ya y responde las que quedan.</p>
+      <>
+        <h1 className={titleCls}>La trivia ya empezó</h1>
+        <p className={textCls}>Va la pregunta {st.index + 1} de {g.total}. Entra ya y responde las que quedan.</p>
         <NameForm onDone={load} />
-      </div>
+      </>
     );
   }
 
   if (st.phase === "ended") {
     const r = st.result;
     return (
-      <div className={`${card} mt-8`}>
-        <p className="text-5xl" aria-hidden="true">{r?.winner ? "🏆" : "🎯"}</p>
-        <h1 className="mt-2 font-display text-5xl tracking-wide">{r?.winner ? "¡Ganaste!" : "Trivia terminada"}</h1>
+      <>
+        <h1 className={titleCls}>{r?.winner ? "¡Ganaste!" : "Trivia terminada"}</h1>
         {r && (
           <>
-            {(r.played || !r.needsEmail) && <p className="mt-2 text-white/80">Acertaste <strong className="text-white">{r.correct}</strong> de {r.total}{r.rank ? ` · puesto ${r.rank}` : ""}.</p>}
+            {(r.played || !r.needsEmail) && <p className={textCls}>Acertaste <strong className="text-[#111]">{r.correct}</strong> de {r.total}{r.rank ? ` · puesto ${r.rank}` : ""}.</p>}
             {r.needsEmail ? (
               <EmailForm played={r.played} onDone={load} />
             ) : r.winner && r.code ? (
-              <div className="mx-auto mt-5 max-w-sm rounded-2xl border border-dashed border-accent bg-accent/10 p-5">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-accent">Tu crédito de {formatPrice(r.amount ?? g.prize)}</p>
-                <p className="mt-1 font-display text-3xl tracking-[0.15em] text-accent">{r.code}</p>
-                <p className="mt-2 text-xs text-white/70">También te llegó por correo. Úsalo en <strong>Comprar ahora</strong> con el mismo correo.</p>
+              <div className="mt-6 bg-[#f5f5f5] px-5 py-6">
+                <p className="text-sm text-[#4a4a4a]">Tu crédito de <strong className="text-[#111]">{formatPrice(r.amount ?? g.prize)}</strong></p>
+                <p className="mt-1 break-all text-3xl font-bold tracking-[0.08em]">{r.code}</p>
+                <p className="mt-3 text-sm leading-relaxed text-[#4a4a4a]">También te llegó por correo. Úsalo en <strong>Comprar ahora</strong> con el mismo correo.</p>
               </div>
             ) : (
-              <p className="mt-3 text-sm text-white/60">{!r.played ? "No jugaste esta trivia." : r.correct >= r.required ? "Hiciste buen puntaje, pero otros jugadores fueron mejores o más rápidos." : `Para ganar había que acertar al menos ${r.required}.`} ¡Estate atento a la próxima!</p>
+              <p className={textCls}>{!r.played ? "No jugaste esta trivia." : r.correct >= r.required ? "Hiciste buen puntaje, pero otros jugadores fueron mejores o más rápidos." : `Para ganar había que acertar al menos ${r.required}.`} ¡Estate atento a la próxima!</p>
             )}
             {r.top.length > 0 && (
-              <div className="mt-6 text-left">
-                <p className="text-center text-[11px] font-semibold uppercase tracking-[0.25em] text-white/50">{r.top.some((t) => t.prize !== null) ? "Ganadores y mejores resultados" : "Mejores resultados"}</p>
-                <ol className="mt-2 divide-y divide-white/10 rounded-2xl border border-white/10">
+              <div className="mt-9">
+                <h2 className="text-lg font-bold tracking-[-0.01em]">{r.top.some((t) => t.prize !== null) ? "Ganadores y mejores resultados" : "Mejores resultados"}</h2>
+                <ol className="mt-3 divide-y divide-[#ebebeb] border-y border-[#ebebeb]">
                   {r.top.map((t, i) => (
-                    <li key={i} className={`flex items-center justify-between gap-3 px-4 py-2 text-sm ${t.me ? "bg-accent/10" : ""}`}>
+                    <li key={i} className={`flex items-center justify-between gap-3 px-2 py-3 text-[15px] ${t.me ? "bg-[#f5f5f5]" : ""}`}>
                       <span className="min-w-0">
-                        <span className="block truncate"><span className="mr-2 text-white/40">{i + 1}.</span>{t.who}{t.me ? <span className="ml-1 text-white/50">(tú)</span> : null}</span>
-                        <span className="block text-xs text-white/50">{t.correct}/{r.total} · {t.seconds}s</span>
+                        <span className="block truncate"><span className="mr-2 tabular-nums text-[#6f6f6f]">{i + 1}.</span>{t.who}{t.me ? <span className="ml-1 text-[#6f6f6f]">(tú)</span> : null}</span>
+                        <span className="block text-xs tabular-nums text-[#6f6f6f]">{t.correct}/{r.total} · {t.seconds}s</span>
                       </span>
-                      {t.prize !== null ? <strong className="shrink-0 whitespace-nowrap text-accent">🏆 {formatPrice(t.prize)}</strong> : null}
+                      {t.prize !== null ? <strong className="shrink-0 whitespace-nowrap tabular-nums text-[#0a7f4b]">{formatPrice(t.prize)}</strong> : null}
                     </li>
                   ))}
                 </ol>
@@ -230,7 +253,7 @@ export default function TriviaPlayer({ initial }: { initial: TriviaState }) {
             )}
           </>
         )}
-      </div>
+      </>
     );
   }
 
@@ -239,50 +262,53 @@ export default function TriviaPlayer({ initial }: { initial: TriviaState }) {
   const pct = open && st.until ? Math.max(0, Math.min(100, (left / (g.seconds * 1000)) * 100)) : 0;
 
   return (
-    <div className={`${card} mt-6`}>
-      <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.2em] text-white/60">
-        <span>Pregunta {st.index + 1} de {g.total}</span>
-        <span>Aciertos: {st.score}</span>
+    <>
+      <div className="flex items-center justify-between text-sm tabular-nums text-[#4a4a4a]">
+        <span>Pregunta <strong className="text-[#111]">{st.index + 1}</strong> de {g.total}</span>
+        <span>Aciertos: <strong className="text-[#111]">{st.score}</strong></span>
       </div>
-      <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
-        <div className="h-full rounded-full bg-accent transition-[width] duration-300 ease-linear" style={{ width: `${open ? pct : 0}%` }} />
+      <div className="mt-3 flex items-center gap-4">
+        <div className="h-1.5 flex-1 overflow-hidden bg-[#ebebeb]" aria-hidden="true">
+          <div className={`h-full transition-[width] duration-300 ease-linear ${left <= 5000 ? "bg-[#b3261e]" : "bg-[#111]"}`} style={{ width: `${open ? pct : 0}%` }} />
+        </div>
+        <span className={`w-10 text-right text-3xl font-bold tracking-[-0.03em] tabular-nums ${open && left <= 5000 ? "text-[#b3261e]" : ""}`}>{open ? Math.max(0, Math.ceil(left / 1000)) : ""}&nbsp;</span>
       </div>
-      {open && <p className="mt-2 font-display text-4xl tabular-nums text-accent">{Math.max(0, Math.ceil(left / 1000))}</p>}
 
       {q ? (
         <>
-          <h1 className="mt-4 font-display text-3xl leading-tight tracking-wide sm:text-4xl">{q.text}</h1>
-          <ul className="mt-6 grid gap-3 sm:grid-cols-2">
+          <h1 className="mt-6 text-balance text-2xl font-bold leading-tight tracking-[-0.02em] sm:text-[1.75rem]">{q.text}</h1>
+          <ul className="mt-6 grid gap-2.5">
             {q.options.map((o, i) => {
               const isMine = picked === i;
               const isRight = st.correct === i;
               const reveal = st.phase === "reveal";
               const cls = reveal
-                ? isRight ? "border-emerald-400 bg-emerald-500/20" : isMine ? "border-accent bg-accent/20" : "border-white/10 opacity-60"
-                : isMine ? "border-accent bg-accent/20" : "border-white/20 hover:border-white/50";
+                ? isRight ? "border-[#0a7f4b] bg-[#eaf7f0]" : isMine ? "border-[#b3261e] bg-[#fdf1f0]" : "border-[#ebebeb] text-[#6f6f6f]"
+                : isMine ? "border-[#111] bg-[#111] text-white" : picked !== null ? "border-[#ebebeb] text-[#6f6f6f]" : "border-[#c4c4c4] hover:border-[#111]";
               return (
                 <li key={i}>
                   <button
                     type="button"
                     disabled={!open || picked !== null}
                     onClick={() => pick(i)}
-                    className={`flex w-full items-center gap-3 rounded-2xl border px-4 py-4 text-left text-base font-semibold transition ${cls}`}
+                    className={`flex w-full items-center gap-4 border px-4 py-4 text-left text-base font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111] ${cls}`}
                   >
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-sm">{LETTERS[i]}</span>
-                    <span>{o}</span>
+                    <span className="w-4 shrink-0 text-sm opacity-60">{LETTERS[i]}</span>
+                    <span className="min-w-0 flex-1">{o}</span>
+                    {reveal && (isRight || isMine) ? <span className={`shrink-0 text-xs ${isRight ? "text-[#0a7f4b]" : "text-[#b3261e]"}`}>{isRight ? "Correcta" : "Tu respuesta"}</span> : null}
                   </button>
                 </li>
               );
             })}
           </ul>
-          <p className="mt-4 min-h-6 text-sm text-white/70" role="status">
-            {err ? <span className="text-accent">{err}</span> : open ? (picked !== null ? "Respuesta enviada. Espera el resultado…" : "¡Elige rápido!") : picked === null ? "No alcanzaste a responder." : picked === st.correct ? "¡Correcto! 🎉" : "Esta vez no. ¡Sigue!"}
+          <p className="mt-5 min-h-6 text-base text-[#4a4a4a]" role="status">
+            {err ? <span className="text-[#b3261e]">{err}</span> : open ? (picked !== null ? "Respuesta enviada. Espera el resultado…" : "¡Elige rápido!") : picked === null ? "No alcanzaste a responder." : picked === st.correct ? <strong className="text-[#0a7f4b]">¡Correcto!</strong> : "Esta vez no. ¡Sigue!"}
           </p>
-          {!open && <p className="text-xs text-white/50">Siguiente pregunta en {Math.max(0, Math.ceil(left / 1000))}…</p>}
+          <p className={`text-sm tabular-nums text-[#6f6f6f] ${open ? "invisible" : ""}`}>{st.index + 1 < g.total ? "Siguiente pregunta" : "Resultados"} en {Math.max(0, Math.ceil(left / 1000))}…</p>
         </>
       ) : (
-        <p className="mt-6 text-white/70">Cargando la pregunta…</p>
+        <p className={textCls}>Cargando la pregunta…</p>
       )}
-    </div>
+    </>
   );
 }

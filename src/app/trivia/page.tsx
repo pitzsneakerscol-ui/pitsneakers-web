@@ -13,14 +13,15 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
-const shell = "theme-dark pl-root relative isolate min-h-screen overflow-hidden bg-paper text-ink";
+// Mismo diseño de los correos (grilla): tarjeta blanca sobre gris, letra Helvetica, líneas finas y botón negro.
+const shell = "min-h-screen bg-[#f1f1f1] px-3 py-4 font-[Helvetica_Neue,Helvetica,Arial,sans-serif] text-[#111] [color-scheme:light] sm:py-8";
 
 /** La trivia es pública: cualquiera juega con el enlace, sin pase. Al final cada jugador deja su correo. */
 export default async function TriviaPage() {
   if (!isDbConfigured()) {
     return (
       <div className={`${shell} flex items-center justify-center px-5`}>
-        <p className="text-white/70">La trivia aún no está disponible.</p>
+        <p className="text-[#4a4a4a]">La trivia aún no está disponible.</p>
       </div>
     );
   }
@@ -29,22 +30,23 @@ export default async function TriviaPage() {
   const name = player ? await playerName(player.key) : null;
   return (
     <div className={shell}>
-      <div className="pl-glow" aria-hidden="true" />
-      <div className="pl-stripes" aria-hidden="true" />
-      <header className="relative z-10 mx-auto flex max-w-3xl items-center justify-between gap-3 px-5 py-5">
-        <span className="font-display text-2xl tracking-wide sm:text-3xl">PIT<span className="text-accent">SNEAKERS</span></span>
-        <div className="flex items-center gap-3 text-xs text-white/60">
-          {name ? <span className="max-w-[10rem] truncate">Juegas como {name}</span> : <span>Juega sin código</span>}
+      <div className="mx-auto max-w-[600px] overflow-hidden rounded-md bg-white">
+        <header className="border-b border-[#ebebeb] px-5 py-7 text-center">
+          <p className="text-xl font-bold tracking-[0.3em] [margin-right:-0.3em]">PITSNEAKERS</p>
+          <p className="mt-1.5 text-[10px] font-bold uppercase tracking-[0.25em] text-[#6f6f6f]">Trivia en vivo</p>
+        </header>
+        <main className="px-5 py-8 sm:px-10 sm:py-10">
+          <TriviaPlayer initial={state} />
+        </main>
+        <footer className="border-t border-[#ebebeb] px-5 py-6 text-center text-xs text-[#6f6f6f]">
+          <p>{name ? `Juegas como ${name}` : "Bogotá, Colombia · Sneakers y streetwear verificados par a par"}</p>
           {player?.pass ? (
-            <form action={leaveAuction}>
-              <button type="submit" className="rounded-full border border-white/20 px-4 py-2 font-semibold uppercase tracking-wider text-white/80 transition hover:border-white hover:text-white">Salir</button>
+            <form action={leaveAuction} className="mt-2">
+              <button type="submit" className="px-3 py-2 text-[#111] underline underline-offset-4">Salir</button>
             </form>
           ) : null}
-        </div>
-      </header>
-      <main className="relative z-10 mx-auto max-w-3xl px-5 pb-16">
-        <TriviaPlayer initial={state} />
-      </main>
+        </footer>
+      </div>
     </div>
   );
 }
