@@ -51,7 +51,7 @@ export default function AdminShell({ pending, reviewsPending = 0, usedPending = 
   }, [pathname]);
 
   return (
-    <div className="theme-admin min-h-screen lg:flex">
+    <div className="theme-light min-h-screen lg:flex">
       <aside className="hidden border-r border-line bg-paper-raised lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-56 lg:shrink-0 lg:flex-col lg:px-4 lg:py-6">
         <Link href="/" className="px-2 font-display text-2xl tracking-wide">
           PIT<span className="text-accent">SNEAKERS</span>

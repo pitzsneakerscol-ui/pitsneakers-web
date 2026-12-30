@@ -72,14 +72,14 @@ export default function PairPreview({
             // eslint-disable-next-line @next/next/no-img-element
             <img key={image} src={image} alt="" referrerPolicy="no-referrer" className="aw-photo absolute inset-0 h-full w-full object-contain p-6 mix-blend-multiply" />
           ) : (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-ink/25">
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-black/60">
               <span className="aw-bob text-6xl">👟</span>
               <span className="text-[11px] font-semibold uppercase tracking-widest">Tu par aparecerá aquí</span>
             </div>
           )}
           <span
             className={`absolute left-3 top-3 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider transition-colors ${
-              condition === "nuevo" ? "bg-ink text-white" : "bg-white/90 text-ink"
+              condition === "nuevo" ? "bg-ink text-white" : "bg-white/90 text-black"
             }`}
           >
             {condition}

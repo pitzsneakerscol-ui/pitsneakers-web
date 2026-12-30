@@ -1,0 +1,23 @@
+/* Fondo blanco de los paneles (dueño y vendedores), aunque la página pública esté en modo noche. */
+.theme-light {
+  --color-ink: #141416;
+  --color-paper: #f5f5f6;
+  --color-paper-raised: #ffffff;
+  --color-line: #e4e4e7;
+  --color-muted: #5f5f68;
+  --color-accent: #b83415;
+  color-scheme: light;
+  background: #ffffff;
+  color: var(--color-ink);
+}
+.theme-light input,
+.theme-light select,
+.theme-light textarea { color-scheme: light; }
+/* El modo noche del sitio voltea los botones oscuros: aquí se quedan oscuros con letra blanca. */
+html.site-dark .theme-light .bg-ink { background-color: #141416 !important; color: #ffffff !important; }
+html.site-dark .theme-light .bg-white { color: var(--color-ink) !important; }
+/* Bloques de "tinta": oscuros en blanco (el rojo se aclara) y claros en negro (la letra se oscurece). */
+.theme-light .bg-ink .text-accent { color: #ff8266; }
+.panel-dark .bg-ink [class*="text-white/"] { color: rgba(10, 10, 10, 0.66); }
+.panel-dark .bg-ink .text-emerald-400 { color: #04724f; }
+.panel-dark .bg-ink .text-accent { color: #b83415; }

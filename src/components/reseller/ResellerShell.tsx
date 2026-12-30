@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { logout } from "@/app/revendedores/actions";
+import { PANEL_THEME_COOKIE } from "@/lib/panel-theme";
 
 export type IconProps = { className?: string };
 export const svg = (d: React.ReactNode) =>
@@ -26,6 +27,9 @@ export const MoreIcon = svg(<><circle cx="5" cy="12" r="1.2" /><circle cx="12" c
 export const TagIcon = svg(<><path d="M3.5 12.5V4.5h8l9 9-8 8-9-9Z" /><circle cx="8" cy="9" r="1.3" /></>);
 export const TruckIcon = svg(<><path d="M2.5 6.5h11v10h-11v-10Z" /><path d="M13.5 10h4l3 3v3.5h-7V10Z" /><circle cx="7" cy="17.5" r="1.7" /><circle cx="17" cy="17.5" r="1.7" /></>);
 export const OutIcon = svg(<><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9" /></>);
+
+const MoonIcon = svg(<path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" />);
+const SunIcon = svg(<><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6" /></>);
 
 interface Item {
   href: string;
@@ -75,16 +79,27 @@ export default function ResellerShell({
   isAdmin,
   unread,
   offers = 0,
+  startDark = false,
   children,
 }: {
   name: string;
   isAdmin: boolean;
   unread: number;
   offers?: number;
+  /** El vendedor eligió el panel en negro (si no, sale en blanco). */
+  startDark?: boolean;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
   const [more, setMore] = useState(false);
+  const [dark, setDark] = useState(startDark);
+  const ThemeIcon = dark ? SunIcon : MoonIcon;
+  const themeLabel = dark ? "Poner el panel en blanco" : "Poner el panel en negro";
+  const switchTheme = () => {
+    // Se guarda un año en este navegador; el servidor lo lee y pinta la página de una vez en ese color.
+    document.cookie = `${PANEL_THEME_COOKIE}=${dark ? "blanco" : "negro"}; path=/revendedores; max-age=31536000; samesite=lax`;
+    setDark(!dark);
+  };
   const active = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
   const section = pathname.split("/")[2] ?? "panel";
   const title = TITLES[section] ?? "Panel";
@@ -102,7 +117,7 @@ export default function ResellerShell({
       href={it.href}
       aria-current={active(it.href) ? "page" : undefined}
       className={`group flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
-        active(it.href) ? "bg-accent/15 text-accent" : "text-muted hover:bg-white/5 hover:text-ink"
+        active(it.href) ? "bg-accent/15 text-accent" : "text-muted hover:bg-line/60 hover:text-ink"
       }`}
     >
       <it.Icon className="h-5 w-5 shrink-0" />
@@ -113,7 +128,7 @@ export default function ResellerShell({
   );
 
   return (
-    <div className="theme-dark min-h-screen bg-paper text-ink lg:flex">
+    <div className={`${dark ? "theme-dark panel-dark" : "theme-light"} min-h-screen bg-paper text-ink lg:flex`}>
       {/* Barra lateral (escritorio) */}
       <aside className="hidden border-r border-line bg-paper-raised/70 lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:px-4 lg:py-6">
         <Link href="/" className="px-2 font-display text-2xl tracking-wide">
@@ -148,7 +163,7 @@ export default function ResellerShell({
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Barra superior */}
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-line bg-paper/85 px-4 backdrop-blur sm:px-6 lg:px-10">
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-line bg-paper-raised/95 px-4 backdrop-blur sm:px-6 lg:px-10">
           <Link href="/" className="font-display text-xl tracking-wide lg:hidden">
             PIT<span className="text-accent">SNEAKERS</span>
           </Link>
@@ -160,6 +175,9 @@ export default function ResellerShell({
             >
               <ChatIcon className="h-4 w-4" /> Preguntar al equipo
             </Link>
+            <button type="button" onClick={switchTheme} aria-label={themeLabel} title={themeLabel} className="flex h-10 w-10 items-center justify-center rounded-full border border-line text-ink transition hover:border-ink">
+              <ThemeIcon className="h-5 w-5" />
+            </button>
             <Link
               href="/revendedores/avisos"
               aria-label={unread > 0 ? `Avisos (${unread} sin leer)` : "Avisos"}
@@ -218,6 +236,9 @@ export default function ResellerShell({
                   Ir a Admin
                 </Link>
               )}
+              <button type="button" onClick={switchTheme} className="flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-muted hover:text-ink">
+                <ThemeIcon className="h-5 w-5" /> {themeLabel}
+              </button>
               <form action={logout}>
                 <button type="submit" className="flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-muted hover:text-ink">
                   <OutIcon className="h-5 w-5" /> Salir

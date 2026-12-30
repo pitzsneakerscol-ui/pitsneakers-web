@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { isDbConfigured } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
-import "./admin.css";
+import "@/components/reseller/panel-light.css";
 import AdminShell from "@/components/admin/AdminShell";
 import { pendingQuestionCount } from "@/lib/market";
 import { pendingReviewCount } from "@/lib/reviews";
