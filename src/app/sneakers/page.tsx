@@ -46,7 +46,7 @@ export default async function SneakersPage({
       <GenderTabs current="todos" />
 
       <Suspense>
-        <CatalogFilters brands={brands} sizes={sizes} euSizes />
+        <CatalogFilters total={groups.length} brands={brands} sizes={sizes} euSizes />
       </Suspense>
 
       <div className="mt-4">

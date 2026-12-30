@@ -33,7 +33,7 @@ export default async function GenderCatalog({ gender, searchParams }: { gender: 
       <GenderTabs current={gender} />
 
       <Suspense>
-        <CatalogFilters brands={brands} sizes={sizes} euSizes />
+        <CatalogFilters total={groups.length} brands={brands} sizes={sizes} euSizes />
       </Suspense>
 
       <div className="mt-4">

@@ -37,7 +37,7 @@ export default async function ColeccionablesPage({
       </div>
 
       <Suspense>
-        <CatalogFilters brands={brands} sizes={sizes} />
+        <CatalogFilters total={groups.length} brands={brands} sizes={sizes} />
       </Suspense>
 
       <div className="mt-4">

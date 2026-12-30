@@ -399,7 +399,7 @@ export default async function LujoPage({ searchParams }: { searchParams: Promise
                 </div>
 
                 <Suspense>
-                  <CatalogFilters brands={brands} sizes={sizes} />
+                  <CatalogFilters total={filtered.length} sort={false} brands={brands} sizes={sizes} />
                 </Suspense>
                 <div className="lujo-grid mt-6">
                   <ProductGrid groups={groups} emptyMessage="No encontramos piezas con esos filtros. Prueba ajustando la búsqueda." />

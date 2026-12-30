@@ -55,7 +55,7 @@ export default async function StreetwearPage({
       </div>
 
       <Suspense>
-        <CatalogFilters brands={brands} sizes={sizes} />
+        <CatalogFilters total={groups.length} brands={brands} sizes={sizes} />
       </Suspense>
 
       <div className="mt-4">

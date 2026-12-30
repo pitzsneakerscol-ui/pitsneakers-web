@@ -1,5 +1,5 @@
 import { ProductGroup } from "@/types/product";
-import { groupPriceRange, groupSizes } from "@/lib/grouping";
+import { groupPriceRange, groupPromo, groupSizes } from "@/lib/grouping";
 
 export type CatalogSearchParams = {
   marca?: string;
@@ -9,7 +9,26 @@ export type CatalogSearchParams = {
   fav?: string;
   /** Tipo de pieza dentro de streetwear: "ropa" o "accesorio". */
   tipo?: string;
+  /** Orden de la lista: ver CATALOG_SORTS. */
+  orden?: string;
 };
+
+export const CATALOG_SORTS = [
+  { value: "", label: "Destacados" },
+  { value: "nuevos", label: "Recién llegados" },
+  { value: "menor", label: "Menor precio" },
+  { value: "mayor", label: "Mayor precio" },
+];
+
+/** El precio que se ve en la tarjeta: el de oferta si lo hay; si no, el más bajo. Así el orden coincide con lo que se lee. */
+const cardPrice = (g: ProductGroup) => groupPromo(g)?.price ?? groupPriceRange(g).min;
+
+function sortGroups(groups: ProductGroup[], orden: string | undefined): ProductGroup[] {
+  if (orden === "menor") return [...groups].sort((a, b) => cardPrice(a) - cardPrice(b));
+  if (orden === "mayor") return [...groups].sort((a, b) => cardPrice(b) - cardPrice(a));
+  if (orden === "nuevos") return [...groups].sort((a, b) => new Date(b.dateAdded).getTime() - new Date(a.dateAdded).getTime());
+  return groups;
+}
 
 export function applyCatalogFilters(
   groups: ProductGroup[],
@@ -48,5 +67,5 @@ export function applyCatalogFilters(
     });
   }
 
-  return result;
+  return sortGroups(result, params.orden);
 }
