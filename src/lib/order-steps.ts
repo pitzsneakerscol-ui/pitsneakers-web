@@ -45,7 +45,7 @@ function encargoStepsFor(o: CatalogOrder, tail: Step[]): Step[] {
       done: has("usa"),
     },
     {
-      title: "En camino a Colombia",
+      title: "Enviado a nuestro punto",
       text: has("colombia")
         ? "Tu par pasó la aduana y entró a Colombia."
         : has("aduana")

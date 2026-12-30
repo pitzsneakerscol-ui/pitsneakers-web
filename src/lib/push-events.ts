@@ -80,7 +80,7 @@ export async function pushOrderStep(order: CatalogOrder, step: OrderPushStep): P
 const ENCARGO_TEXT: Record<EncargoStep, (n: string) => { title: string; body: string }> = {
   pedido: (n) => ({ title: "Encargo confirmado ✅", body: `Recibimos tu abono por ${n}.` }),
   usa: (n) => ({ title: "Tu par llegó a Estados Unidos 📸", body: `Ya puedes ver las fotos de ${n}.` }),
-  aduana: (n) => ({ title: "Tu par viene hacia Colombia ✈️", body: `${n} está en proceso de aduana.` }),
+  aduana: (n) => ({ title: "Tu par fue enviado a nuestro punto ✈️", body: `${n} viene hacia Colombia y está en proceso de aduana.` }),
   colombia: (n) => ({ title: "Tu par ya está en Colombia 🇨🇴", body: `Mira las fotos de ${n} en tu encargo.` }),
   pagado: (n) => ({ title: "Encargo pagado ✅", body: `Ya estamos alistando ${n} para la entrega.` }),
 };

@@ -148,9 +148,9 @@ export function buyerEncargoEmail(o: CatalogOrder, step: EncargoStep, photoIds: 
       main: "Ver mi encargo",
     },
     aduana: {
-      subject: `Tu ${o.productName} viene hacia Colombia ✈️`,
-      title: "Tu par viene ==hacia Colombia==",
-      intro: "tu par ya salió de Estados Unidos y tiene que pasar por el proceso de aduana antes de llegar a nosotros.",
+      subject: `Tu ${o.productName} fue enviado a nuestro punto ✈️`,
+      title: "Tu par fue ==enviado a nuestro punto==",
+      intro: "tu par ya salió de Estados Unidos hacia nuestro punto de verificación en Colombia. Antes de llegar tiene que pasar por el proceso de aduana.",
       bullets: ["Los tiempos de la aduana no dependen de nosotros y pueden variar; te escribimos apenas tu par llegue.", "Cuando esté en nuestro punto de verificación en Colombia te mandamos las fotos del par y de la caja."],
       main: "Ver mi encargo",
     },

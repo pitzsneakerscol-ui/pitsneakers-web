@@ -12,7 +12,7 @@ import PhotoPicker from "@/components/admin/PhotoPicker";
 import SubmitOnce from "@/components/admin/SubmitOnce";
 import { selectAutoCls } from "@/components/reseller/ui";
 
-const SHORT: Record<EncargoStep, string> = { pedido: "Pedido", usa: "Estados Unidos", aduana: "Aduana", colombia: "Colombia", pagado: "Restante pagado" };
+const SHORT: Record<EncargoStep, string> = { pedido: "Pedido", usa: "Estados Unidos", aduana: "Enviado a nuestro punto", colombia: "Colombia", pagado: "Restante pagado" };
 
 /** Mensaje de WhatsApp ya escrito para cada paso: lo manda el equipo a mano, con el enlace donde se ven las fotos. */
 function waText(o: CatalogOrder): string {
@@ -22,7 +22,7 @@ function waText(o: CatalogOrder): string {
   const balance = encargoBalance(o);
   switch (o.encStep) {
     case "usa": return `${hi} Tu ${par} ya llegó a nuestro punto de verificación en Estados Unidos 🇺🇸 Aquí ves las fotos: ${link}`;
-    case "aduana": return `${hi} Tu ${par} ya viene hacia Colombia ✈️ y está en proceso de aduana. Te aviso apenas llegue. Aquí ves en qué va: ${link}`;
+    case "aduana": return `${hi} Tu ${par} ya fue enviado a nuestro punto en Colombia ✈️ y está en proceso de aduana. Te aviso apenas llegue. Aquí ves en qué va: ${link}`;
     case "colombia": return `${hi} Tu ${par} ya está en nuestro punto de verificación en Colombia 🇨🇴 Aquí ves las fotos del par y de la caja: ${link}${balance > 0 ? ` Para enviártelo falta el restante: ${formatPrice(balance)}.` : ""}`;
     case "pagado": return `${hi} Recibimos el restante de tu ${par} ✅ Ya lo estamos alistando. Aquí ves en qué va: ${link}`;
     default: return `${hi} Recibimos tu abono y ya pedimos tu ${par} ✅ Aquí puedes ver en qué va tu encargo: ${link}`;
@@ -105,8 +105,8 @@ export default function EncargoPanel({ order: o, usaPhotos, coPhotos }: { order:
         <form action={advanceEncargo} className="space-y-3 rounded-lg bg-paper p-3">
           {id}<input type="hidden" name="to" value="aduana" />
           <p className="font-semibold">¿Ya salió para Colombia?</p>
-          <Notify o={o}>Avisarle al cliente que viene hacia Colombia y pasa por la aduana</Notify>
-          <SubmitOnce busy="Guardando…">Salió para Colombia (aduana)</SubmitOnce>
+          <Notify o={o}>Avisarle al cliente que fue enviado a nuestro punto y pasa por la aduana</Notify>
+          <SubmitOnce busy="Guardando…">Enviado a nuestro punto</SubmitOnce>
         </form>
       ) : null}
 

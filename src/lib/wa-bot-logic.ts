@@ -254,7 +254,7 @@ export function orderStatusText(
     const encargo: Record<string, string> = {
       pedido: "✅ Abono recibido. Ya pedimos tu par y va hacia nuestro punto de verificación en Estados Unidos.",
       usa: "🇺🇸 Tu par ya llegó a nuestro punto de verificación en Estados Unidos. En el enlace ves las fotos.",
-      aduana: "✈️ Tu par viene hacia Colombia y está en proceso de aduana.",
+      aduana: "✈️ Tu par ya fue enviado a nuestro punto en Colombia y está en proceso de aduana.",
       colombia: "🇨🇴 Tu par ya está en nuestro punto de verificación en Colombia. En el enlace ves las fotos y cómo pagar el restante para enviártelo.",
     };
     if (o.encStep && encargo[o.encStep]) body = encargo[o.encStep];

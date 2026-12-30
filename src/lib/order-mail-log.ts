@@ -22,7 +22,7 @@ export const ORDER_MAIL_LABEL: Record<OrderMailKind, string> = {
   entregado: "Entregado",
   encargo_pedido: "Encargo confirmado",
   encargo_usa: "Fotos en Estados Unidos",
-  encargo_aduana: "En camino a Colombia",
+  encargo_aduana: "Enviado a nuestro punto",
   encargo_colombia: "Fotos en Colombia y cobro del restante",
   encargo_pagado: "Restante recibido",
 };

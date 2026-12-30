@@ -14,7 +14,7 @@ export const isEncargoStep = (v: string): v is EncargoStep => (ENCARGO_STEPS as 
 export const ENCARGO_LABEL: Record<EncargoStep, string> = {
   pedido: "Encargo: par pedido",
   usa: "Encargo: en Estados Unidos",
-  aduana: "Encargo: en aduana",
+  aduana: "Encargo: enviado a nuestro punto",
   colombia: "Encargo: falta el restante",
   pagado: "Encargo pagado",
 };
