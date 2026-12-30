@@ -17,8 +17,14 @@ const key = (s: string) => s.replace(/\s+/g, "").toUpperCase();
 const needsGuide = (o: CatalogOrder) =>
   o.status === "pagado" && o.fulfillment !== "entregado" && o.delivery !== "recogida" && (!o.skyShipmentId || (o.skyShipmentId !== "pending" && o.skyStatus === "canceled"));
 
-const samePerson = (o: CatalogOrder, s: ShipmentRow) =>
-  sameBuyer(o, { buyerName: s.name, buyerPhone: s.phone });
+const mail = (s: string) => s.trim().toLowerCase();
+
+/** Correos que se repiten en envíos de tres personas o más: son de relleno (o de la tienda) y no identifican a nadie. */
+function fillerEmails(rows: ShipmentRow[]): Set<string> {
+  const names = new Map<string, Set<string>>();
+  for (const s of rows) names.set(mail(s.email), (names.get(mail(s.email)) ?? new Set()).add(s.name.trim().toLowerCase()));
+  return new Set([...names].filter(([e, n]) => !e || n.size >= 3).map(([e]) => e));
+}
 
 export interface SkyMatch {
   order: CatalogOrder;
@@ -50,11 +56,14 @@ export async function matchShipments(maxPages = 15): Promise<{ matches: SkyMatch
     if (page) await wait(550); // Skydropx acepta 2 consultas por segundo
   }
   const free = rows.filter((s) => !s.canceled && !used.has(s.shipmentId));
+  const filler = fillerEmails(rows);
+  const samePerson = (o: CatalogOrder, s: ShipmentRow) =>
+    sameBuyer(o, { buyerName: s.name, buyerPhone: s.phone }) || (Boolean(o.buyerEmail) && !filler.has(mail(s.email)) && mail(s.email) === mail(o.buyerEmail));
   const matches = pending.map((order): SkyMatch => {
     const exact = order.tracking ? free.filter((s) => s.tracking && key(s.tracking) === key(order.tracking)) : [];
     // Una guía anterior al pedido es de otra compra; se deja una semana porque algunas ventas se registran después.
     const guides = exact.length > 0 ? exact : free.filter((s) => samePerson(order, s) && !orders.some((x) => x.id !== order.id && x.tracking && key(x.tracking) === key(s.tracking)) && (!s.createdAt || s.createdAt > order.createdAt - 7 * DAY));
-    const buyerOrders = orders.filter((o) => o.id === order.id || sameBuyer(o, order) || (order.buyerEmail && o.buyerEmail.toLowerCase() === order.buyerEmail.toLowerCase())).length;
+    const buyerOrders = orders.filter((o) => o.id === order.id || sameBuyer(o, order) || (order.buyerEmail && mail(o.buyerEmail) === mail(order.buyerEmail))).length;
     return { order, guides, buyerOrders, kind: guides.length === 0 ? "sin_guia" : guides.length > 1 || buyerOrders > 1 ? "repetida" : "clara" };
   });
   return { matches, shipments: rows.length, complete: page === 0 };

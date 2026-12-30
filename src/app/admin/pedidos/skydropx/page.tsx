@@ -15,7 +15,7 @@ export const maxDuration = 60;
 const GROUPS: [SkyMatch["kind"], string, string][] = [
   ["clara", "Listas para unir", "El cliente tiene un solo pedido y una sola guía. Al unirla, el pedido toma el estado de Skydropx y al cliente le llega el correo de ese paso."],
   ["repetida", "Elígelas tú", "El cliente tiene varios pedidos o varias guías. Fíjate cuál es de cuál par antes de unirla."],
-  ["sin_guia", "Sin guía en Skydropx", "No encontré un envío a nombre de este cliente ni a su celular. Puede que todavía no se haya despachado, o que se entregara con mensajero."],
+  ["sin_guia", "Sin guía en Skydropx", "No encontré un envío a nombre de este cliente, ni a su celular o correo. Puede que todavía no se haya despachado, o que se entregara con mensajero."],
 ];
 
 export default async function GuiasSkydropxPage({ searchParams }: { searchParams: Promise<{ e?: string; ok?: string }> }) {
