@@ -112,7 +112,7 @@ export async function buildSheetRows(orders: CatalogOrder[], yesNo = false): Pro
     const toSeller = house ? 0 : typed ? o.ownerPayout : o.sellerId ? o.payoutAmount : guess?.receives ?? 0;
     const paid = o.sellerId && o.payoutStatus === "pagado" ? "SI" : yesNo ? "NO" : "";
     const shipped = ["despachado", "entregado"].includes(o.fulfillment) ? "SI" : yesNo ? "NO" : "";
-    const paidMs = o.paidAt ?? o.createdAt;
+    const paidMs = o.encBalanceAt ?? o.paidAt ?? o.createdAt;
     rows.push({
       id: o.id,
       ref: o.reference,

@@ -1,7 +1,7 @@
 import "server-only";
 import { getDb } from "@/lib/db";
 import { listOrders } from "@/lib/catalog-orders";
-import { isLate, isToShip } from "@/lib/fulfillment-shared";
+import { isLateOrder, needsShipping } from "@/lib/encargo-shared";
 import { listAllBuyerOffers } from "@/lib/buyer-offers";
 import { getAllGroups } from "@/lib/products";
 import { formatPrice } from "@/lib/format";
@@ -47,8 +47,8 @@ export async function getWeeklyReport(now = Date.now()): Promise<WeeklyReport> {
 
   const [web, sellerNow, sellerBefore, collectedNow, collectedBefore, shipped, delivered, overdue, buyers, reviews, pendingReviews, pendingQuestions, idleTotal, idleOld, idleRows, orders, offers, groups] = await Promise.all([
     one(
-      `SELECT COALESCE(SUM(CASE WHEN paid_at >= ? THEN 1 ELSE 0 END),0) AS n1, COALESCE(SUM(CASE WHEN paid_at >= ? THEN amount ELSE 0 END),0) AS s1,
-              COALESCE(SUM(CASE WHEN paid_at >= ? AND paid_at < ? THEN 1 ELSE 0 END),0) AS n0, COALESCE(SUM(CASE WHEN paid_at >= ? AND paid_at < ? THEN amount ELSE 0 END),0) AS s0
+      `SELECT COALESCE(SUM(CASE WHEN paid_at >= ? THEN 1 ELSE 0 END),0) AS n1, COALESCE(SUM(CASE WHEN paid_at >= ? THEN CASE WHEN enc_step <> '' AND enc_balance_at IS NULL THEN enc_deposit ELSE amount END ELSE 0 END),0) AS s1,
+              COALESCE(SUM(CASE WHEN paid_at >= ? AND paid_at < ? THEN 1 ELSE 0 END),0) AS n0, COALESCE(SUM(CASE WHEN paid_at >= ? AND paid_at < ? THEN CASE WHEN enc_step <> '' AND enc_balance_at IS NULL THEN enc_deposit ELSE amount END ELSE 0 END),0) AS s0
        FROM catalog_orders WHERE status = 'pagado'`,
       [since, since, prevSince, since, prevSince, since],
     ),
@@ -64,7 +64,7 @@ export async function getWeeklyReport(now = Date.now()): Promise<WeeklyReport> {
     ),
     one("SELECT COALESCE(SUM(amount),0) AS s FROM payments WHERE status = 'pagado' AND paid_date > ?", [dSince]),
     one("SELECT COALESCE(SUM(amount),0) AS s FROM payments WHERE status = 'pagado' AND paid_date > ? AND paid_date <= ?", [dPrev, dSince]),
-    one("SELECT COUNT(*) AS n, AVG(shipped_at - paid_at) AS avg FROM catalog_orders WHERE status = 'pagado' AND shipped_at >= ? AND paid_at IS NOT NULL", [since]),
+    one("SELECT COUNT(*) AS n, AVG(shipped_at - COALESCE(enc_balance_at, paid_at)) AS avg FROM catalog_orders WHERE status = 'pagado' AND shipped_at >= ? AND paid_at IS NOT NULL", [since]),
     one("SELECT COUNT(*) AS n FROM catalog_orders WHERE status = 'pagado' AND delivered_at >= ?", [since]),
     one("SELECT COUNT(*) AS n, COALESCE(SUM(amount),0) AS s FROM payments WHERE status = 'pendiente' AND due_date != '' AND due_date < ?", [today]),
     one("SELECT COUNT(*) AS n FROM buyers WHERE created_at >= ?", [since]),
@@ -84,7 +84,7 @@ export async function getWeeklyReport(now = Date.now()): Promise<WeeklyReport> {
     getAllGroups(),
   ]);
 
-  const toShip = orders.filter((o) => o.status === "pagado" && isToShip(o.fulfillment));
+  const toShip = orders.filter((o) => o.status === "pagado" && needsShipping(o));
   const mine = offers.filter((o) => o.createdAt >= since);
   const count = (s: string) => mine.filter((o) => o.status === s).length;
 
@@ -99,7 +99,7 @@ export async function getWeeklyReport(now = Date.now()): Promise<WeeklyReport> {
       delivered: n(delivered.n),
       avgHoursToShip: shipped.avg === null || shipped.avg === undefined ? null : Math.round(n(shipped.avg) / 3_600_000),
       toShip: toShip.length,
-      late: toShip.filter((o) => isLate(o.fulfillment, o.paidAt, o.createdAt)).length,
+      late: toShip.filter((o) => isLateOrder(o)).length,
     },
     offers: {
       received: mine.length,

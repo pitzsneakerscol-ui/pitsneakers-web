@@ -75,9 +75,9 @@ export async function buildCollection(buyer: Buyer): Promise<Collection> {
     getAllGroups(),
     // Las compras anteriores solo se enlazan si el correo está verificado: si no, cualquiera vería pedidos ajenos.
     buyer.verified
-      ? db.execute({ sql: "SELECT * FROM catalog_orders WHERE buyer_email = ? COLLATE NOCASE AND status = 'pagado' ORDER BY paid_at DESC", args: [buyer.email] })
+      ? db.execute({ sql: "SELECT * FROM catalog_orders WHERE buyer_email = ? COLLATE NOCASE AND status = 'pagado' AND (enc_step = '' OR enc_balance_at IS NOT NULL) ORDER BY paid_at DESC", args: [buyer.email] })
       : Promise.resolve({ rows: [] as Record<string, unknown>[] }),
-    db.execute("SELECT product_name, amount, fee, ship_fee, paid_at FROM catalog_orders WHERE status = 'pagado' ORDER BY paid_at DESC LIMIT 400"),
+    db.execute("SELECT product_name, amount, fee, ship_fee, paid_at FROM catalog_orders WHERE status = 'pagado' AND (enc_step = '' OR enc_balance_at IS NOT NULL) ORDER BY paid_at DESC LIMIT 400"),
     listManualPairs(buyer.id),
   ]);
   const products = groups.flatMap((g) => g.variants);

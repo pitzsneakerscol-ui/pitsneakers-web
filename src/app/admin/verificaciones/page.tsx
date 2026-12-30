@@ -4,7 +4,7 @@ import { listOrderPhotos, listOrders, type CatalogOrder } from "@/lib/catalog-or
 import { listOrderMails } from "@/lib/order-mail-log";
 import { sellerNames } from "@/lib/seller-payout";
 import { listItemsToVerify } from "@/lib/item-verification";
-import { isLate, isToShip } from "@/lib/fulfillment-shared";
+import { isLateOrder, needsShipping } from "@/lib/encargo-shared";
 import { MAX_PHOTOS, VERIF_RESULTS, isVerified } from "@/lib/verification-shared";
 import { ago, waNumber } from "@/lib/admin-shared";
 import { siteConfig } from "@/config/site";
@@ -36,7 +36,7 @@ function whereIs(o: CatalogOrder): { here: boolean; label: string; cls: string }
 export default async function VerificacionesPage({ searchParams }: { searchParams: Promise<SP> }) {
   const { e, ok, v, m, ag, ae, q } = await searchParams;
   const [all, items] = await Promise.all([listOrders(), listItemsToVerify().catch(() => [])]);
-  const open = all.filter((o) => o.status === "pagado" && isToShip(o.fulfillment));
+  const open = all.filter((o) => o.status === "pagado" && needsShipping(o));
   const when = (o: CatalogOrder) => o.paidAt ?? o.createdAt;
   // Por verificar: primero los pares que ya están en el punto, y entre ellos los que llevan más tiempo pagados.
   const pending = open
@@ -133,7 +133,7 @@ export default async function VerificacionesPage({ searchParams }: { searchParam
             {shown.map((o) => {
               const w = whereIs(o);
               const ids = photos.get(o.id) ?? [];
-              const late = isLate(o.fulfillment, o.paidAt, o.createdAt);
+              const late = isLateOrder(o);
               const problem = o.verifResult === "no_autentico" || o.verifResult === "detalle" ? VERIF_RESULTS.find((r) => r.key === o.verifResult)?.label : "";
               return (
                 <li key={o.id} id={o.reference} className={`${cardCls} min-w-0 scroll-mt-24 space-y-3 p-4 sm:p-5 ${late ? "ring-1 ring-accent/60" : ""}`}>

@@ -239,7 +239,7 @@ export function sellPitch(t: BotTexts): string {
 }
 
 export function orderStatusText(
-  o: { reference: string; productName: string; size: string; status: string; fulfillment: string; carrier: string; tracking: string; delivery: string },
+  o: { reference: string; productName: string; size: string; status: string; fulfillment: string; carrier: string; tracking: string; delivery: string; encStep?: string },
   site: BotSite,
 ): { text: string; incident: boolean } {
   const head = `*${o.productName}${o.size ? ` (talla ${o.size})` : ""}* — pedido ${o.reference}`;
@@ -250,7 +250,15 @@ export function orderStatusText(
   else if (o.status !== "pagado") body = "El pago *no se completó*. Si quieres, intenta de nuevo desde la página o escribe *asesor*.";
   else {
     const pickup = o.delivery === "recogida";
-    switch (o.fulfillment) {
+    // Encargo que todavía no está pagado completo: tiene su propio recorrido (Estados Unidos, aduana, Colombia).
+    const encargo: Record<string, string> = {
+      pedido: "✅ Abono recibido. Ya pedimos tu par y va hacia nuestro punto de verificación en Estados Unidos.",
+      usa: "🇺🇸 Tu par ya llegó a nuestro punto de verificación en Estados Unidos. En el enlace ves las fotos.",
+      aduana: "✈️ Tu par viene hacia Colombia y está en proceso de aduana.",
+      colombia: "🇨🇴 Tu par ya está en nuestro punto de verificación en Colombia. En el enlace ves las fotos y cómo pagar el restante para enviártelo.",
+    };
+    if (o.encStep && encargo[o.encStep]) body = encargo[o.encStep];
+    else switch (o.fulfillment) {
       case "hacia_verificacion":
         body = "✅ Pago confirmado. Tu par viene en camino a nuestro punto de verificación.";
         break;

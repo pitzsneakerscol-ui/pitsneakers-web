@@ -5,6 +5,7 @@ import { isVerified } from "@/lib/verification-shared";
 import { PAYOUT_WINDOW } from "@/lib/payout-shared";
 import { formatPrice } from "@/lib/format";
 import type { CatalogOrder } from "@/lib/catalog-orders";
+import { ENCARGO_STEPS, encargoBalance, isEncargo } from "@/lib/encargo-shared";
 
 /** Pasos del pedido que ve el comprador (página de seguimiento y correos). Sin dependencias del servidor. */
 export interface Step {
@@ -25,8 +26,57 @@ export const LIVE: Record<string, string> = {
   [COURIER_NEAR]: "El mensajero está por llegar",
 };
 
+/**
+ * Pasos de un encargo: el abono, el punto de Estados Unidos, la aduana, el punto de Colombia, el pago del restante y, desde ahí,
+ * el despacho y la entrega de cualquier pedido (`tail` son esos dos últimos pasos).
+ */
+function encargoStepsFor(o: CatalogOrder, tail: Step[]): Step[] {
+  const at = ENCARGO_STEPS.indexOf(o.encStep || "pedido");
+  const has = (k: (typeof ENCARGO_STEPS)[number]) => at >= ENCARGO_STEPS.indexOf(k);
+  const day = (k: (typeof ENCARGO_STEPS)[number]) => (has(k) && o.encDates[k] ? shortDay(o.encDates[k]!) : undefined);
+  const balance = encargoBalance(o);
+  const send = o.delivery === "recogida" ? "entregártelo" : "enviártelo";
+  return [
+    { title: "Encargo confirmado", text: "Recibimos tu abono y ya estamos pidiendo tu par.", extra: day("pedido"), done: true },
+    {
+      title: "En nuestro punto de Estados Unidos",
+      text: has("usa") ? "Tu par llegó a nuestro punto de verificación en Estados Unidos y le tomamos fotos." : "Tu par llega primero a nuestro punto de verificación en Estados Unidos. Ahí le tomamos fotos y te las mandamos.",
+      extra: day("usa"),
+      done: has("usa"),
+    },
+    {
+      title: "En camino a Colombia",
+      text: has("colombia")
+        ? "Tu par pasó la aduana y entró a Colombia."
+        : has("aduana")
+          ? "Tu par viene hacia Colombia y tiene que pasar por el proceso de aduana. Los tiempos de la aduana no dependen de nosotros; te avisamos apenas salga."
+          : "Después viaja a Colombia y pasa por el proceso de aduana.",
+      extra: has("colombia") ? undefined : day("aduana"),
+      done: has("colombia"),
+    },
+    {
+      title: "En nuestro punto de Colombia",
+      text: has("colombia") ? "Tu par está en nuestro punto de verificación en Colombia. Lo revisamos y le tomamos fotos con su caja." : "Aquí lo revisamos otra vez y te mandamos fotos del par y de la caja.",
+      extra: day("colombia"),
+      done: has("colombia"),
+    },
+    {
+      title: "Pago del restante",
+      text: has("pagado") ? "Recibimos el restante: tu encargo está pagado completo." : has("colombia") ? `Con el pago del restante queda listo para ${send}.` : `Se paga cuando veas las fotos de tu par en Colombia, antes de ${send}.`,
+      extra: has("pagado") ? day("pagado") : balance > 0 ? `Restante: ${formatPrice(balance)}` : undefined,
+      done: has("pagado"),
+    },
+    ...tail,
+  ];
+}
+
 /** Pasos con una explicación debajo de cada uno, a partir del seguimiento del pedido. */
 export function stepsFor(o: CatalogOrder): Step[] {
+  const steps = baseStepsFor(o);
+  return isEncargo(o) ? encargoStepsFor(o, steps.slice(3)) : steps;
+}
+
+function baseStepsFor(o: CatalogOrder): Step[] {
   const f = o.fulfillment;
   const shipped = f === "despachado" || f === "entregado" || (f === "incidencia" && o.shippedAt !== null);
   const delivered = f === "entregado";
@@ -92,10 +142,12 @@ export function stepsFor(o: CatalogOrder): Step[] {
  * Lo que pasa después de que el paquete sale lo cuenta el recorrido de la guía (shippingSteps).
  */
 export function verificationSteps(o: CatalogOrder): Step[] {
-  const steps = stepsFor(o).slice(0, 4);
-  const last = steps[3];
-  if (isMessenger(o)) steps[3] = { ...last, title: "Sale con nuestro mensajero" };
-  else if (o.delivery !== "recogida") steps[3] = { ...last, title: "Despachado" };
+  // Se corta en el despacho: es el penúltimo paso (después solo queda la entrega).
+  const steps = stepsFor(o).slice(0, -1);
+  const i = steps.length - 1;
+  const last = steps[i];
+  if (isMessenger(o)) steps[i] = { ...last, title: "Sale con nuestro mensajero" };
+  else if (o.delivery !== "recogida") steps[i] = { ...last, title: "Despachado" };
   return steps;
 }
 

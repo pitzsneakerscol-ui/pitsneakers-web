@@ -24,7 +24,7 @@ const tabCls = (on: boolean) =>
 /** Campos del formulario que se llenan al copiar un pedido anterior (el nombre del campo es el mismo en los dos lados). */
 const COPY_FIELDS = ["name", "email", "phone", "document", "department", "city", "address", "complement", "postal", "notes"] as const;
 
-export default function SaleForm({ products, previous = [], startRef = "" }: { products: SaleProduct[]; previous?: SaleCopy[]; startRef?: string }) {
+export default function SaleForm({ products, previous = [], startRef = "", startEncargo = false }: { products: SaleProduct[]; previous?: SaleCopy[]; startRef?: string; startEncargo?: boolean }) {
   // Pedido anterior del que se copian el cliente y el envío. Con el enlace "Crear otro pedido con estos datos" llega ya elegido.
   const start = previous.find((p) => p.ref === startRef);
   const formRef = useRef<HTMLFormElement>(null);
@@ -73,6 +73,9 @@ export default function SaleForm({ products, previous = [], startRef = "" }: { p
   const [seller, setSeller] = useState<"" | "casa" | "vendedor" | "revendedor">("");
   const [ownerPayout, setOwnerPayout] = useState("");
   const [type, setType] = useState<string>("confirmada");
+  // Encargo: el par se pide con un abono y el restante se cobra cuando llega a Colombia.
+  const [encargo, setEncargo] = useState(startEncargo);
+  const [deposit, setDeposit] = useState("");
   // Lo de siempre con un vendedor: el precio de la venta menos $50.000 de comisión y $20.000 de envío.
   const suggestedPayout = Math.max(0, (Number(price.replace(/\D/g, "")) || 0) - 70_000);
   const [carrier, setCarrier] = useState("");
@@ -149,10 +152,21 @@ export default function SaleForm({ products, previous = [], startRef = "" }: { p
 
   const ready = mode === "catalogo" ? Boolean(picked) : Boolean(photo);
   const priceNumber = Number(digits(price));
+  const depositNumber = Number(digits(deposit));
 
   return (
     <form ref={formRef} onSubmit={askSheetData} className="space-y-6">
       {state.error ? <p role="alert" className="rounded-xl bg-accent/10 px-4 py-3 text-sm font-semibold text-accent">{state.error}</p> : null}
+
+      <section className={`${cardCls} space-y-3 p-4 sm:p-5`}>
+        <h2 className="text-sm font-semibold uppercase tracking-wider">¿Qué vas a crear?</h2>
+        <input type="hidden" name="encargo" value={encargo ? "1" : ""} />
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => setEncargo(false)} aria-pressed={!encargo} className={tabCls(!encargo)}>Venta normal</button>
+          <button type="button" onClick={() => { setEncargo(true); if (seller === "revendedor") setSeller(""); }} aria-pressed={encargo} className={tabCls(encargo)}>Encargo (con abono)</button>
+        </div>
+        <p className="text-xs text-muted">{encargo ? "El cliente abona ahora y paga el restante cuando su par ya esté en Colombia. Si el par no está en la página, elige abajo “No está en la página” y sube una foto." : "El cliente ya pagó el par completo."}</p>
+      </section>
 
       <section className={`${cardCls} space-y-3 p-4 sm:p-5`}>
         <h2 className="text-sm font-semibold uppercase tracking-wider">Pega los datos del cliente</h2>
@@ -294,10 +308,23 @@ export default function SaleForm({ products, previous = [], startRef = "" }: { p
               <p className="mt-1 text-xs text-muted">{mode === "catalogo" && picked && picked.sizes.length > 0 ? `En la página: ${picked.sizes.join(", ")}. ` : ""}Escribe la que compró el cliente.</p>
             </div>
             <div>
-              <label className={labelCls} htmlFor="price">Precio de la venta</label>
+              <label className={labelCls} htmlFor="price">{encargo ? "Precio total del par" : "Precio de la venta"}</label>
               <input id="price" name="price" value={price} onChange={(e) => setPrice(e.target.value)} inputMode="numeric" autoComplete="off" placeholder="750000" className={inputCls} required />
-              <p className="mt-1 text-xs text-muted">{priceNumber > 0 ? `${formatPrice(priceNumber)}. ` : ""}No sale en los correos del cliente; queda en el pedido y es el valor declarado de la guía.</p>
+              <p className="mt-1 text-xs text-muted">{priceNumber > 0 ? `${formatPrice(priceNumber)}. ` : ""}{encargo ? "Sale en los correos del encargo, con el abono y el restante. También es el valor declarado de la guía." : "No sale en los correos del cliente; queda en el pedido y es el valor declarado de la guía."}</p>
             </div>
+            {encargo ? (
+              <div className="sm:col-span-2">
+                <label className={labelCls} htmlFor="deposit">¿Cuánto abonó?</label>
+                <input id="deposit" name="deposit" value={deposit} onChange={(e) => setDeposit(e.target.value)} inputMode="numeric" autoComplete="off" placeholder="400000" className={inputCls} required />
+                <p className="mt-1 text-xs text-muted">
+                  {depositNumber > 0 && priceNumber > 0
+                    ? depositNumber > priceNumber
+                      ? "El abono no puede ser más que el precio."
+                      : `Abona ${formatPrice(depositNumber)} y le queda un restante de ${formatPrice(priceNumber - depositNumber)}.`
+                    : "Lo que el cliente ya te pagó para pedir el par."}
+                </p>
+              </div>
+            ) : null}
           </div>
         ) : null}
 
@@ -308,7 +335,7 @@ export default function SaleForm({ products, previous = [], startRef = "" }: { p
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={() => setSeller("casa")} aria-pressed={seller === "casa"} className={tabCls(seller === "casa")}>De la casa</button>
               <button type="button" onClick={() => setSeller("vendedor")} aria-pressed={seller === "vendedor"} className={tabCls(seller === "vendedor")}>De un vendedor (escribo sus datos)</button>
-              {mode === "catalogo" ? <button type="button" onClick={() => setSeller("revendedor")} aria-pressed={seller === "revendedor"} className={tabCls(seller === "revendedor")}>Del revendedor que lo publicó</button> : null}
+              {mode === "catalogo" && !encargo ? <button type="button" onClick={() => setSeller("revendedor")} aria-pressed={seller === "revendedor"} className={tabCls(seller === "revendedor")}>Del revendedor que lo publicó</button> : null}
             </div>
             <p className="mt-2 text-xs text-muted">
               {seller === "casa"
@@ -368,6 +395,9 @@ export default function SaleForm({ products, previous = [], startRef = "" }: { p
             <input id="email" name="email" type="email" defaultValue={start?.email ?? ""} autoComplete="off" className={inputCls} />
             <p className="mt-1 text-[11px] text-muted">Con correo, le llega el aviso del paso que elijas y los siguientes. Sin correo, el pedido se crea igual y le pasas el enlace de seguimiento por el chat.</p>
           </div>
+          {encargo ? (
+            <p className="rounded-lg bg-paper px-3 py-2 text-xs text-muted sm:col-span-2">El encargo arranca en “Encargo confirmado”. Si pusiste el correo, al crearlo le llega la confirmación con el precio, el abono y el restante.</p>
+          ) : (
           <div className="sm:col-span-2">
             <label className={labelCls} htmlFor="type">¿En qué paso va?</label>
             <select id="type" name="type" value={type} onChange={(e) => setType(e.target.value)} className={`${selectAutoCls} w-full`}>
@@ -375,7 +405,8 @@ export default function SaleForm({ products, previous = [], startRef = "" }: { p
             </select>
             <p className="mt-1 text-[11px] text-muted">El pedido arranca en ese paso. La verificación, las fotos de recepción, el despacho y la entrega los sigues marcando desde la lista de pedidos.</p>
           </div>
-          {type === "despachado" || type === "entregado" ? (
+          )}
+          {!encargo && (type === "despachado" || type === "entregado") ? (
             <>
               <div>
                 <label className={labelCls} htmlFor="carrier">Transportadora (la pones tú)</label>
@@ -423,9 +454,9 @@ export default function SaleForm({ products, previous = [], startRef = "" }: { p
       </section>
 
       <div className="flex flex-wrap items-center gap-4">
-        <button type="submit" disabled={pending || busy || !ready} className={btnPrimary}>{pending ? "Creando…" : "Crear el pedido"}</button>
+        <button type="submit" disabled={pending || busy || !ready} className={btnPrimary}>{pending ? "Creando…" : encargo ? "Crear el encargo" : "Crear el pedido"}</button>
         {state.error ? <p role="alert" className="basis-full rounded-xl bg-accent/10 px-4 py-3 text-sm font-semibold text-accent">{state.error}</p> : null}
-        <p className="text-xs text-muted">{ready ? "Queda en la lista de pedidos, ya pagado, con su enlace de seguimiento." : mode === "catalogo" ? "Primero elige el par." : "Primero sube la foto del par."}</p>
+        <p className="text-xs text-muted">{ready ? (encargo ? "Queda en la lista de pedidos, en “Encargos”, con su enlace de seguimiento." : "Queda en la lista de pedidos, ya pagado, con su enlace de seguimiento.") : mode === "catalogo" ? "Primero elige el par." : "Primero sube la foto del par."}</p>
       </div>
     </form>
   );

@@ -8,6 +8,7 @@ import { pickupAddress, pickupNameOf } from "@/lib/delivery-shared";
 import { messengerSteps, shippingSteps, stepsFor, verificationSteps, type Step } from "@/lib/order-steps";
 import { sourceLabel } from "@/lib/attribution-shared";
 import { manualChannel } from "@/lib/sale-shared";
+import { encargoBalance, type EncargoStep } from "@/lib/encargo-shared";
 
 /** Página pública donde el comprador ve en qué va su pedido (solo con la referencia, sin cuenta). */
 export const trackingUrl = (o: CatalogOrder) => `${siteConfig.siteUrl.replace(/\/$/, "")}/pedido/${o.reference}`;
@@ -44,10 +45,10 @@ function productRow(o: CatalogOrder): string[] {
  * Fotos que tomó el equipo al recibir el par, dentro del correo (cuadrícula grande) y con un título. Solo si hay fotos.
  * Cada foto se pide con la referencia del pedido (misma regla que la página del pedido): /pedido/REF/foto/ID.
  */
-function photosBlock(o: CatalogOrder, photoIds: number[]): string[] {
+function photosBlock(o: CatalogOrder, photoIds: number[], title = "Fotos de tu par"): string[] {
   if (photoIds.length === 0) return [];
   const base = siteConfig.siteUrl.replace(/\/$/, "");
-  return ["## Fotos de tu par", "", `[fotos: ${photoIds.map((id) => `${base}/pedido/${o.reference}/foto/${id}`).join(" | ")}]`, ""];
+  return [`## ${title}`, "", `[fotos: ${photoIds.map((id) => `${base}/pedido/${o.reference}/foto/${id}`).join(" | ")}]`, ""];
 }
 
 /** "Estado del pedido": la misma línea de pasos con checks que ve el comprador en la página del pedido. */
@@ -102,6 +103,113 @@ export function buyerPaidEmail(o: CatalogOrder): { subject: string; body: string
       `[boton: Dejar mi reseña | ${siteConfig.siteUrl.replace(/\/$/, "")}/resena?ref=${o.reference}]`,
       "",
       "**Equipo Pitsneakers**",
+    ].join("\n"),
+  };
+}
+
+/** Cuentas de un encargo dentro del correo: precio, abono y lo que falta. */
+function encargoMoney(o: CatalogOrder): string[] {
+  const balance = encargoBalance(o);
+  return [
+    `> **Encargo:** ${o.reference}`,
+    `> **Precio del par:** ${formatPrice(o.amount - o.fee)}`,
+    `> **Abono recibido:** ${formatPrice(o.encDeposit)}`,
+    ...(o.encBalanceAt ? ["> **Restante:** pagado"] : balance > 0 ? [`> **Restante por pagar:** ${formatPrice(balance)}`] : []),
+    "",
+  ];
+}
+
+/**
+ * Los avisos de un encargo, uno por paso: abono recibido, fotos en Estados Unidos, en camino por la aduana, fotos en Colombia con
+ * el cobro del restante y restante recibido. Después del último sigue el correo de despacho con la guía, como en cualquier pedido.
+ */
+export function buyerEncargoEmail(o: CatalogOrder, step: EncargoStep, photoIds: number[] = []): { subject: string; body: string } {
+  const pickup = o.delivery === "recogida";
+  const balance = encargoBalance(o);
+  const wa = buildGeneralWhatsAppLink(step === "colombia" && balance > 0 ? `Hola! Quiero pagar el restante de mi encargo ${o.reference} (${o.productName}).` : `Hola! Tengo una consulta sobre mi encargo ${o.reference} (${o.productName}).`);
+  const m: Record<EncargoStep, { subject: string; title: string; intro: string; photos?: string; bullets: string[]; main: string }> = {
+    pedido: {
+      subject: `Tu encargo está confirmado: ${o.productName} 🔥`,
+      title: "Tu encargo está ==confirmado==",
+      intro: "recibimos tu abono y ya estamos pidiendo tu par. ¡Gracias por confiar en Pitsneakers!",
+      bullets: [
+        "Tu par llega primero a nuestro punto de verificación en Estados Unidos: ahí le tomamos fotos y te las mandamos por correo.",
+        "Después viaja a Colombia, pasa por la aduana y llega a nuestro punto de verificación aquí, donde te mandamos fotos del par y de la caja.",
+        balance > 0 ? `El restante se paga cuando ya veas las fotos de tu par en Colombia, antes de ${pickup ? "entregártelo" : "enviártelo"}.` : "Tu encargo ya está pagado completo: no te queda nada por pagar.",
+      ],
+      main: "Ver mi encargo",
+    },
+    usa: {
+      subject: `Tu ${o.productName} ya está en Estados Unidos: míralo 📸`,
+      title: "Tu par llegó a ==Estados Unidos==",
+      intro: "tu par ya está en nuestro punto de verificación en Estados Unidos. Estas son las fotos que le tomamos.",
+      photos: "Tu par en Estados Unidos",
+      bullets: ["Ahora lo enviamos a Colombia, donde pasa primero por el proceso de aduana.", "Si ves algo que quieras preguntar, escríbenos por WhatsApp."],
+      main: "Ver mi encargo",
+    },
+    aduana: {
+      subject: `Tu ${o.productName} viene hacia Colombia ✈️`,
+      title: "Tu par viene ==hacia Colombia==",
+      intro: "tu par ya salió de Estados Unidos y tiene que pasar por el proceso de aduana antes de llegar a nosotros.",
+      bullets: ["Los tiempos de la aduana no dependen de nosotros y pueden variar; te escribimos apenas tu par llegue.", "Cuando esté en nuestro punto de verificación en Colombia te mandamos las fotos del par y de la caja."],
+      main: "Ver mi encargo",
+    },
+    colombia: {
+      subject: balance > 0 ? `Tu ${o.productName} ya está en Colombia: falta el restante` : `Tu ${o.productName} ya está en Colombia 📸`,
+      title: "Tu par ya está ==en Colombia==",
+      intro: `tu par llegó a nuestro punto de verificación en Colombia y ya lo revisamos. Aquí lo ves con su caja y todo lo que trae.`,
+      photos: "Tu par en Colombia",
+      bullets:
+        balance > 0
+          ? [`Para ${pickup ? "entregártelo" : "enviártelo"} solo falta el restante: **${formatPrice(balance)}**.`, "Puedes pagarlo en línea desde la página de tu encargo, o por transferencia escribiéndonos por WhatsApp.", pickup ? "Apenas lo recibamos te avisamos para que lo recojas." : "Apenas lo recibamos despachamos tu par y te mandamos el número de guía por correo."]
+          : [pickup ? "Ya está pagado completo: te avisamos para que lo recojas." : "Ya está pagado completo: lo despachamos y te mandamos el número de guía por correo."],
+      main: balance > 0 ? "Pagar el restante" : "Ver mi encargo",
+    },
+    pagado: {
+      subject: `Recibimos el restante de tu ${o.productName} ✅`,
+      title: "Tu encargo está ==pagado==",
+      intro: "recibimos el restante de tu encargo. ¡Gracias!",
+      bullets: [pickup ? "Ya lo estamos alistando: te avisamos por correo cuando puedas pasar a recogerlo." : "Ya lo estamos alistando para enviártelo: en cuanto salga te mandamos el número de guía por correo.", ...(!pickup && !o.shipAddress ? ["Todavía no tenemos tu dirección de entrega: mándanosla por WhatsApp para poder despacharlo."] : [])],
+      main: "Ver mi encargo",
+    },
+  };
+  const s = m[step];
+  return {
+    subject: s.subject,
+    body: [
+      "[etiqueta: TU ENCARGO]",
+      `# ${s.title}`,
+      "",
+      `Hola ${o.buyerName.split(" ")[0]}, ${s.intro}`,
+      "",
+      ...productRow(o),
+      ...photosBlock(o, photoIds, s.photos),
+      ...encargoMoney(o),
+      ...s.bullets.map((b) => `- ${b}`),
+      "",
+      `[boton: ${s.main} | ${trackingUrl(o)}]`,
+      `[boton: Escribirnos por WhatsApp | ${wa}]`,
+      "",
+      ...statusTimeline(o, verificationSteps(o), "Recorrido de tu encargo"),
+      "**Equipo Pitsneakers**",
+    ].join("\n"),
+  };
+}
+
+/** Aviso al equipo de un pago en línea del restante. `problem` explica qué revisar cuando no se pudo registrar solo. */
+export function teamEncargoBalanceEmail(o: CatalogOrder, amount: number, test: boolean, problem = ""): { subject: string; body: string } {
+  return {
+    subject: `${test ? "[PRUEBA] " : ""}${problem ? "⚠️ Revisar pago del restante" : "💰 Restante pagado"} ${o.reference}: ${o.productName}`,
+    body: [
+      `# ${problem ? "Revisa este pago" : "Restante pagado"} ==${formatPrice(amount)}==`,
+      "",
+      ...productRow(o),
+      `> **Encargo:** ${o.reference}`,
+      `> **Cliente:** ${o.buyerName} · ${o.buyerPhone || "sin celular"}`,
+      "",
+      problem || "El encargo quedó pagado completo y ya se puede despachar.",
+      "",
+      `[boton: Abrir el encargo | ${siteConfig.siteUrl.replace(/\/$/, "")}/admin/pedidos?q=${o.reference}]`,
     ].join("\n"),
   };
 }

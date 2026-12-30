@@ -7,6 +7,7 @@ import { createNotification } from "@/lib/notifications";
 import { PAYOUT_WINDOW, type PayoutStatus } from "@/lib/payout-shared";
 import type { CatalogOrder } from "@/lib/catalog-orders";
 import type { BuyerOffer } from "@/lib/buyer-offers";
+import type { EncargoStep } from "@/lib/encargo-shared";
 
 /** Avisos push de cada evento de la tienda. Todos son "dispara y olvida": nunca lanzan error ni frenan la acción que los origina. */
 
@@ -73,6 +74,26 @@ export async function pushOrderStep(order: CatalogOrder, step: OrderPushStep): P
     await sendPush({ buyerIds: [Number(r.rows[0].id)] }, { ...(pickupText ?? ORDER_TEXT[step](name)), url: `/pedido/${order.reference}` });
   } catch (e) {
     console.error("[push] pedido:", e);
+  }
+}
+
+const ENCARGO_TEXT: Record<EncargoStep, (n: string) => { title: string; body: string }> = {
+  pedido: (n) => ({ title: "Encargo confirmado ✅", body: `Recibimos tu abono por ${n}.` }),
+  usa: (n) => ({ title: "Tu par llegó a Estados Unidos 📸", body: `Ya puedes ver las fotos de ${n}.` }),
+  aduana: (n) => ({ title: "Tu par viene hacia Colombia ✈️", body: `${n} está en proceso de aduana.` }),
+  colombia: (n) => ({ title: "Tu par ya está en Colombia 🇨🇴", body: `Mira las fotos de ${n} en tu encargo.` }),
+  pagado: (n) => ({ title: "Encargo pagado ✅", body: `Ya estamos alistando ${n} para la entrega.` }),
+};
+
+/** Avisa al comprador en qué paso va su encargo, si tiene cuenta y la app instalada. Nunca lanza error. */
+export async function pushEncargoStep(order: CatalogOrder, step: EncargoStep): Promise<void> {
+  try {
+    if (!order.buyerEmail) return;
+    const db = await getDb();
+    const r = await db.execute({ sql: "SELECT id FROM buyers WHERE email = ?", args: [order.buyerEmail.trim().toLowerCase()] });
+    if (r.rows[0]) await sendPush({ buyerIds: [Number(r.rows[0].id)] }, { ...ENCARGO_TEXT[step](orderName(order)), url: `/pedido/${order.reference}` });
+  } catch (e) {
+    console.error("[push] encargo:", e);
   }
 }
 

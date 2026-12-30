@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { rateLimitHit, requireAdmin } from "@/lib/auth";
-import { createOrder, getOrderById, markEmailed, markManualPaid, saveOrderOwner, saveVerification, updateFulfillment } from "@/lib/catalog-orders";
+import { createOrder, getOrderById, markEmailed, markManualPaid, startEncargo, saveOrderOwner, saveVerification, updateFulfillment } from "@/lib/catalog-orders";
 import { syncSalesSheet } from "@/lib/sales-sheet";
 import { addOrderContact } from "@/lib/order-contacts";
 import { getAllProducts } from "@/lib/products";
@@ -11,13 +11,13 @@ import { isEmail } from "@/lib/reseller-shared";
 import { parseShipping } from "@/lib/shipping-shared";
 import { CARRIERS, DIRECT_CARRIER } from "@/lib/fulfillment-shared";
 import { VERIF_CHECKS } from "@/lib/verification-shared";
-import { buyerDeliveredEmail, buyerOnTheWayEmail, buyerPaidEmail, buyerReceivedEmail, buyerShippedEmail, buyerVerifiedEmail } from "@/lib/order-emails";
+import { buyerDeliveredEmail, buyerEncargoEmail, buyerOnTheWayEmail, buyerPaidEmail, buyerReceivedEmail, buyerShippedEmail, buyerVerifiedEmail } from "@/lib/order-emails";
 import { isEmailConfigured } from "@/lib/email";
 import { sendOrderEmail, type OrderMailKind } from "@/lib/order-mail-log";
 import { OFF_CATALOG_ID, isMessageType, isSaleChannel, type SaleState } from "@/lib/sale-shared";
 import { MODEL_PHOTO, keepDraftPhoto } from "@/lib/catalog-models";
 import { after } from "next/server";
-import { pushOrderStep, type OrderPushStep } from "@/lib/push-events";
+import { pushEncargoStep, pushOrderStep, type OrderPushStep } from "@/lib/push-events";
 import { manualSource } from "@/lib/attribution-shared";
 
 const clean = (fd: FormData, key: string, max: number) => String(fd.get(key) ?? "").replace(/\s+/g, " ").trim().slice(0, max);
@@ -59,6 +59,11 @@ export async function registerSale(_prev: SaleState, fd: FormData): Promise<Sale
   const amount = typedPrice || pair.listPrice;
   if (!(amount >= 10_000 && amount <= 100_000_000)) return { error: "Escribe el precio de la venta en pesos (sin puntos), por ejemplo 750000." };
 
+  // Encargo: el par se pide con un abono y tiene su propio recorrido; siempre arranca en "encargo confirmado".
+  const encargo = clean(fd, "encargo", 2) === "1";
+  const deposit = Number(clean(fd, "deposit", 20).replace(/\D/g, ""));
+  if (encargo && !(deposit > 0 && deposit <= amount)) return { error: "Escribe cuánto abonó el cliente (en pesos, sin puntos). No puede ser más que el precio del par." };
+
   const name = clean(fd, "name", 80);
   const email = clean(fd, "email", 120).toLowerCase();
   if (name.length < 2) return { error: "Escribe el nombre del cliente." };
@@ -66,7 +71,7 @@ export async function registerSale(_prev: SaleState, fd: FormData): Promise<Sale
   if (email && !isEmail(email)) return { error: "Ese correo no es válido. Corrígelo o déjalo vacío." };
   if (email && !isEmailConfigured()) return { error: "El correo no está configurado (RESEND_API_KEY y EMAIL_FROM en Vercel): deja el correo vacío para crear el pedido sin aviso." };
 
-  const type = clean(fd, "type", 20);
+  const type = encargo ? "confirmada" : clean(fd, "type", 20);
   if (!isMessageType(type)) return { error: "Elige el tipo de mensaje." };
 
   // Datos de envío (opcionales): con ellos el pedido queda listo para comprar la guía de Skydropx desde la lista.
@@ -84,6 +89,7 @@ export async function registerSale(_prev: SaleState, fd: FormData): Promise<Sale
   // Hoja de ventas: de quién es el par. "casa" = propio; "vendedor" = se escriben sus datos y lo que se le consigna; "revendedor" = el que lo publicó en la página (sus datos ya están en el panel).
   const ownerChoice = clean(fd, "seller", 12);
   if (!["casa", "vendedor", "revendedor"].includes(ownerChoice)) return { error: "Elige de quién es el par: de la casa o de un vendedor. Es para la hoja de ventas." };
+  if (encargo && ownerChoice === "revendedor") return { error: "En un encargo elige si el par es de la casa o escribe los datos de quien lo consigue." };
   if (ownerChoice === "revendedor" && offCatalog) return { error: "Ese par no está en la página: elige si es de la casa o escribe los datos del vendedor." };
   const ownerName = clean(fd, "ownerName", 80);
   const ownerPhone = clean(fd, "ownerPhone", 20).replace(/\D/g, "").replace(/^57(?=\d{10}$)/, "");
@@ -147,25 +153,28 @@ export async function registerSale(_prev: SaleState, fd: FormData): Promise<Sale
     if (!r.ok) return { error: r.error };
   }
 
+  if (encargo && !(await startEncargo(created.id, deposit))) return { error: "No se pudo crear el encargo. Intenta de nuevo." };
+
   const order = await getOrderById(created.id);
   if (!order) return { error: "No se pudo crear el pedido. Intenta de nuevo." };
   // Si la venta trae correo, el cliente entra a Contactos (la lista de los correos a la comunidad).
   if (order.buyerEmail) after(() => addOrderContact(order));
   const mail =
-    type === "confirmada" ? buyerPaidEmail(order)
+    encargo ? buyerEncargoEmail(order, "pedido")
+    : type === "confirmada" ? buyerPaidEmail(order)
     : type === "en_camino" ? buyerOnTheWayEmail(order)
     : type === "recibido" ? buyerReceivedEmail(order)
     : type === "verificado" ? buyerVerifiedEmail(order)
     : type === "despachado" ? buyerShippedEmail(order)
     : buyerDeliveredEmail(order);
   if (type === "confirmada") await markEmailed(order.id);
-  const kind: OrderMailKind = type === "confirmada" ? "confirmacion" : type;
+  const kind: OrderMailKind = encargo ? "encargo_pedido" : type === "confirmada" ? "confirmacion" : type;
   const sent = email ? await sendOrderEmail(order, kind, mail) : null;
   const pushStep: OrderPushStep = type === "en_camino" || type === "recibido" || type === "verificado" || type === "despachado" || type === "entregado" ? type : "confirmada";
-  after(() => pushOrderStep(order, pushStep));
+  after(() => (encargo ? pushEncargoStep(order, "pedido") : pushOrderStep(order, pushStep)));
   // La venta pasa sola a la hoja de ventas (si está conectada). Si falla, se reintenta al abrir la lista de pedidos.
   after(() => syncSalesSheet().catch(() => undefined));
 
   revalidatePath("/admin/pedidos");
-  redirect(`/admin/pedidos?ok=${encodeURIComponent(order.reference)}&g=4&m=${sent ? (sent.ok ? "1" : "0") : "sin"}#${order.reference}`);
+  redirect(`/admin/pedidos?ok=${encodeURIComponent(order.reference)}&g=${encargo ? "20" : "4"}&m=${sent ? (sent.ok ? "1" : "0") : "sin"}#${order.reference}`);
 }

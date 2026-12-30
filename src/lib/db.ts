@@ -637,6 +637,8 @@ const ADDED_COLUMNS: Record<string, [string, string][]> = {
     // Cuántos se pueden llevar el bono por acertar todas (0 = todos los que acierten todas; 1 = solo el más rápido).
     ["perfect_cap", "INTEGER NOT NULL DEFAULT 0"],
   ],
+  // Encargos: 'usa' = foto tomada en el punto de verificación de Estados Unidos; '' = foto de recepción en Colombia.
+  order_photos: [["stage", "TEXT NOT NULL DEFAULT ''"]],
   catalog_orders: [
     ["credit_code", "TEXT NOT NULL DEFAULT ''"],
     ["discount", "INTEGER NOT NULL DEFAULT 0"],
@@ -693,6 +695,13 @@ const ADDED_COLUMNS: Record<string, [string, string][]> = {
     ["owner_phone", "TEXT NOT NULL DEFAULT ''"],
     ["owner_document", "TEXT NOT NULL DEFAULT ''"],
     ["owner_payout", "INTEGER NOT NULL DEFAULT 0"],
+    // Encargos: paso del encargo ('' = no es encargo; ver encargo-shared), abono recibido al crearlo, cuándo y cómo se pagó el
+    // restante (NULL = falta) y las fechas de cada paso en JSON.
+    ["enc_step", "TEXT NOT NULL DEFAULT ''"],
+    ["enc_deposit", "INTEGER NOT NULL DEFAULT 0"],
+    ["enc_balance_at", "INTEGER"],
+    ["enc_balance_method", "TEXT NOT NULL DEFAULT ''"],
+    ["enc_dates", "TEXT NOT NULL DEFAULT ''"],
     // Cuándo se mandó la venta a la hoja de ventas. NULL = falta mandarla (o cambió algo y hay que volver a mandarla).
     ["sheet_sent_at", "INTEGER"],
   ],

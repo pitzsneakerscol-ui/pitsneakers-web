@@ -5,6 +5,7 @@ import { consumeCredit } from "@/lib/trivia";
 import { markOfferPaid } from "@/lib/buyer-offers";
 import { MESSENGER_CARRIERS, PICKUP_CARRIER, isFulfillment, type Fulfillment } from "@/lib/fulfillment-shared";
 import type { Delivery } from "@/lib/delivery-shared";
+import { ENCARGO_FULFILLMENT, ENCARGO_STEPS, encargoOpen, isEncargoStep, parseEncargoDates, type EncargoDates, type EncargoStep } from "@/lib/encargo-shared";
 import { MAX_PHOTOS, isVerified, parseChecks, parseVerifResult, type VerifKey, type VerifResult } from "@/lib/verification-shared";
 import { parsePayoutStatus, type PayoutStatus } from "@/lib/payout-shared";
 import { sellerBreakdown } from "@/lib/payout";
@@ -94,7 +95,18 @@ export interface CatalogOrder {
   ownerDocument: string;
   /** hoja de ventas: lo que se le consigna al dueño escrito a mano */
   ownerPayout: number;
+  /** encargo: paso en que va ("" = pedido normal) */
+  encStep: "" | EncargoStep;
+  /** encargo: lo que abonó el cliente al pedirlo (amount sigue siendo el precio completo) */
+  encDeposit: number;
+  /** encargo: cuándo pagó el restante (null = todavía lo debe) y por dónde */
+  encBalanceAt: number | null;
+  encBalanceMethod: string;
+  encDates: EncargoDates;
 }
+
+/** Un encargo que todavía debe el restante, en SQL. Esos no cuentan como venta cerrada ni como pedido por despachar. */
+const ENC_OPEN = "(enc_step <> '' AND enc_balance_at IS NULL)";
 
 const toOrder = (r: Record<string, unknown>): CatalogOrder => ({
   id: Number(r.id),
@@ -158,13 +170,18 @@ const toOrder = (r: Record<string, unknown>): CatalogOrder => ({
   ownerPhone: String(r.owner_phone ?? ""),
   ownerDocument: String(r.owner_document ?? ""),
   ownerPayout: Number(r.owner_payout ?? 0),
+  encStep: isEncargoStep(String(r.enc_step ?? "")) ? (String(r.enc_step) as EncargoStep) : "",
+  encDeposit: Number(r.enc_deposit ?? 0),
+  encBalanceAt: r.enc_balance_at === null || r.enc_balance_at === undefined ? null : Number(r.enc_balance_at),
+  encBalanceMethod: String(r.enc_balance_method ?? ""),
+  encDates: parseEncargoDates(r.enc_dates),
 });
 
 // Sin 0/O/1/I: la referencia se dicta por WhatsApp sin confundirse.
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const newReference = () => "PITS-" + Array.from(randomBytes(7), (b) => ALPHABET[b % ALPHABET.length]).join("");
 
-export async function createOrder(o: Omit<CatalogOrder, "id" | "reference" | "status" | "wompiId" | "paymentMethod" | "emailed" | "createdAt" | "paidAt" | "fulfillment" | "carrier" | "tracking" | "shipNote" | "shippedAt" | "deliveredAt" | "skyShipmentId" | "labelUrl" | "shipCost" | "skyStatus" | "trackedAt" | "verifChecks" | "verifBy" | "verifAt" | "verifNote" | "verifResult" | "verifSellerNote" | "sellerId" | "payoutAmount" | "payoutStatus" | "payoutStartedAt" | "payoutPaidAt" | "sellerConfirmedAt" | "sellerDroppedAt" | "shipFee" | "bfMarkup" | "delivery" | "source" | "ownerKind" | "ownerName" | "ownerPhone" | "ownerDocument" | "ownerPayout"> & { shipFee?: number; bfMarkup?: number; delivery?: Delivery; shipPostal?: string; source?: string; noSeller?: boolean }): Promise<CatalogOrder> {
+export async function createOrder(o: Omit<CatalogOrder, "id" | "reference" | "status" | "wompiId" | "paymentMethod" | "emailed" | "createdAt" | "paidAt" | "fulfillment" | "carrier" | "tracking" | "shipNote" | "shippedAt" | "deliveredAt" | "skyShipmentId" | "labelUrl" | "shipCost" | "skyStatus" | "trackedAt" | "verifChecks" | "verifBy" | "verifAt" | "verifNote" | "verifResult" | "verifSellerNote" | "sellerId" | "payoutAmount" | "payoutStatus" | "payoutStartedAt" | "payoutPaidAt" | "sellerConfirmedAt" | "sellerDroppedAt" | "shipFee" | "bfMarkup" | "delivery" | "source" | "ownerKind" | "ownerName" | "ownerPhone" | "ownerDocument" | "ownerPayout" | "encStep" | "encDeposit" | "encBalanceAt" | "encBalanceMethod" | "encDates"> & { shipFee?: number; bfMarkup?: number; delivery?: Delivery; shipPostal?: string; source?: string; noSeller?: boolean }): Promise<CatalogOrder> {
   const db = await getDb();
   for (let i = 0; i < 5; i++) {
     const reference = newReference();
@@ -344,7 +361,10 @@ export async function listOrders(): Promise<CatalogOrder[]> {
   return r.rows.map(toOrder);
 }
 
-/** Pedidos pagados de un mes (hora de Bogotá), del más viejo al más nuevo. `month` = "2026-12". */
+/**
+ * Pedidos pagados de un mes (hora de Bogotá), del más viejo al más nuevo. `month` = "2026-12".
+ * Un encargo cuenta en el mes en que se pagó el restante; mientras lo deba no aparece.
+ */
 export async function listPaidOrdersOfMonth(month: string): Promise<CatalogOrder[]> {
   const m = /^(\d{4})-(\d{2})$/.exec(month);
   if (!m) return [];
@@ -354,7 +374,7 @@ export async function listPaidOrdersOfMonth(month: string): Promise<CatalogOrder
   const to = Date.UTC(y, mo, 1, 5);
   const db = await getDb();
   const r = await db.execute({
-    sql: "SELECT * FROM catalog_orders WHERE status = 'pagado' AND COALESCE(paid_at, created_at) >= ? AND COALESCE(paid_at, created_at) < ? ORDER BY COALESCE(paid_at, created_at) ASC",
+    sql: `SELECT * FROM catalog_orders WHERE status = 'pagado' AND NOT ${ENC_OPEN} AND COALESCE(enc_balance_at, paid_at, created_at) >= ? AND COALESCE(enc_balance_at, paid_at, created_at) < ? ORDER BY COALESCE(enc_balance_at, paid_at, created_at) ASC`,
     args: [from, to],
   });
   return r.rows.map(toOrder);
@@ -363,14 +383,14 @@ export async function listPaidOrdersOfMonth(month: string): Promise<CatalogOrder
 /** Pedidos pagados que todavía no salen (por preparar o en preparación). */
 export async function pendingPaidCount(): Promise<number> {
   const db = await getDb();
-  const r = await db.execute("SELECT COUNT(*) AS n FROM catalog_orders WHERE status = 'pagado' AND fulfillment IN ('por_preparar','hacia_verificacion','preparando')");
+  const r = await db.execute(`SELECT COUNT(*) AS n FROM catalog_orders WHERE status = 'pagado' AND fulfillment IN ('por_preparar','hacia_verificacion','preparando') AND NOT ${ENC_OPEN}`);
   return Number(r.rows[0].n);
 }
 
 /** Pedidos pagados que todavía no salen y aún no tienen la verificación completa (los que esperan en "Verificaciones"). */
 export async function pendingVerificationCount(): Promise<number> {
   const db = await getDb();
-  const r = await db.execute("SELECT verif_checks FROM catalog_orders WHERE status = 'pagado' AND fulfillment IN ('por_preparar','hacia_verificacion','preparando')");
+  const r = await db.execute(`SELECT verif_checks FROM catalog_orders WHERE status = 'pagado' AND fulfillment IN ('por_preparar','hacia_verificacion','preparando') AND NOT ${ENC_OPEN}`);
   return r.rows.filter((row) => !isVerified(parseChecks(String(row.verif_checks ?? "")))).length;
 }
 
@@ -414,6 +434,48 @@ export async function markManualPaid(id: number, method: string, step: "por_prep
   return getOrderById(id);
 }
 
+/** Convierte un pedido recién creado en encargo: guarda el abono y lo deja en el primer paso. */
+export async function startEncargo(id: number, deposit: number): Promise<CatalogOrder | null> {
+  const db = await getDb();
+  await db.execute({
+    sql: "UPDATE catalog_orders SET enc_step = 'pedido', enc_deposit = ?, enc_dates = ?, fulfillment = ? WHERE id = ? AND status = 'pagado' AND enc_step = ''",
+    args: [Math.round(deposit), JSON.stringify({ pedido: Date.now() } satisfies EncargoDates), ENCARGO_FULFILLMENT.pedido, id],
+  });
+  return getOrderById(id);
+}
+
+/** Mueve un encargo de `from` a `to` solo si todavía está en `from` (así un doble clic no repite el correo). Devuelve null si ya se había movido. */
+export async function moveEncargo(id: number, from: EncargoStep, to: Exclude<EncargoStep, "pagado">): Promise<CatalogOrder | null> {
+  const before = await getOrderById(id);
+  if (!before) return null;
+  // Al devolver un paso marcado por error se conserva la fecha en que había llegado a él.
+  const goingBack = ENCARGO_STEPS.indexOf(to) < ENCARGO_STEPS.indexOf(from);
+  const at = goingBack ? (before.encDates[to] ?? Date.now()) : Date.now();
+  const db = await getDb();
+  const r = await db.execute({
+    sql: "UPDATE catalog_orders SET enc_step = ?, enc_dates = ?, fulfillment = ? WHERE id = ? AND status = 'pagado' AND enc_step = ? AND enc_balance_at IS NULL",
+    args: [to, JSON.stringify({ ...before.encDates, [to]: at }), ENCARGO_FULFILLMENT[to], id, from],
+  });
+  return r.rowsAffected > 0 ? getOrderById(id) : null;
+}
+
+/**
+ * Registra el pago del restante. Desde ahí el pedido entra al despacho normal y a la hoja de ventas. `fee` es el costo de pago en
+ * línea que se sumó al cobro (0 si pagó por fuera). Devuelve null si no estaba esperando ese pago (así no se registra dos veces).
+ */
+export async function payEncargoBalance(id: number, method: string, fee = 0): Promise<CatalogOrder | null> {
+  const before = await getOrderById(id);
+  if (!before) return null;
+  const now = Date.now();
+  const db = await getDb();
+  const r = await db.execute({
+    sql: `UPDATE catalog_orders SET enc_step = 'pagado', enc_balance_at = ?, enc_balance_method = ?, enc_dates = ?, fulfillment = ?, amount = amount + ?, fee = fee + ?, sheet_sent_at = NULL
+          WHERE id = ? AND status = 'pagado' AND enc_step = 'colombia' AND enc_balance_at IS NULL`,
+    args: [now, method.slice(0, 60), JSON.stringify({ ...before.encDates, pagado: now }), ENCARGO_FULFILLMENT.pagado, fee, fee, id],
+  });
+  return r.rowsAffected > 0 ? getOrderById(id) : null;
+}
+
 /**
  * Guarda (o corrige) el celular y la dirección de entrega de un pedido. Solo mientras no tenga guía de Skydropx:
  * con una guía comprada la dirección ya viaja en ella. Devuelve false si no se cambió nada.
@@ -440,11 +502,11 @@ export async function saveOrderOwner(id: number, o: { kind: "casa" | "vendedor";
   });
 }
 
-/** Hoja de ventas: ventas pagadas que falta mandar (nuevas, o con un cambio que la hoja muestra), de la más vieja a la más nueva. */
+/** Hoja de ventas: ventas pagadas que falta mandar (nuevas, o con un cambio que la hoja muestra), de la más vieja a la más nueva. Un encargo entra cuando está pagado completo. */
 export async function listOrdersForSheet(sinceMs: number, limit = 40): Promise<CatalogOrder[]> {
   const db = await getDb();
   const r = await db.execute({
-    sql: "SELECT * FROM catalog_orders WHERE status = 'pagado' AND sheet_sent_at IS NULL AND COALESCE(paid_at, created_at) >= ? ORDER BY COALESCE(paid_at, created_at) ASC LIMIT ?",
+    sql: `SELECT * FROM catalog_orders WHERE status = 'pagado' AND sheet_sent_at IS NULL AND NOT ${ENC_OPEN} AND COALESCE(enc_balance_at, paid_at, created_at) >= ? ORDER BY COALESCE(enc_balance_at, paid_at, created_at) ASC LIMIT ?`,
     args: [sinceMs, limit],
   });
   return r.rows.map((row) => toOrder(row as Record<string, unknown>));
@@ -487,7 +549,7 @@ export async function markEmailed(orderId: number): Promise<boolean> {
 /** Reserva el pedido para comprar su guía: evita pagar dos guías si se hace doble clic. Devuelve false si ya tiene una o está en proceso. */
 export async function claimGuide(id: number): Promise<boolean> {
   const db = await getDb();
-  const r = await db.execute({ sql: "UPDATE catalog_orders SET sky_shipment_id = 'pending' WHERE id = ? AND sky_shipment_id = ''", args: [id] });
+  const r = await db.execute({ sql: `UPDATE catalog_orders SET sky_shipment_id = 'pending' WHERE id = ? AND sky_shipment_id = '' AND NOT ${ENC_OPEN}`, args: [id] });
   return r.rowsAffected > 0;
 }
 
@@ -554,12 +616,15 @@ export async function saveVerification(id: number, input: { checks: VerifKey[]; 
   });
 }
 
+/** "usa" = fotos de un encargo en el punto de Estados Unidos; "" = fotos de recepción en Colombia (las de cualquier pedido). */
+export type PhotoStage = "" | "usa";
+
 /** Ids de las fotos de recepción de varios pedidos, en el orden en que se subieron. */
-export async function listOrderPhotos(orderIds: number[]): Promise<Map<number, number[]>> {
+export async function listOrderPhotos(orderIds: number[], stage: PhotoStage = ""): Promise<Map<number, number[]>> {
   const map = new Map<number, number[]>();
   if (orderIds.length === 0) return map;
   const db = await getDb();
-  const r = await db.execute({ sql: `SELECT id, order_id FROM order_photos WHERE order_id IN (${orderIds.map(() => "?").join(",")}) ORDER BY id`, args: orderIds });
+  const r = await db.execute({ sql: `SELECT id, order_id FROM order_photos WHERE order_id IN (${orderIds.map(() => "?").join(",")}) AND stage = ? ORDER BY id`, args: [...orderIds, stage] });
   for (const row of r.rows) {
     const k = Number(row.order_id);
     map.set(k, [...(map.get(k) ?? []), Number(row.id)]);
@@ -568,20 +633,20 @@ export async function listOrderPhotos(orderIds: number[]): Promise<Map<number, n
 }
 
 /** Ids de las fotos de recepción de un pedido (vacío si no hay o si la base falla: un correo nunca se queda sin enviar por esto). */
-export async function orderPhotoIds(orderId: number): Promise<number[]> {
-  return (await listOrderPhotos([orderId]).catch(() => new Map<number, number[]>())).get(orderId) ?? [];
+export async function orderPhotoIds(orderId: number, stage: PhotoStage = ""): Promise<number[]> {
+  return (await listOrderPhotos([orderId], stage).catch(() => new Map<number, number[]>())).get(orderId) ?? [];
 }
 
 /** Cuántas fotos más se pueden subir a un pedido. */
-export async function photoRoom(orderId: number): Promise<number> {
+export async function photoRoom(orderId: number, stage: PhotoStage = ""): Promise<number> {
   const db = await getDb();
-  const r = await db.execute({ sql: "SELECT COUNT(*) AS n FROM order_photos WHERE order_id = ?", args: [orderId] });
+  const r = await db.execute({ sql: "SELECT COUNT(*) AS n FROM order_photos WHERE order_id = ? AND stage = ?", args: [orderId, stage] });
   return Math.max(0, MAX_PHOTOS - Number(r.rows[0]?.n ?? 0));
 }
 
-export async function addOrderPhoto(orderId: number, mime: string, data: Uint8Array): Promise<void> {
+export async function addOrderPhoto(orderId: number, mime: string, data: Uint8Array, stage: PhotoStage = ""): Promise<void> {
   const db = await getDb();
-  await db.execute({ sql: "INSERT INTO order_photos (order_id, mime, data, created_at) VALUES (?, ?, ?, ?)", args: [orderId, mime, data, Date.now()] });
+  await db.execute({ sql: "INSERT INTO order_photos (order_id, mime, data, created_at, stage) VALUES (?, ?, ?, ?, ?)", args: [orderId, mime, data, Date.now(), stage] });
 }
 
 export async function getOrderPhoto(id: number): Promise<{ mime: string; data: Uint8Array } | null> {
@@ -619,6 +684,7 @@ export async function updateFulfillment(id: number, input: FulfillmentInput): Pr
   if (!order) return { ok: false, error: "No encontré ese pedido." };
   if (order.status !== "pagado") return { ok: false, error: "Solo se puede dar seguimiento a pedidos pagados." };
   if (!input.step) return { ok: false, error: "Elige el paso del envío." };
+  if (encargoOpen(order)) return { ok: false, error: `${order.reference} es un encargo y el cliente todavía debe el restante: primero registra ese pago.` };
 
   // Si el comprador recoge en el punto de verificación, "despachado" significa "listo para recoger": sin transportadora ni guía.
   const pickup = order.delivery === "recogida";

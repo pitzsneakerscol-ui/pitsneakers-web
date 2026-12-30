@@ -2,7 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { after } from "next/server";
 import { refreshIfStale } from "@/lib/tracking-sync";
-import { getOrderByRef, listOrderPhotos } from "@/lib/catalog-orders";
+import { getOrderByRef, orderPhotoIds } from "@/lib/catalog-orders";
+import { encargoBalance } from "@/lib/encargo-shared";
+import { processingFee } from "@/lib/fees";
+import { formatPrice } from "@/lib/format";
+import { isWompiConfigured } from "@/lib/wompi";
+import SubmitOnce from "@/components/admin/SubmitOnce";
+import { payBalance } from "./actions";
 import { shortDay } from "@/lib/fulfillment-shared";
 import { stepsFor } from "@/lib/order-steps";
 import { VERIF_CHECKS, isVerified } from "@/lib/verification-shared";
@@ -20,8 +26,8 @@ export const dynamic = "force-dynamic";
 
 const longDay = (ms: number) => new Date(ms).toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric", timeZone: "America/Bogota" });
 
-export default async function PedidoPage({ params }: { params: Promise<{ ref: string }> }) {
-  const { ref } = await params;
+export default async function PedidoPage({ params, searchParams }: { params: Promise<{ ref: string }>; searchParams: Promise<{ pago?: string }> }) {
+  const [{ ref }, { pago }] = await Promise.all([params, searchParams]);
   const reference = decodeURIComponent(ref).trim().toUpperCase();
   const order = /^PITS-[A-Z0-9]{7}$/.test(reference) ? await getOrderByRef(reference) : null;
   const wa = buildGeneralWhatsAppLink(`Hola! Quiero consultar mi pedido ${reference}.`);
@@ -59,11 +65,18 @@ export default async function PedidoPage({ params }: { params: Promise<{ ref: st
   const currentIdx = steps.findIndex((s) => !s.done);
   const verified = isVerified(order.verifChecks);
   // Fotos que tomó el equipo al recibir el par: el cliente las ve una vez verificado.
-  const photoIds = verified ? ((await listOrderPhotos([order.id]).catch(() => new Map<number, number[]>())).get(order.id) ?? []) : [];
+  const photoIds = verified ? await orderPhotoIds(order.id) : [];
+  // Encargo: fotos de Estados Unidos, cuentas y pago del restante cuando el par ya está en Colombia.
+  const encargo = order.encStep !== "";
+  const usaPhotoIds = encargo && order.encStep !== "pedido" ? await orderPhotoIds(order.id, "usa") : [];
+  const balance = encargoBalance(order);
+  const payNow = balance > 0 && order.encStep === "colombia";
+  const onlineFee = processingFee(balance);
+  const waPay = buildGeneralWhatsAppLink(`Hola! Quiero pagar el restante de mi encargo ${reference} (${formatPrice(balance)}).`);
 
   return (
     <div className="mx-auto max-w-xl px-4 py-10 sm:px-6 sm:py-14">
-      <h1 className="font-display text-3xl tracking-wide sm:text-4xl">{order.fulfillment === "entregado" ? "Tu pedido llegó" : "Tu pedido"}</h1>
+      <h1 className="font-display text-3xl tracking-wide sm:text-4xl">{order.fulfillment === "entregado" ? "Tu pedido llegó" : encargo ? "Tu encargo" : "Tu pedido"}</h1>
 
       <dl className="mt-5 divide-y divide-line border-y border-line text-sm">
         <div className="flex justify-between gap-4 py-3">
@@ -74,6 +87,22 @@ export default async function PedidoPage({ params }: { params: Promise<{ ref: st
           <dt className="font-semibold">Referencia</dt>
           <dd className="select-all font-mono text-muted">{order.reference}</dd>
         </div>
+        {encargo ? (
+          <>
+            <div className="flex justify-between gap-4 py-3">
+              <dt className="font-semibold">Precio del par</dt>
+              <dd className="text-muted">{formatPrice(order.amount - order.fee)}</dd>
+            </div>
+            <div className="flex justify-between gap-4 py-3">
+              <dt className="font-semibold">Abono</dt>
+              <dd className="text-muted">{formatPrice(order.encDeposit)}</dd>
+            </div>
+            <div className="flex justify-between gap-4 py-3">
+              <dt className="font-semibold">Restante</dt>
+              <dd className={balance > 0 ? "font-semibold" : "font-semibold text-emerald-700"}>{balance > 0 ? formatPrice(balance) : "Pagado"}</dd>
+            </div>
+          </>
+        ) : null}
       </dl>
 
       <div className="mt-5 flex items-center gap-4">
@@ -97,7 +126,31 @@ export default async function PedidoPage({ params }: { params: Promise<{ ref: st
         </div>
       </div>
 
-      <h2 className="mt-8 font-display text-2xl tracking-wide">Estado del pedido</h2>
+      {payNow ? (
+        <section className="mt-6 rounded-xl border border-line bg-paper-raised p-4 sm:p-5">
+          <h2 className="font-display text-2xl tracking-wide">Paga el restante</h2>
+          <p className="mt-1 text-sm text-muted">Tu par ya está en Colombia. Con {formatPrice(balance)} queda listo para {order.delivery === "recogida" ? "que lo recojas" : "enviártelo"}.</p>
+          {pago === "error" ? <p role="alert" className="mt-3 rounded-lg bg-accent/10 px-3 py-2 text-sm font-semibold text-accent">No pudimos abrir el pago. Intenta de nuevo en unos minutos o escríbenos por WhatsApp.</p> : null}
+          {pago === "listo" ? (
+            <p role="status" className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+              <meta httpEquiv="refresh" content="10" />
+              Si ya pagaste, estamos confirmando tu pago: puede tardar unos minutos y esta página se actualiza sola. No pagues dos veces.
+            </p>
+          ) : null}
+          <div className="mt-4 flex flex-wrap items-start gap-3">
+            {isWompiConfigured() ? (
+              <form action={payBalance}>
+                <input type="hidden" name="ref" value={order.reference} />
+                <SubmitOnce busy="Abriendo el pago…" className="inline-flex rounded-full bg-accent px-6 py-3 text-xs font-semibold uppercase tracking-wide text-white hover:brightness-110 disabled:opacity-50">Pagar en línea {formatPrice(balance + onlineFee)}</SubmitOnce>
+              </form>
+            ) : null}
+            <a href={waPay} target="_blank" rel="noreferrer" className="inline-flex rounded-full border border-line px-6 py-3 text-xs font-semibold uppercase tracking-wide hover:border-ink">Pagar por WhatsApp</a>
+          </div>
+          {isWompiConfigured() ? <p className="mt-3 text-xs text-muted">El pago en línea incluye {formatPrice(onlineFee)} de costo de la pasarela. Por WhatsApp coordinas una transferencia sin ese costo.</p> : null}
+        </section>
+      ) : null}
+
+      <h2 className="mt-8 font-display text-2xl tracking-wide">{encargo ? "Estado de tu encargo" : "Estado del pedido"}</h2>
 
       {incident ? (
         <p className="mt-3 rounded-xl bg-accent/10 px-4 py-3 text-sm">
@@ -143,6 +196,23 @@ export default async function PedidoPage({ params }: { params: Promise<{ ref: st
           Recibimos tu pago{order.paidAt ? ` el ${shortDay(order.paidAt)}` : ""}. Te avisamos por correo cuando haya novedades con tu pedido.
         </p>
       )}
+
+      {usaPhotoIds.length > 0 ? (
+        <section className="mb-4 mt-2 rounded-xl border border-line bg-paper-raised p-4 sm:p-5">
+          <h2 className="font-display text-2xl tracking-wide">Tu par en Estados Unidos</h2>
+          {order.encDates.usa ? <p className="text-sm text-muted">{shortDay(order.encDates.usa)}</p> : null}
+              <ul className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {usaPhotoIds.map((pid, i) => (
+                  <li key={pid}>
+                    <a href={`/pedido/${order.reference}/foto/${pid}`} target="_blank" rel="noreferrer">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={`/pedido/${order.reference}/foto/${pid}`} alt={`Foto ${i + 1} de tu par en Estados Unidos`} loading="lazy" className="aspect-square w-full rounded-lg border border-line object-cover" />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+        </section>
+      ) : null}
 
       {verified ? (
         <section className="mt-2 rounded-xl border border-line bg-paper-raised p-4 sm:p-5">

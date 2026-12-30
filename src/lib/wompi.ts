@@ -37,6 +37,8 @@ export function buildCheckoutUrl(opts: {
   email: string;
   name: string;
   phone: string;
+  /** a dónde vuelve el cliente después de pagar (por defecto, la página de resultado del pedido) */
+  returnPath?: string;
 }): string {
   const cents = Math.round(opts.amountCop * 100);
   const secret = env("WOMPI_INTEGRITY_SECRET");
@@ -46,12 +48,15 @@ export function buildCheckoutUrl(opts: {
     "amount-in-cents": String(cents),
     reference: opts.reference,
     "signature:integrity": sha256(`${opts.reference}${cents}COP${secret}`),
-    "redirect-url": `${siteConfig.siteUrl.replace(/\/$/, "")}/pago/resultado?ref=${encodeURIComponent(opts.reference)}`,
-    "customer-data:email": opts.email,
+    "redirect-url": `${siteConfig.siteUrl.replace(/\/$/, "")}${opts.returnPath ?? `/pago/resultado?ref=${encodeURIComponent(opts.reference)}`}`,
     "customer-data:full-name": opts.name,
-    "customer-data:phone-number": opts.phone,
-    "customer-data:phone-number-prefix": "+57",
   });
+  // Un encargo creado a mano puede no tener correo o celular: Wompi se los pide al cliente en su página.
+  if (opts.email) params.set("customer-data:email", opts.email);
+  if (opts.phone) {
+    params.set("customer-data:phone-number", opts.phone);
+    params.set("customer-data:phone-number-prefix", "+57");
+  }
   return `${CHECKOUT_URL}?${params.toString()}`;
 }
 

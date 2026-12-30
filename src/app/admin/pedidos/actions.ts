@@ -11,13 +11,14 @@ import { createNotification } from "@/lib/notifications";
 import { verificationNotice } from "@/lib/verification-notice";
 import { CARRIER_LABEL, cancelGuide, createGuide, getGuide, isSkydropxConfigured } from "@/lib/skydropx";
 import { COURIER_NEAR, isFulfillment, isMessenger, type Fulfillment } from "@/lib/fulfillment-shared";
-import { buyerArrivingEmail, buyerDeliveredEmail, buyerOnTheWayEmail, buyerPhotosEmail, buyerReceivedEmail, buyerShippedEmail, buyerVerifiedEmail } from "@/lib/order-emails";
+import { buyerArrivingEmail, buyerDeliveredEmail, buyerEncargoEmail, buyerOnTheWayEmail, buyerPhotosEmail, buyerReceivedEmail, buyerShippedEmail, buyerVerifiedEmail } from "@/lib/order-emails";
 import { currentMailKind, sendOrderEmail, type OrderMailKind } from "@/lib/order-mail-log";
 import { after } from "next/server";
 import { notifySellerPayout, pushOrderStep, type OrderPushStep } from "@/lib/push-events";
 import { isPayoutStatus, type PayoutStatus } from "@/lib/payout-shared";
 import { confirmOrderToSeller } from "@/lib/seller-confirm";
 import { manualChannel } from "@/lib/sale-shared";
+import { encargoOpen, type EncargoStep } from "@/lib/encargo-shared";
 import { parseShipping } from "@/lib/shipping-shared";
 import { isEmail } from "@/lib/reseller-shared";
 import { MAX_BULK_GUIDES, guideBlock } from "@/lib/order-guide-shared";
@@ -53,6 +54,7 @@ async function buyGuide(o: CatalogOrder, postalRaw: string): Promise<string | nu
   const postal = postalRaw.replace(/[^0-9]/g, "");
   if (!isSkydropxConfigured()) return "Skydropx no está conectado: faltan SKYDROPX_CLIENT_ID y SKYDROPX_CLIENT_SECRET en Vercel.";
   if (o.status !== "pagado") return "Solo se compra guía para pedidos pagados.";
+  if (encargoOpen(o)) return `${o.reference} es un encargo y el cliente todavía debe el restante: primero registra ese pago.`;
   if (!o.shipAddress || !o.shipDepartment) return "Este pedido no tiene dirección de entrega completa.";
   if (o.buyerPhone.replace(/\D/g, "").length < 10) return "Este pedido no tiene el celular de quien recibe: la transportadora lo exige.";
   if (postal.length < 4 || postal.length > 8) return "Escribe el código postal de entrega (solo números).";
@@ -98,6 +100,7 @@ export async function verifyOrder(fd: FormData): Promise<void> {
   if (!order) back("No encontré ese pedido.");
   const o = order!;
   if (o.status !== "pagado") back("Solo se verifican pedidos pagados.");
+  if (encargoOpen(o)) back(`${o.reference} es un encargo: su verificación y sus fotos se guardan en el paso “Llegó a Colombia”.`);
 
   const files = fd.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
   if (files.length > 0) {
@@ -213,8 +216,10 @@ export async function resendOrderMail(fd: FormData): Promise<void> {
   }
   const kind = currentMailKind(o);
   if (!kind) back(`${o.reference} todavía no tiene un aviso para reenviar.`);
+  const encStep = kind!.startsWith("encargo_") ? (kind!.slice("encargo_".length) as EncargoStep) : null;
   const mail =
-    kind === "despachado" ? buyerShippedEmail(o, photos)
+    encStep ? buyerEncargoEmail(o, encStep, encStep === "usa" ? await orderPhotoIds(o.id, "usa") : encStep === "colombia" ? photos : [])
+    : kind === "despachado" ? buyerShippedEmail(o, photos)
     : kind === "entregado" ? buyerDeliveredEmail(o)
     : kind === "verificado" ? buyerVerifiedEmail(o, photos)
     : kind === "recibido" ? buyerReceivedEmail(o)
@@ -487,6 +492,7 @@ export async function readyForPickup(fd: FormData): Promise<void> {
   if (!order) back("No encontré ese pedido.");
   const o = order!;
   if (o.status !== "pagado" || o.fulfillment === "despachado" || o.fulfillment === "entregado") back(`${o.reference} ya salió o ya se entregó: no se puede pasar a recogida.`);
+  if (encargoOpen(o)) back(`${o.reference} es un encargo y el cliente todavía debe el restante: primero registra ese pago.`);
   if (o.skyShipmentId) back(`${o.reference} ya tiene una guía comprada: cancélala primero si el cliente va a recogerlo.`);
   if (o.delivery !== "recogida" && !(await setOrderPickup(o.id))) back(`No se pudo pasar ${o.reference} a recogida. Recarga la página.`);
   const next = new FormData();

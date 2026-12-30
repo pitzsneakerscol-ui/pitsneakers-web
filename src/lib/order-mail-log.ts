@@ -6,7 +6,7 @@ import { isToShip } from "@/lib/fulfillment-shared";
 import { isVerified } from "@/lib/verification-shared";
 
 /** Avisos por correo que recibe el comprador a lo largo de un pedido. */
-export type OrderMailKind = "confirmacion" | "en_camino" | "recibido" | "verificado" | "despachado" | "transito" | "reparto" | "intento" | "sucursal" | "llegando" | "entregado";
+export type OrderMailKind = "confirmacion" | "en_camino" | "recibido" | "verificado" | "despachado" | "transito" | "reparto" | "intento" | "sucursal" | "llegando" | "entregado" | "encargo_pedido" | "encargo_usa" | "encargo_aduana" | "encargo_colombia" | "encargo_pagado";
 
 export const ORDER_MAIL_LABEL: Record<OrderMailKind, string> = {
   confirmacion: "Confirmación",
@@ -20,16 +20,22 @@ export const ORDER_MAIL_LABEL: Record<OrderMailKind, string> = {
   sucursal: "Disponible en sucursal",
   llegando: "El mensajero está por llegar",
   entregado: "Entregado",
+  encargo_pedido: "Encargo confirmado",
+  encargo_usa: "Fotos en Estados Unidos",
+  encargo_aduana: "En camino a Colombia",
+  encargo_colombia: "Fotos en Colombia y cobro del restante",
+  encargo_pagado: "Restante recibido",
 };
 
 /**
  * El aviso que corresponde al paso en que va el pedido hoy: el que se reenvía desde el panel cuando el correo del cliente
  * estaba mal escrito o el aviso no le llegó. Null si el pedido todavía no tiene un aviso que repetir.
  */
-export function currentMailKind(o: Pick<CatalogOrder, "status" | "fulfillment" | "verifChecks">): OrderMailKind | null {
+export function currentMailKind(o: Pick<CatalogOrder, "status" | "fulfillment" | "verifChecks" | "encStep">): OrderMailKind | null {
   if (o.status !== "pagado") return null;
   if (o.fulfillment === "despachado") return "despachado";
   if (o.fulfillment === "entregado") return "entregado";
+  if (o.encStep && isToShip(o.fulfillment)) return `encargo_${o.encStep}`;
   if (isToShip(o.fulfillment) && isVerified(o.verifChecks)) return "verificado";
   if (o.fulfillment === "preparando") return "recibido";
   if (o.fulfillment === "hacia_verificacion") return "en_camino";

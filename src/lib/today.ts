@@ -1,6 +1,6 @@
 import "server-only";
 import { listOrders, pendingPaidCount } from "@/lib/catalog-orders";
-import { isLate, isToShip } from "@/lib/fulfillment-shared";
+import { isLateOrder, needsShipping } from "@/lib/encargo-shared";
 import { listAllBuyerOffers, pendingOfferCount } from "@/lib/buyer-offers";
 import { listAllQuestions } from "@/lib/market";
 import { listReviews } from "@/lib/reviews";
@@ -77,10 +77,10 @@ export async function getTodayQueue(): Promise<{ sections: QueueSection[]; urgen
 
   // 1. Pedidos pagados que todavía no salen (los más viejos primero).
   const toShip = orders
-    .filter((o) => o.status === "pagado" && isToShip(o.fulfillment))
+    .filter((o) => o.status === "pagado" && needsShipping(o))
     .sort((a, b) => (a.paidAt ?? a.createdAt) - (b.paidAt ?? b.createdAt));
   if (toShip.length) {
-    const late = toShip.filter((o) => isLate(o.fulfillment, o.paidAt, o.createdAt));
+    const late = toShip.filter((o) => isLateOrder(o));
     sections.push({
       id: "pedidos",
       title: "Pedidos por despachar",
@@ -89,7 +89,7 @@ export async function getTodayQueue(): Promise<{ sections: QueueSection[]; urgen
       href: "/admin/pedidos?f=por-despachar",
       hrefLabel: "Ir a pedidos",
       items: toShip.slice(0, SHOW).map((o) => {
-        const isOld = isLate(o.fulfillment, o.paidAt, o.createdAt);
+        const isOld = isLateOrder(o);
         return {
           key: o.reference,
           title: `${cleanName(o.brand, o.productName)}${o.size && o.size !== "Única" ? ` · talla ${o.size}` : ""}`,

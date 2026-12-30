@@ -15,7 +15,7 @@ import { formatPrice } from "@/lib/format";
 import { isWompiConfigured, isWompiTest } from "@/lib/wompi";
 import { siteConfig } from "@/config/site";
 import { btnGhost, btnPrimary, cardCls, inputCls, selectAutoCls } from "@/components/reseller/ui";
-import { CARRIERS, COURIER_NEAR, DIRECT_CARRIER, FULFILLMENT_CLS, FULFILLMENT_LABEL, FULFILLMENT_STEPS, LATE_HOURS, isLate, isMessenger, isToShip } from "@/lib/fulfillment-shared";
+import { CARRIERS, COURIER_NEAR, DIRECT_CARRIER, FULFILLMENT_CLS, FULFILLMENT_LABEL, FULFILLMENT_STEPS, LATE_HOURS, isMessenger, isToShip } from "@/lib/fulfillment-shared";
 import { CARRIER_LABEL, getCredits, isSkydropxConfigured } from "@/lib/skydropx";
 import { cancelOrderGuide, copyShipping, deleteArchivedOrders, deleteOrder, deleteSelectedOrders, generateGuide, generateSelectedGuides, notifyArriving, readyForPickup, refreshGuide, removePhoto, resendOrderMail, saveFulfillment, savePayoutStatus, saveShipping, confirmSellerOrder, verifyOrder } from "./actions";
 import ShippingFields from "@/components/ShippingFields";
@@ -26,6 +26,8 @@ import PhotoPicker from "@/components/admin/PhotoPicker";
 import { MAX_PHOTOS, REQUIRED_CHECKS, VERIF_CHECKS, VERIF_RESULTS, isVerified } from "@/lib/verification-shared";
 import { sourceKey, sourceLabel } from "@/lib/attribution-shared";
 import { copySources, manualChannel, sameBuyer } from "@/lib/sale-shared";
+import EncargoPanel from "@/components/admin/EncargoPanel";
+import { ENCARGO_CLS, ENCARGO_LABEL, collectedAmount, encargoBalance, encargoOpen, isLateOrder, needsShipping } from "@/lib/encargo-shared";
 
 export const metadata: Metadata = { title: "Pedidos web" };
 
@@ -40,6 +42,7 @@ const STATUS: Record<OrderStatus, { label: string; cls: string }> = {
 const FILTERS = [
   ["todos", "Todos"],
   ["por-despachar", "Por despachar"],
+  ["encargos", "Encargos"],
   ["despachado", "En camino"],
   ["incidencia", "Incidencias"],
   ["pendiente", "Sin pagar"],
@@ -92,7 +95,8 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
   };
   const rows = all.filter(found).filter((o) => {
     switch (filter) {
-      case "por-despachar": return o.status === "pagado" && isToShip(o.fulfillment);
+      case "por-despachar": return o.status === "pagado" && needsShipping(o);
+      case "encargos": return o.encStep !== "" && !isArchived(o);
       case "despachado": return o.status === "pagado" && o.fulfillment === "despachado";
       case "archivados": return isArchived(o);
       case "incidencia": return o.status === "pagado" && o.fulfillment === "incidencia";
@@ -116,12 +120,15 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
   const sellerIds = [...new Set(rows.map((o) => o.sellerId).filter((id): id is number => Boolean(id)))];
   const [names, payInfos] = await Promise.all([sellerNames(sellerIds), getPayoutInfos(sellerIds)]);
   const photos = await listOrderPhotos(rows.filter((o) => o.status === "pagado").map((o) => o.id));
+  const usaPhotos = await listOrderPhotos(rows.filter((o) => o.encStep).map((o) => o.id), "usa");
   const mails = await listOrderMails(rows.filter((o) => o.status === "pagado").map((o) => o.id));
   const mailWhen = (ms: number) => new Date(ms).toLocaleString("es-CO", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "America/Bogota" });
   const paid = all.filter((o) => o.status === "pagado");
-  const total = paid.reduce((s, o) => s + o.amount, 0);
-  const toShip = paid.filter((o) => isToShip(o.fulfillment));
-  const late = toShip.filter((o) => isLate(o.fulfillment, o.paidAt, o.createdAt));
+  const total = paid.reduce((s, o) => s + collectedAmount(o), 0);
+  const toShip = paid.filter(needsShipping);
+  const encargos = paid.filter(encargoOpen);
+  const encargosOwed = encargos.reduce((sum, o) => sum + encargoBalance(o), 0);
+  const late = toShip.filter(isLateOrder);
   const inTransit = paid.filter((o) => o.fulfillment === "despachado").length;
   const incidents = paid.filter((o) => o.fulfillment === "incidencia").length;
   const configured = isWompiConfigured();
@@ -132,7 +139,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
     const key = sourceKey(o.source);
     if (!key) continue;
     const t = sourceTotals.get(key) ?? { n: 0, total: 0 };
-    sourceTotals.set(key, { n: t.n + 1, total: t.total + o.amount });
+    sourceTotals.set(key, { n: t.n + 1, total: t.total + collectedAmount(o) });
   }
   const bySource = [...sourceTotals].map(([src, t]) => ({ src, ...t })).sort((a, b) => b.n - a.n || b.total - a.total);
 
@@ -145,6 +152,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
             <Link href="/admin/verificaciones" className={btnGhost}>Verificar pares</Link>
             <a href="#buscar" className={btnGhost}>Buscar un pedido</a>
             <Link href="/admin/pedidos/hoja" className={btnGhost}>Hoja de ventas</Link>
+            <Link href="/admin/pedidos/nuevo?tipo=encargo" className={btnGhost}>Crear encargo</Link>
             <Link href="/admin/pedidos/nuevo" className={btnPrimary}>Crear pedido de WhatsApp o Instagram</Link>
           </div>
         </div>
@@ -176,7 +184,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
       ) : null}
       {ok ? (
         <p role="status" className="rounded-xl bg-emerald-100 px-4 py-3 text-sm font-semibold text-emerald-800">
-          Pedido <span className="font-mono">{ok}</span> {g === "1" ? "con guía generada: descarga la etiqueta, pégala al paquete y luego márcalo como despachado." : g === "2" ? "con la guía actualizada." : g === "3" ? "con la verificación guardada." : g === "4" ? "creado. Ya aparece abajo: los siguientes pasos y avisos los manejas desde ahí." : g === "9" && cp ? `con los datos de envío copiados de ${cp}. Revísalos en el pedido; si ya tiene el código postal, abajo te sale el botón para generar la guía.` : g === "9" ? "con los datos de envío guardados. Si ya tienes el código postal, abajo te sale el botón para generar la guía." : g === "8" ? "con la guía cancelada en Skydropx: ya puedes generarla de nuevo." : g === "5" ? "entregado: se archivó solo. Lo encuentras en “Archivados”." : g === "10" ? "con el correo del cliente guardado. Todavía no se le mandó nada: los avisos salen al verificar, enviar fotos o despachar. Si ese paso ya pasó, ábrelo y usa “¿No le llegó? Reenviar el aviso”." : g === "13" ? "con el aviso de «está por llegar» enviado al cliente." : g === "11" ? "con el aviso reenviado al correo del cliente." : g === "12" ? "con las fotos de la verificación enviadas al correo del cliente." : g === "6" ? "con el pago al revendedor actualizado." : g === "7" ? "confirmado al revendedor: le llegó el aviso al panel y al celular con la dirección del punto de verificación." : "actualizado."}
+          Pedido <span className="font-mono">{ok}</span> {g === "1" ? "con guía generada: descarga la etiqueta, pégala al paquete y luego márcalo como despachado." : g === "2" ? "con la guía actualizada." : g === "3" ? "con la verificación guardada." : g === "4" ? "creado. Ya aparece abajo: los siguientes pasos y avisos los manejas desde ahí." : g === "20" ? "creado como encargo. Cuando el par llegue a Estados Unidos, sube ahí mismo las fotos." : g === "21" ? "en Estados Unidos, con sus fotos." : g === "22" ? "en camino a Colombia (aduana)." : g === "23" ? "en Colombia, con sus fotos." : g === "24" ? "con las fotos guardadas." : g === "25" ? "pagado completo: ya puedes generar la guía o entregarlo." : g === "26" ? "de vuelta en el paso anterior. No se le avisó nada al cliente." : g === "9" && cp ? `con los datos de envío copiados de ${cp}. Revísalos en el pedido; si ya tiene el código postal, abajo te sale el botón para generar la guía.` : g === "9" ? "con los datos de envío guardados. Si ya tienes el código postal, abajo te sale el botón para generar la guía." : g === "8" ? "con la guía cancelada en Skydropx: ya puedes generarla de nuevo." : g === "5" ? "entregado: se archivó solo. Lo encuentras en “Archivados”." : g === "10" ? "con el correo del cliente guardado. Todavía no se le mandó nada: los avisos salen al verificar, enviar fotos o despachar. Si ese paso ya pasó, ábrelo y usa “¿No le llegó? Reenviar el aviso”." : g === "13" ? "con el aviso de «está por llegar» enviado al cliente." : g === "11" ? "con el aviso reenviado al correo del cliente." : g === "12" ? "con las fotos de la verificación enviadas al correo del cliente." : g === "6" ? "con el pago al revendedor actualizado." : g === "7" ? "confirmado al revendedor: le llegó el aviso al panel y al celular con la dirección del punto de verificación." : "actualizado."}
           {s === "1" ? (m === "1" ? " También le mandamos el correo." : " No se pudo mandar el correo (sin correo registrado o sin configurar): el aviso del panel sí le llegó.") : m === "1" ? " Le avisamos al cliente por correo." : m === "0" ? " No se pudo enviar el correo al cliente: avísale por WhatsApp." : m === "sin" ? " Quedó sin correo del cliente: no se le mandó aviso. Pásale el enlace de seguimiento por el chat." : ""}
         </p>
       ) : null}
@@ -212,6 +220,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
           <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">Por despachar</p>
           <p className="font-display text-4xl tracking-wide text-accent">{toShip.length}</p>
           {late.length > 0 ? <p className="mt-1 text-xs font-semibold text-accent">{late.length} con más de {LATE_HOURS} h</p> : <p className="mt-1 text-xs text-muted">Al día</p>}
+          {encargos.length > 0 ? <p className="mt-1 text-xs text-muted"><Link href="/admin/pedidos?f=encargos" className="underline">{encargos.length} {encargos.length === 1 ? "encargo" : "encargos"} en proceso</Link> · por cobrar {formatPrice(encargosOwed)}</p> : null}
         </div>
         <div className={`${cardCls} p-4`}>
           <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">En camino</p>
@@ -299,7 +308,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
             const st = STATUS[o.status];
             const isPaid = o.status === "pagado";
             const resendKind = currentMailKind(o);
-            const late48 = isPaid && isLate(o.fulfillment, o.paidAt, o.createdAt);
+            const late48 = isPaid && isLateOrder(o);
             return (
               <li key={o.id} id={o.reference} className={`${cardCls} min-w-0 p-4 sm:p-5 ${late48 ? "ring-1 ring-accent/60" : ""}`}>
                 <div className="flex flex-wrap items-start justify-between gap-2">
@@ -314,8 +323,9 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <strong>{formatPrice(o.amount)}</strong>
-                    <span className={`rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-wider ${st.cls}`}>{st.label}</span>
-                    {isPaid ? <span className={`rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-wider ${FULFILLMENT_CLS[o.fulfillment]}`}>{FULFILLMENT_LABEL[o.fulfillment]}</span> : null}
+                    <span className={`rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-wider ${encargoOpen(o) ? STATUS.pendiente.cls : st.cls}`}>{encargoOpen(o) ? "Abonado" : st.label}</span>
+                    {isPaid && o.encStep ? <span className={`rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-wider ${ENCARGO_CLS[o.encStep]}`}>{ENCARGO_LABEL[o.encStep]}</span> : null}
+                    {isPaid && !encargoOpen(o) ? <span className={`rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-wider ${FULFILLMENT_CLS[o.fulfillment]}`}>{FULFILLMENT_LABEL[o.fulfillment]}</span> : null}
                     {manualChannel(o.paymentMethod) ? <span className={`rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white ${manualChannel(o.paymentMethod) === "Instagram" ? "bg-fuchsia-600" : "bg-emerald-600"}`}>{manualChannel(o.paymentMethod)}</span> : null}
                     {isPaid && manualChannel(o.paymentMethod) && o.sellerId === 0 ? <span className="rounded-full bg-paper px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-muted ring-1 ring-line">Sin vendedor</span> : null}
                     {late48 ? <span className="rounded-full bg-accent px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white">Atrasado</span> : null}
@@ -356,6 +366,8 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                     <Link href={`/admin/pedidos/nuevo?de=${o.reference}`} className="mt-1 block text-xs font-semibold underline">Crear otro pedido con estos datos de envío</Link>
                   </p>
                 ) : null}
+
+                {isPaid && o.encStep ? <EncargoPanel order={o} usaPhotos={usaPhotos.get(o.id) ?? []} coPhotos={photos.get(o.id) ?? []} /> : null}
 
                 {/* Ya despachado o con una guía escrita a mano: la dirección ya no hace falta. */}
                 {isPaid && manualChannel(o.paymentMethod) && o.delivery !== "recogida" && !o.skyShipmentId && !o.tracking && !["despachado", "entregado"].includes(o.fulfillment) ? (
@@ -404,7 +416,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                   </details>
                 ) : null}
 
-                {isPaid && sky && o.shipAddress && o.delivery !== "recogida" && !o.skyShipmentId && o.fulfillment !== "entregado" && !(manualChannel(o.paymentMethod) && o.tracking) ? (
+                {isPaid && !encargoOpen(o) && sky && o.shipAddress && o.delivery !== "recogida" && !o.skyShipmentId && o.fulfillment !== "entregado" && !(manualChannel(o.paymentMethod) && o.tracking) ? (
                   <form action={generateGuide} className="mt-3 flex flex-wrap items-end gap-2 rounded-lg border border-line p-3">
                     <input type="hidden" name="id" value={o.id} />
                     <label className="text-[11px] font-semibold uppercase tracking-wider text-muted">
@@ -445,7 +457,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                   </div>
                 ) : null}
 
-                {isPaid ? (
+                {isPaid && !encargoOpen(o) ? (
                   <details className="mt-3 rounded-lg border border-line" open={isToShip(o.fulfillment) && !isVerified(o.verifChecks)}>
                     <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 text-sm">
                       <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">Verificación del par</span>
@@ -589,7 +601,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                   );
                 })() : null}
 
-                {isPaid && o.delivery !== "recogida" && !o.skyShipmentId && (isToShip(o.fulfillment) || (o.fulfillment === "despachado" && isMessenger(o))) ? (
+                {isPaid && !encargoOpen(o) && o.delivery !== "recogida" && !o.skyShipmentId && (isToShip(o.fulfillment) || (o.fulfillment === "despachado" && isMessenger(o))) ? (
                   <div className="mt-3 rounded-lg border border-line p-3 text-sm">
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">Entrega con mensajero de Pitsneakers</span>
                     <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -638,7 +650,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                   </div>
                 ) : null}
 
-                {isPaid && o.delivery === "recogida" && (isToShip(o.fulfillment) || o.fulfillment === "despachado") ? (
+                {isPaid && !encargoOpen(o) && o.delivery === "recogida" && (isToShip(o.fulfillment) || o.fulfillment === "despachado") ? (
                   <div className="mt-3 rounded-lg border border-line p-3 text-sm">
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">Recoge en nuestro punto</span>
                     <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -668,7 +680,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                   </div>
                 ) : null}
 
-                {isPaid ? (
+                {isPaid && !encargoOpen(o) ? (
                   <form action={saveFulfillment} className="mt-3 grid grid-cols-1 gap-2 rounded-lg border border-line p-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.2fr_1.4fr_auto] lg:items-end">
                     <input type="hidden" name="id" value={o.id} />
                     <label className="text-[11px] font-semibold uppercase tracking-wider text-muted">
@@ -737,10 +749,10 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                           <input type="hidden" name="id" value={o.id} />
                           <button type="submit" className={btnPrimary}>Reenviar «{ORDER_MAIL_LABEL[resendKind]}»</button>
                           <p className="basis-full text-xs text-muted">
-                            Le llega ya mismo a <strong>{o.buyerEmail}</strong>{resendKind === "despachado" ? ", con la guía y las fotos de la verificación" : resendKind === "verificado" ? ", con las fotos de la verificación" : ""}. Úsalo si corregiste el correo o el cliente dice que no le llegó.
+                            Le llega ya mismo a <strong>{o.buyerEmail}</strong>{resendKind === "despachado" ? ", con la guía y las fotos de la verificación" : resendKind === "verificado" ? ", con las fotos de la verificación" : resendKind === "encargo_usa" || resendKind === "encargo_colombia" ? ", con las fotos de ese paso" : ""}. Úsalo si corregiste el correo o el cliente dice que no le llegó.
                           </p>
                         </form>
-                        {resendKind !== "verificado" && isVerified(o.verifChecks) && (photos.get(o.id) ?? []).length > 0 ? (
+                        {resendKind !== "verificado" && !encargoOpen(o) && isVerified(o.verifChecks) && (photos.get(o.id) ?? []).length > 0 ? (
                           <form action={resendOrderMail} className="flex flex-wrap items-center gap-2 border-t border-line p-3">
                             <input type="hidden" name="id" value={o.id} />
                             <input type="hidden" name="what" value="fotos" />
