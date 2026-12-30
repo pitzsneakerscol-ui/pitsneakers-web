@@ -6,6 +6,7 @@ import { isDbConfigured } from "@/lib/db";
 import { createOrder } from "@/lib/catalog-orders";
 import { getAllProducts } from "@/lib/products";
 import { isEmail } from "@/lib/reseller-shared";
+import { needsConsult, CONSULT_ERROR } from "@/lib/stock-check-shared";
 import { parseDelivery } from "@/lib/delivery-shared";
 import { buildCheckoutUrl, isWompiConfigured } from "@/lib/wompi";
 import { checkCredit, reserveCredit } from "@/lib/trivia";
@@ -48,6 +49,7 @@ export async function startCheckout(_prev: CheckoutState, fd: FormData): Promise
     if (!product || product.price <= 0) return { error: "No encontramos ese par. Recarga la página e intenta de nuevo." };
     const sizeOk = product.sizes.length === 0 ? size === "Única" || size === "" : product.sizes.includes(size);
     if (!sizeOk) return { error: "Esa talla ya no está disponible. Elige otra." };
+    if (needsConsult(product, size)) return { error: CONSULT_ERROR };
 
     // Crédito (código de premio): descuenta del total, nunca deja el cobro por debajo de $2.000.
     const creditText = clean(fd, "credit", 20).toUpperCase().replace(/\s+/g, "");

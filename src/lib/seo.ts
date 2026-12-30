@@ -1,3 +1,4 @@
+import { needsConsult } from "@/lib/stock-check-shared";
 import { siteConfig } from "@/config/site";
 import type { Product, ProductGroup } from "@/types/product";
 
@@ -50,7 +51,7 @@ export function productJsonLd(group: ProductGroup) {
     sku: v.id,
     price: v.price,
     priceCurrency: "COP",
-    availability: "https://schema.org/InStock",
+    availability: v.consult?.length ? "https://schema.org/LimitedAvailability" : "https://schema.org/InStock",
     itemCondition: condition(v),
     seller,
     ...(v.sizes.length ? { description: `Talla ${v.sizes.join(", ")}` } : {}),
@@ -134,6 +135,8 @@ function itemsFor(group: ProductGroup): string[] {
   for (const v of group.variants) {
     const sizes = v.sizes.length ? v.sizes : [""];
     for (const size of sizes) {
+      // Sin confirmar por su vendedor no se puede comprar en línea: Google y Meta no lo anuncian mientras tanto.
+      if (needsConsult(v, size)) continue;
       const onSale = v.priceBefore && v.priceBefore > v.price;
       // Códigos de fabricante tipo 554724-058: si el SKU lo es, se manda como MPN; si no, se declara que no tiene identificador.
       const mpn = /^[A-Z0-9]{5,}-[A-Z0-9]{3}$/.test(v.id) ? v.id : "";

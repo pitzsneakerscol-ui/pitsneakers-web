@@ -582,6 +582,15 @@ const SCHEMA = [
     PRIMARY KEY (campaign, phone)
   )`,
   // Ajustes sueltos del panel (clave → valor). Hoy: el enlace de la hoja de ventas.
+  // Confirmación semanal del inventario: enlace propio de cada revendedor, cuándo dijo que sus pares siguen disponibles y qué semanas se le preguntó.
+  `CREATE TABLE IF NOT EXISTS stock_checks (
+    user_id INTEGER PRIMARY KEY,
+    token TEXT NOT NULL UNIQUE,
+    confirmed_at INTEGER NOT NULL DEFAULT 0,
+    confirmed_by TEXT NOT NULL DEFAULT '',
+    asked_week TEXT NOT NULL DEFAULT '',
+    reminded_week TEXT NOT NULL DEFAULT ''
+  )`,
   `CREATE TABLE IF NOT EXISTS app_settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL,
@@ -738,6 +747,8 @@ const ADDED_COLUMNS: Record<string, [string, string][]> = {
     ["link_confirmed", "INTEGER NOT NULL DEFAULT 0"],
     ["review_note", "TEXT NOT NULL DEFAULT ''"],
     ["reviewed_at", "INTEGER"],
+    // Cuándo el revendedor dijo, al confirmar su inventario, que ya no tiene este par (queda reservado: sale de la web sin borrarse).
+    ["gone_at", "INTEGER"],
   ],
   // Black Friday: el precio que pone el revendedor queda "pendiente" hasta que el dueño lo aprueba (solo los aprobados salen en la página).
   bf_prices: [

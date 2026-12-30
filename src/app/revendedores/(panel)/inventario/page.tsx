@@ -5,6 +5,8 @@ import { ensureSynced } from "@/lib/seller-sync";
 import { listItems } from "@/lib/reseller";
 import { getPayoutInfo } from "@/lib/seller-payout";
 import { getItemVerifications } from "@/lib/item-verification";
+import { serverNow } from "@/lib/auction";
+import { pendingConfirmation } from "@/lib/stock-check";
 import { todayBogota } from "@/lib/reseller-shared";
 import { getCatalogEntries } from "@/lib/reseller-catalog";
 import AddItemsPanel from "@/components/reseller/AddItemsPanel";
@@ -16,7 +18,7 @@ export const metadata: Metadata = { title: "Mi inventario" };
 export default async function InventarioPage() {
   const user = await requireUser();
   if (!user.isAdmin) await ensureSynced(user.id, user.username);
-  const [items, catalog, payout, verifs] = await Promise.all([listItems(user.id), getCatalogEntries(), getPayoutInfo(user.id), getItemVerifications(user.id)]);
+  const [toConfirm, items, catalog, payout, verifs] = await Promise.all([user.isAdmin ? null : pendingConfirmation(user.id, serverNow()), listItems(user.id), getCatalogEntries(), getPayoutInfo(user.id), getItemVerifications(user.id)]);
   const open = items.filter((i) => i.status !== "vendido");
   const today = todayBogota();
 
@@ -35,6 +37,12 @@ export default async function InventarioPage() {
           </Link>
         )}
       </header>
+      {toConfirm ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ink bg-paper-raised p-4">
+          <p className="min-w-0 flex-1 basis-56 text-sm"><strong>¿Tus pares siguen disponibles?</strong> Confírmalos esta semana para que se sigan vendiendo en la página.</p>
+          <Link href={toConfirm} className="inline-flex items-center justify-center rounded-full bg-ink px-5 py-3 text-xs font-semibold uppercase tracking-wide text-white">Confirmar</Link>
+        </div>
+      ) : null}
       <AddItemsPanel catalog={catalog} today={today} startOpen={open.length === 0} usedReview={!user.isAdmin} />
       <InventoryTable
         items={open}

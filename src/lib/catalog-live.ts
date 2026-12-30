@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import type { Client } from "@libsql/client";
 import { getDb, getReadDb } from "@/lib/db";
+import { EMPTY_CHECKS, unconfirmedPairs, type StockChecks } from "@/lib/stock-check";
 import type { Product } from "@/types/product";
 
 /**
@@ -23,6 +24,8 @@ export interface LiveOverlay {
   bf: Map<string, number>;
   /** Pares del archivo a los que su revendedor les cargó una unidad: SKU -> cuándo la cargó (su fecha en el calendario de llegadas). */
   arrivals: Map<string, number>;
+  /** Pares que su revendedor no ha confirmado: cuáles se consultan antes de vender y cuáles se esconden. */
+  checks: StockChecks;
 }
 
 export interface PriceOverride {
@@ -58,10 +61,10 @@ function parseSizes(v: unknown): string[] | null {
 /** Tallas en minúscula y con punto decimal, para compararlas sin importar cómo se escribieron. */
 export const normSizeKey = (v: string) => v.trim().toLowerCase().replace(",", ".");
 
-const EMPTY = (): LiveOverlay => ({ live: [], hidden: new Set<string>(), hiddenSizes: new Map(), overrides: new Map(), extras: [], featured: { pinned: [], out: new Set() }, bf: new Map(), arrivals: new Map() });
+const EMPTY = (): LiveOverlay => ({ live: [], hidden: new Set<string>(), hiddenSizes: new Map(), overrides: new Map(), extras: [], featured: { pinned: [], out: new Set() }, bf: new Map(), arrivals: new Map(), checks: EMPTY_CHECKS });
 
 async function query(db: Client): Promise<LiveOverlay> {
-  const [live, hidden, overrides, extras, featured, bf, arrivals] = await Promise.all([
+  const [live, hidden, overrides, extras, featured, bf, arrivals, checks] = await Promise.all([
     db.execute("SELECT payload FROM live_listings ORDER BY updated_at DESC, id"),
     db.execute("SELECT sku, sizes FROM catalog_hidden"),
     db.execute("SELECT sku, price, price_before, hidden, sizes FROM catalog_overrides"),
@@ -69,8 +72,10 @@ async function query(db: Client): Promise<LiveOverlay> {
     db.execute("SELECT slug, pinned FROM catalog_featured ORDER BY updated_at DESC"),
     db.execute("SELECT sku, price FROM bf_prices WHERE status = 'aprobado'"),
     db.execute("SELECT id, arrived_at FROM catalog_arrivals WHERE id NOT LIKE 'LIVE-%'"),
+    unconfirmedPairs(db, Date.now()),
   ]);
   return {
+    checks,
     live: live.rows.map((r) => JSON.parse(String(r.payload)) as Product),
     // Una fila sin tallas oculta el par completo; con tallas, solo esas.
     hidden: new Set(hidden.rows.filter((r) => !parseSizes(r.sizes)?.length).map((r) => String(r.sku))),

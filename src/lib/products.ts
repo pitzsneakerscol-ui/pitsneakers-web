@@ -9,6 +9,7 @@ import { groupPriceRange, groupProducts, groupPromo } from "@/lib/grouping";
 import { loadFreshOverlay, loadLiveOverlay, normSizeKey, type LiveOverlay, type PriceOverride } from "@/lib/catalog-live";
 import { bfPricesLive, campaignMarkup } from "@/lib/sale";
 import { applyCampaignMarkup } from "@/lib/campaign-pricing";
+import { applyStockChecks } from "@/lib/stock-check";
 import { modelStoryOf } from "@/lib/model-stories";
 
 /**
@@ -74,7 +75,7 @@ export function applyBfPrices(products: Product[], bf: Map<string, number>): Pro
 async function loadCatalog(overlay?: LiveOverlay): Promise<{ products: Product[]; bf: Map<string, number> }> {
   // Mientras la sección de Lujo esté velada, sus piezas (LUX-…) no salen en ningún lado de la tienda.
   const base = withArrivalDates(await loadProducts()).filter((p) => !(luxuryConfig.locked && p.id.startsWith("LUX-")));
-  const { live, hidden, hiddenSizes, overrides, extras, bf, arrivals } = overlay ?? (await loadLiveOverlay());
+  const { live, hidden, hiddenSizes, overrides, extras, bf, arrivals, checks } = overlay ?? (await loadLiveOverlay());
   // Del archivo salen los pares que su revendedor ya no tiene y, de los que siguen, las tallas que se le acabaron.
   const inStock = base.flatMap((raw) => {
     if (hidden.has(raw.id)) return [];
@@ -86,7 +87,7 @@ async function loadCatalog(overlay?: LiveOverlay): Promise<{ products: Product[]
     const sizes = p.sizes.filter((s) => !gone.has(normSizeKey(s)));
     return sizes.length > 0 ? [{ ...p, sizes }] : [];
   });
-  return { products: applyOverrides([...inStock, ...live, ...extras], overrides), bf };
+  return { products: applyStockChecks(applyOverrides([...inStock, ...live, ...extras], overrides), checks), bf };
 }
 
 const byNewest = (a: Product, b: Product) => new Date(b.dateAdded).getTime() - new Date(a.dateAdded).getTime();

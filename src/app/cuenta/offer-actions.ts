@@ -8,6 +8,7 @@ import { siteConfig } from "@/config/site";
 import { sendEmail } from "@/lib/email";
 import { getBuyer, updateProfile } from "@/lib/buyers";
 import { getAllProducts } from "@/lib/products";
+import { needsConsult, CONSULT_ERROR } from "@/lib/stock-check-shared";
 import { acceptCounter, attachOrder, createBuyerOffer, getBuyerOffer, withdrawOffer } from "@/lib/buyer-offers";
 import { counterAnsweredTeamEmail, offerToTeamEmail } from "@/lib/buyer-emails";
 import { notifySellerOfBuyerOffer } from "@/lib/offer-seller";
@@ -42,6 +43,7 @@ export async function makeOffer(_prev: OfferState, fd: FormData): Promise<OfferS
     if (!product) return { error: "No encontramos ese par. Recarga la página." };
     const sizeOk = product.sizes.length === 0 ? size === "Única" || size === "" : product.sizes.includes(size);
     if (!sizeOk) return { error: "Esa talla ya no está disponible. Elige otra." };
+    if (needsConsult(product, size)) return { error: CONSULT_ERROR };
 
     const { league, perks } = await getPerks(buyer);
     const res = await createBuyerOffer(buyer, product, size || "Única", amount, { minOfferPct: perks.minOfferPct, payHours: perks.payHours, priority: perks.priority, leagueLabel: league.label });
@@ -112,6 +114,7 @@ export async function payOffer(_prev: OfferState, fd: FormData): Promise<OfferSt
     const product = (await getAllProducts()).find((p) => p.id === offer.productId);
     const sizeOk = product && (product.sizes.length === 0 ? offer.size === "Única" || offer.size === "" : product.sizes.includes(offer.size));
     if (!product || !sizeOk) return { error: "Este par ya no está disponible. Escríbenos por WhatsApp y lo resolvemos." };
+    if (needsConsult(product, offer.size)) return { error: CONSULT_ERROR };
 
     const base = offer.agreedAmount;
     const { perks } = await getPerks(buyer);

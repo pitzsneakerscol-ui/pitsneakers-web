@@ -13,6 +13,7 @@ import CheckoutForm from "@/components/CheckoutForm";
 import OfferBox from "@/components/cuenta/OfferBox";
 import { shareLink } from "@/lib/native";
 import SizeHelp from "@/components/SizeHelp";
+import { needsConsult } from "@/lib/stock-check-shared";
 import { euOf } from "@/lib/sizes";
 import { btnAccent } from "@/components/reseller/ui";
 import { productParams, trackMeta } from "@/lib/meta-client";
@@ -24,6 +25,8 @@ interface Option {
   price: number;
   /** Esta talla está en rebaja (precio "antes" mayor al actual). */
   sale: boolean;
+  /** Su vendedor no la ha confirmado: se consulta por WhatsApp en vez de comprarse en línea. */
+  consult: boolean;
   variant: Product;
 }
 
@@ -69,6 +72,7 @@ function buildOptions(group: ProductGroup): Option[] {
         condition: variant.condition,
         price: variant.price,
         sale: onSale(variant),
+        consult: needsConsult(variant, ""),
         variant,
       });
       return;
@@ -80,17 +84,18 @@ function buildOptions(group: ProductGroup): Option[] {
         condition: variant.condition,
         price: variant.price,
         sale: onSale(variant),
+        consult: needsConsult(variant, size),
         variant,
       });
     });
   });
 
-  // Si una misma talla (y estado) la venden varios, se muestra solo la opción más barata.
+  // Si una misma talla (y estado) la venden varios, se muestra solo la opción más barata (primero las que se pueden comprar ya).
   const cheapest = new Map<string, Option>();
   for (const o of options) {
     const k = `${o.size}|${o.condition}`;
     const prev = cheapest.get(k);
-    if (!prev || o.price < prev.price) cheapest.set(k, o);
+    if (!prev || (o.consult === prev.consult ? o.price < prev.price : prev.consult)) cheapest.set(k, o);
   }
   return [...cheapest.values()].sort((a, b) => a.price - b.price || parseFloat(a.size) - parseFloat(b.size) || 0);
 }
@@ -128,7 +133,6 @@ export default function ProductPurchasePanel({
       live = false;
     };
   }, []);
-  const payEnabled = pay.enabled;
   const payTest = pay.test;
   const allOptions = useMemo(() => buildOptions(group), [group]);
   // Nuevos y usados van en secciones separadas: un par usado es único y trae sus propias fotos, y no debe confundirse con el nuevo.
@@ -142,6 +146,9 @@ export default function ProductPurchasePanel({
     options.length === 1 ? options[0].key : undefined
   );
   const selected = options.find((o) => o.key === selectedKey);
+  // Par sin confirmar por su vendedor: no se compra ni se oferta en línea, se pregunta por WhatsApp.
+  const consult = Boolean((selected ?? (multiVariant ? undefined : options[0]))?.consult);
+  const payEnabled = pay.enabled && !consult;
   // Con el formulario de pago abierto, la barra fija se esconde: no tapa los campos y el único botón es el de pagar.
   const [paying, setPaying] = useState(false);
   useEffect(() => {
@@ -396,7 +403,7 @@ export default function ProductPurchasePanel({
           <>
             {/* Lado a lado; el que se abre (formulario o aviso) pasa al frente y ocupa todo el ancho. */}
             <div className="mt-4 flex flex-wrap gap-3">
-              <div className="min-w-[140px] flex-1 empty:hidden has-[form]:order-first has-[form]:basis-full has-[[role=status]]:order-first has-[[role=status]]:basis-full">
+              {!consult && <div className="min-w-[140px] flex-1 empty:hidden has-[form]:order-first has-[form]:basis-full has-[[role=status]]:order-first has-[[role=status]]:basis-full">
                 <OfferBox
                   key={`of-${selected?.key ?? "unico"}`}
                   productId={(selected ? selected.variant : options[0].variant).id}
@@ -405,7 +412,7 @@ export default function ProductPurchasePanel({
                   price={selected ? selected.price : options[0].price}
                   slug={group.groupSlug}
                 />
-              </div>
+              </div>}
               {payEnabled && (
                 <div id="comprar-ahora" className="min-w-[140px] flex-1 scroll-mt-24 has-[form]:order-first has-[form]:basis-full">
                   <CheckoutForm
@@ -427,12 +434,13 @@ export default function ProductPurchasePanel({
                   <WhatsAppButtonLarge
                     product={selected ? selected.variant : options[0].variant}
                     size={selected ? selected.size : undefined}
+                    consult={consult}
                   />
                 </div>
                 <p className="mt-3 text-xs text-muted">
-                  Te lleva directo a WhatsApp con el producto
-                  {selected ? ` y la talla ${selected.size}` : ""} ya escrito en el
-                  mensaje.
+                  {consult
+                    ? "Antes de cobrarte confirmamos que este par siga disponible. Escríbenos y te respondemos por WhatsApp."
+                    : `Te lleva directo a WhatsApp con el producto${selected ? ` y la talla ${selected.size}` : ""} ya escrito en el mensaje.`}
                 </p>
               </>
             )}
@@ -505,6 +513,7 @@ export default function ProductPurchasePanel({
                 product={selected ? selected.variant : options[0].variant}
                 size={selected ? selected.size : undefined}
                 className="!px-4 !py-3 !text-sm"
+                consult={consult}
               />
             ) : (
               <button type="button" onClick={askSize} className="flex-1 rounded-full border border-dashed border-ink/40 px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-ink transition active:scale-[0.98]">

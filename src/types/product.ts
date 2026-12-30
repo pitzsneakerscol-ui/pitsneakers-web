@@ -15,6 +15,8 @@ export interface Product {
   /** Pesos que la campaña sumó a este precio (Black Friday: cubre el envío gratis). Ya está incluido en `price`. */
   markup?: number;
   sizes: string[];
+  /** Tallas que su vendedor no ha confirmado esta semana ("" si el par no lleva talla): no se compran en línea, se consultan por WhatsApp. */
+  consult?: string[];
   condition: ProductCondition;
   description: string;
   images: string[];

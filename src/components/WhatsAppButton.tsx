@@ -42,12 +42,15 @@ export function WhatsAppButtonLarge({
   product,
   size,
   className = "",
+  consult = false,
 }: {
   product: Product;
   size?: string;
   className?: string;
+  /** El vendedor no ha confirmado el par: el botón pregunta si sigue disponible. */
+  consult?: boolean;
 }) {
-  const href = buildProductWhatsAppLink(product, size);
+  const href = buildProductWhatsAppLink(product, size, consult);
   return (
     <a
       href={href}
@@ -57,7 +60,7 @@ export function WhatsAppButtonLarge({
       className={`btn-pop wa-pulse relative inline-flex items-center justify-center gap-2 w-full sm:w-auto rounded-full bg-whatsapp px-8 py-4 text-base font-semibold text-white hover:bg-whatsapp-dark ${className}`}
     >
       <WhatsAppIcon className="h-5 w-5" />
-      Consultar por WhatsApp
+      {consult ? "Consultar disponibilidad" : "Consultar por WhatsApp"}
     </a>
   );
 }

@@ -53,6 +53,7 @@ export const ADMIN_GROUPS: AdminGroup[] = [
     label: "Vendedores",
     pages: [
       { href: "/admin/revendedores", label: "Vendedores", hint: "Las cuentas de los revendedores", words: "revendedor cuenta contrasena clave" },
+      { href: "/admin/disponibilidad", label: "Confirmar inventario", hint: "Qué vendedores confirmaron esta semana que sus pares siguen disponibles", words: "disponibilidad stock semanal lunes consultar agotado" },
       { href: "/admin/consultas", label: "Consultas", hint: "Preguntas de precio de los vendedores", words: "mercado preguntas responder", badge: "questions" },
       { href: "/admin/ventas", label: "Ventas de la red", hint: "Lo que han vendido los vendedores", words: "ganancia comision" },
       { href: "/admin/pagos", label: "Cobros", hint: "Pagos pendientes y vencidos", words: "pagos deuda vencido" },
