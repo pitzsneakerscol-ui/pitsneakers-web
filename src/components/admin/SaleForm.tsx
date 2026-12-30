@@ -338,7 +338,7 @@ export default function SaleForm({ products, sellers, previous = [], startRef = 
         <h2 className="text-sm font-semibold uppercase tracking-wider">2 · El cliente y el paso del pedido</h2>
         {previous.length > 0 ? (
           <div className="rounded-lg border border-line bg-paper p-3">
-            <label className={labelCls} htmlFor="copy-from">¿Ya le habías enviado? Copia sus datos de otro pedido (opcional)</label>
+            <label className={labelCls} htmlFor="copy-from">¿Ya te había comprado? Copia sus datos (opcional)</label>
             <select id="copy-from" value={copiedRef} onChange={(e) => copyFrom(e.target.value)} className={`${selectAutoCls} w-full`}>
               <option value="">— Escribirlos a mano —</option>
               {previous.map((p) => (
@@ -347,8 +347,8 @@ export default function SaleForm({ products, sellers, previous = [], startRef = 
             </select>
             <p className="mt-1 text-[11px] text-muted">
               {copiedRef
-                ? `Copié el nombre, el correo, el celular y la dirección de ${copiedRef}. Revísalos abajo y cambia lo que haga falta: el pedido nuevo es aparte y el otro no se toca.`
-                : "Llena solo el nombre, el correo, el celular y la dirección de entrega con los de ese pedido. El par, el precio y el paso los pones tú."}
+                ? `Copié los datos del cliente de ${copiedRef}. Revísalos abajo y cambia lo que haga falta: el pedido nuevo es aparte y el otro no se toca.`
+                : "Llena solo los datos del cliente y, si la tenemos, su dirección. El par, el precio y el paso los pones tú."}
             </p>
           </div>
         ) : null}

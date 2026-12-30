@@ -69,10 +69,12 @@ export function sameBuyer(a: { buyerName: string; buyerPhone: string }, b: { buy
  * Pedidos de los que se pueden copiar los datos de envío: con dirección completa y entrega a domicilio. Si el mismo cliente
  * tiene varios pedidos a la misma dirección, queda solo el más reciente (la lista llega del más nuevo al más viejo).
  */
-export function copySources<T extends { delivery: string; buyerName: string; buyerPhone: string; buyerCity: string; shipDepartment: string; shipAddress: string }>(orders: T[]): T[] {
+export function copySources<T extends { delivery: string; buyerName: string; buyerPhone: string; buyerCity: string; shipDepartment: string; shipAddress: string }>(orders: T[], anyDelivery = false): T[] {
   const seen = new Set<string>();
   return orders.filter((o) => {
-    if (o.delivery === "recogida" || !o.shipAddress || !o.shipDepartment || !o.buyerCity) return false;
+    const complete = o.delivery !== "recogida" && Boolean(o.shipAddress && o.shipDepartment && o.buyerCity);
+    // Para un pedido nuevo (`anyDelivery`) sirve cualquier cliente, también el que recoge o no dejó dirección.
+    if (anyDelivery ? !o.buyerName.trim() : !complete) return false;
     const key = [copyNorm(o.buyerName), o.buyerPhone.replace(/\D/g, "").slice(-10), copyNorm(o.shipAddress), copyNorm(o.buyerCity)].join("|");
     if (seen.has(key)) return false;
     seen.add(key);

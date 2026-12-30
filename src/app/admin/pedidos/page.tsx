@@ -313,6 +313,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                   {o.fee > 0 ? <span className="text-muted"> · incluye {formatPrice(o.fee)} de costo de pago</span> : null}
                   {o.discount > 0 ? <span className="text-muted"> · crédito {formatPrice(o.discount)} ({o.creditCode})</span> : null}
                 </p>
+                <Link href={`/admin/pedidos/nuevo?de=${o.reference}`} className={`${btnGhost} mt-2 inline-block`}>+ Otro pedido para este cliente</Link>
                 {isPaid && (!o.buyerEmail || manualChannel(o.paymentMethod)) ? <div className="mt-2"><OrderEmailForm orderId={o.id} email={o.buyerEmail} /></div> : null}
                 {o.source ? (
                   <p className="mt-1.5 text-xs">
@@ -335,7 +336,6 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                     {shippingLine({ department: o.shipDepartment, city: o.buyerCity, address: o.shipAddress, complement: o.shipComplement })}
                     {o.shipDocument ? <span className="text-muted"> · CC {o.shipDocument}</span> : null}
                     {o.shipNotes ? <span className="block text-xs text-muted">Indicaciones: {o.shipNotes}</span> : null}
-                    <Link href={`/admin/pedidos/nuevo?de=${o.reference}`} className="mt-1 block text-xs font-semibold underline">Crear otro pedido con estos datos de envío</Link>
                   </p>
                 ) : null}
 

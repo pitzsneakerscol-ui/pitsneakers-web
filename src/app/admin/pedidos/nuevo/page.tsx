@@ -13,7 +13,7 @@ export default async function NuevaVentaPage({ searchParams }: { searchParams: P
   // Pedidos de los que se puede copiar el cliente y el envío. El que viene en el enlace (?de=) va de primero y queda elegido.
   const orders = await listOrders();
   const from = de ? orders.find((o) => o.reference === de) : undefined;
-  const previous: SaleCopy[] = copySources(from ? [from, ...orders.filter((o) => o !== from)] : orders).slice(0, 120).map((o) => ({
+  const previous: SaleCopy[] = copySources(from ? [from, ...orders.filter((o) => o !== from)] : orders, true).slice(0, 200).map((o) => ({
     ref: o.reference,
     name: o.buyerName,
     email: o.buyerEmail,
@@ -23,7 +23,8 @@ export default async function NuevaVentaPage({ searchParams }: { searchParams: P
     address: o.shipAddress,
     complement: o.shipComplement,
     document: o.shipDocument,
-    notes: o.shipNotes,
+    // En un pedido para recoger, las indicaciones son el nombre de quien recoge: no sirven para un envío.
+    notes: o.delivery === "recogida" ? "" : o.shipNotes,
     postal: o.shipPostal,
   }));
   const startRef = from && previous[0]?.ref === from.reference ? from.reference : "";
