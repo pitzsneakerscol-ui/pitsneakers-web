@@ -220,6 +220,38 @@ export async function listRecipients(page: number): Promise<{ recipients: Recipi
   return { recipients, senders, shipments: rows.length, next: num(meta.next_page), total: num(meta.total_count) };
 }
 
+export interface ShipmentRow extends Recipient {
+  shipmentId: string;
+  tracking: string;
+  trackingStatus: string;
+  /** fecha en que se hizo la guía (ms), 0 si Skydropx no la dice */
+  createdAt: number;
+  canceled: boolean;
+}
+
+/** Una página del historial de envíos con su guía y su recorrido, para enlazar los que se compraron directamente en Skydropx. */
+export async function listShipments(page: number): Promise<{ rows: ShipmentRow[]; next: number }> {
+  const { data } = await api("GET", `/api/v1/shipments?page=${page}`, undefined, "leyendo envíos");
+  const included = new Map((Array.isArray(data.included) ? data.included : []).map((x) => [str(obj(x).id), obj(obj(x).attributes)] as const));
+  const rows = (Array.isArray(data.data) ? data.data : []).map(obj).map((r): ShipmentRow => {
+    const attrs = obj(r.attributes);
+    const rel = obj(r.relationships);
+    const to = included.get(str(obj(obj(rel.address_to).data).id)) ?? {};
+    const linked = Object.values(rel).flatMap((v) => { const d = obj(v).data; return Array.isArray(d) ? d : [d]; }).map((d) => included.get(str(obj(d).id)) ?? {});
+    const pk = linked.find((x) => "tracking_number" in x || "tracking_status" in x) ?? {};
+    const trackingStatus = str(pk.tracking_status).toLowerCase();
+    return {
+      shipmentId: str(r.id) || str(attrs.id),
+      tracking: str(attrs.master_tracking_number) || str(pk.tracking_number),
+      trackingStatus,
+      createdAt: Date.parse(str(attrs.created_at)) || 0,
+      canceled: trackingStatus === "canceled" || /cancel|fail|error/i.test(str(attrs.workflow_status)),
+      email: str(to.email), name: str(to.name) || str(to.company), phone: str(to.phone), city: str(to.area_level2),
+    };
+  });
+  return { rows, next: num(obj(data.meta).next_page) };
+}
+
 /** Consulta el estado actual de un envío ya creado (para completar la guía si tardó). */
 export async function getGuide(shipmentId: string): Promise<Guide> {
   const { data } = await api("GET", `/api/v1/shipments/${encodeURIComponent(shipmentId)}`);

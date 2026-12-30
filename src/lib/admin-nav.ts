@@ -33,6 +33,7 @@ export const ADMIN_GROUPS: AdminGroup[] = [
       { href: "/admin/pedidos", label: "Pedidos", hint: "Ventas, guías, envíos y encargos", words: "venta guia skydropx despachar envio encargo wompi mensajero" },
       { href: "/admin/verificaciones", label: "Verificar pares", hint: "Subir las fotos y marcar el par como verificado", words: "verificacion fotos revisar autentico", badge: "verif" },
       { href: "/admin/pedidos/nuevo", label: "Crear pedido", hint: "Venta de WhatsApp o Instagram, o encargo con abono", words: "nuevo venta encargo abono registrar" },
+      { href: "/admin/pedidos/skydropx", label: "Guías de Skydropx", hint: "Unir a su pedido las guías hechas en Skydropx", words: "envio transportadora rastreo interrapidisimo estado" },
       { href: "/admin/pedidos/hoja", label: "Hoja de ventas", hint: "La conexión con el Excel de ventas", words: "excel google sheets fenix" },
     ],
   },
