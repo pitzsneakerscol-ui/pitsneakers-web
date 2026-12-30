@@ -66,16 +66,23 @@ const dayInfo = (ms: number): { date: string; weekday: number } => {
   return { date: `${parts.year}-${parts.month}-${parts.day}`, weekday: wd };
 };
 
-/** Próxima trivia semanal que todavía no ha terminado: la hora de la primera pregunta (la sala abre `warmup` minutos antes). */
+/** Si ese momento cae en el último domingo (o el día que diga la configuración) de su mes, en Colombia. */
+export const isTriviaDay = (ms: number): boolean => {
+  const { date, weekday } = dayInfo(ms);
+  return weekday === W.weekday && dayInfo(ms + 7 * 86_400_000).date.slice(0, 7) !== date.slice(0, 7);
+};
+
+/** Próxima trivia automática (la del último domingo del mes) que todavía no ha terminado: la hora de la primera pregunta (la sala abre `warmup` minutos antes). */
 export function nextWeeklyStart(now: number): number {
   const duration = (W.seconds + W.gap) * W.questions * 1000;
-  for (let k = 0; k <= 8; k++) {
-    const { date, weekday } = dayInfo(now + k * 86_400_000);
-    if (weekday !== W.weekday) continue;
+  // Entre dos últimos domingos hay como mucho 35 días.
+  for (let k = 0; k <= 36; k++) {
+    if (!isTriviaDay(now + k * 86_400_000)) continue;
+    const { date } = dayInfo(now + k * 86_400_000);
     const start = Date.parse(`${date}T${String(W.hour).padStart(2, "0")}:${String(W.minute).padStart(2, "0")}:00-05:00`) + W.warmup * 60_000;
     if (start + duration > now) return start;
   }
-  return now + 7 * 86_400_000;
+  return now + 28 * 86_400_000;
 }
 
 const hashKey = (s: string): string => {
@@ -117,6 +124,21 @@ export async function ensureWeeklyGame(): Promise<void> {
         await db.execute({ sql: "DELETE FROM trivia_games WHERE id = ?", args: [Number(o.id)] });
         console.log(`[trivia] se retiró la trivia automática del horario anterior (juego ${Number(o.id)})`);
       }
+    }
+    // Antes era cada domingo: la que quedó creada sola para un domingo que no es el último del mes también se retira
+    // (misma hora de siempre, sin empezar y sin respuestas; una a la que se le cambió la hora a mano no se toca).
+    const clock = (ms: number) => (((ms - start) % 86_400_000) + 86_400_000) % 86_400_000;
+    const extra = await db.execute({
+      sql: `SELECT id, starts_at FROM trivia_games WHERE auto = 1 AND title = ? AND finalized = 0 AND starts_at > ? AND starts_at != ?
+            AND id NOT IN (SELECT DISTINCT game_id FROM trivia_answers)`,
+      args: [W.title, now, start],
+    });
+    for (const g of extra.rows) {
+      const at = Number(g.starts_at);
+      if (clock(at) !== 0 || dayInfo(at).weekday !== W.weekday || isTriviaDay(at)) continue;
+      await db.execute({ sql: "DELETE FROM trivia_questions WHERE game_id = ?", args: [Number(g.id)] });
+      await db.execute({ sql: "DELETE FROM trivia_games WHERE id = ?", args: [Number(g.id)] });
+      console.log(`[trivia] se retiró la trivia de un domingo que no es el último del mes (juego ${Number(g.id)})`);
     }
     const ins = await db.execute({
       sql: "INSERT OR IGNORE INTO trivia_games (title, starts_at, seconds, gap, prize, perfect_prize, perfect_cap, max_winners, min_correct, published, auto, created_at) VALUES (?,?,?,?,?,?,?,?,?,1,1,?)",

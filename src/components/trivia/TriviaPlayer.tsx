@@ -126,7 +126,8 @@ export default function TriviaPlayer({ initial }: { initial: TriviaState }) {
   useEffect(() => {
     if (timer.current) clearTimeout(timer.current);
     if (st.until === null) return;
-    const wait = Math.max(300, st.until - (Date.now() + offset.current)) + 200 + Math.random() * 700;
+    // Con más de 24 días de espera el navegador dispararía el reloj de una vez, sin parar: como mucho se vuelve a consultar cada hora.
+    const wait = Math.min(3_600_000, Math.max(300, st.until - (Date.now() + offset.current))) + 200 + Math.random() * 700;
     timer.current = setTimeout(load, wait);
     return () => {
       if (timer.current) clearTimeout(timer.current);

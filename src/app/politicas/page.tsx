@@ -195,7 +195,7 @@ const sections: Section[] = [
         </UL>
         <P><B>Trivia en vivo</B></P>
         <UL>
-          <li>Se juega los {["domingos", "lunes", "martes", "miércoles", "jueves", "viernes", "sábados"][weeklyTrivia.weekday]} a las {weeklyTrivia.hour}:{String(weeklyTrivia.minute).padStart(2, "0")} a. m. (hora de Colombia): a esa hora abre la sala y la primera pregunta sale {weeklyTrivia.warmup} minutos después. Son {weeklyTrivia.questions} preguntas de {weeklyTrivia.seconds} segundos.</li>
+          <li>Se juega una vez al mes, el último {["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"][weeklyTrivia.weekday]}, a las {weeklyTrivia.hour}:{String(weeklyTrivia.minute).padStart(2, "0")} a. m. (hora de Colombia): a esa hora abre la sala y la primera pregunta sale {weeklyTrivia.warmup} minutos después. Son {weeklyTrivia.questions} preguntas de {weeklyTrivia.seconds} segundos.</li>
           <li>{weeklyTrivia.maxWinners === 1 ? <>Hay <B>un solo ganador</B> por trivia: el mejor puntaje, siempre que acierte al menos {weeklyTrivia.minCorrect} preguntas</> : <>Gana quien acierte al menos {weeklyTrivia.minCorrect} preguntas y esté entre los {weeklyTrivia.maxWinners} mejores</>}; en caso de empate gana quien respondió más rápido en total.</li>
           <li>Antes de jugar cada persona escribe su nombre: en la lista de ganadores sale tapado (por ejemplo, Sa***).</li>
           <li>Para ver la lista de ganadores y recibir el premio, cada jugador deja su correo al terminar. Al dejarlo acepta recibir correos con novedades y promociones de Pitsneakers; cada correo trae un enlace para darse de baja.</li>
