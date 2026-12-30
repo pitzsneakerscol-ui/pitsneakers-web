@@ -7,7 +7,7 @@ import { MAX_BULK_GUIDES } from "@/lib/order-guide-shared";
 import { btnGhost, btnPrimary } from "@/components/reseller/ui";
 
 type Action = (fd: FormData) => Promise<void>;
-type Mode = "" | "eliminar" | "guias";
+type Mode = "" | "eliminar" | "guias" | "entregados";
 
 const dangerCls = "rounded-full bg-accent px-4 py-2 text-xs font-semibold uppercase tracking-wider text-white disabled:opacity-50";
 
@@ -30,6 +30,8 @@ function Back({ onClick }: { onClick: () => void }) {
 export default function OrderBulkBar({
   deleteAction,
   guidesAction,
+  deliverAction,
+  deliverQuietAction,
   formId,
   total,
   carrier,
@@ -38,6 +40,9 @@ export default function OrderBulkBar({
   deleteAction: Action;
   /** null si Skydropx no está conectado: no se ofrecen las guías. */
   guidesAction: Action | null;
+  /** Marcar entregados los que van en camino: con correo al cliente o sin avisar. */
+  deliverAction: Action;
+  deliverQuietAction: Action;
   formId: string;
   total: number;
   carrier: string;
@@ -74,11 +79,11 @@ export default function OrderBulkBar({
     () => {
       const on = boxes().filter((b) => b.checked);
       const count = (key: string) => on.filter((b) => b.dataset[key] === "1").length;
-      return `${on.length}:${count("paid")}:${count("guide")}:${count("ready")}`;
+      return `${on.length}:${count("paid")}:${count("guide")}:${count("ready")}:${count("way")}`;
     },
-    () => "0:0:0:0"
+    () => "0:0:0:0:0"
   );
-  const [n, paid, guides, ready] = picked.split(":").map(Number);
+  const [n, paid, guides, ready, way] = picked.split(":").map(Number);
 
   // Las guías de los marcados, en el orden de la lista, en un solo PDF. Es una descarga: la página no cambia.
   const downloadGuides = () => {
@@ -101,9 +106,9 @@ export default function OrderBulkBar({
     <>
       <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
         <button type="button" onClick={() => setAll(n < total)} className={`${btnGhost} !px-3 !py-1.5`}>
-          {n < total ? `Seleccionar los ${total} de esta lista` : "Quitar la selección"}
+          {n < total ? (total === 1 ? "Seleccionar este pedido" : `Seleccionar los ${total} de esta lista`) : "Quitar la selección"}
         </button>
-        <span>Marca varios para generar o descargar sus guías juntas.</span>
+        <span>Marca varios para hacerles lo mismo a todos juntos.</span>
       </div>
 
       <form
@@ -139,6 +144,18 @@ export default function OrderBulkBar({
               <Back onClick={() => setMode("")} />
             </div>
           </div>
+        ) : mode === "entregados" ? (
+          <div className="space-y-3 text-sm">
+            <p>
+              Vas a marcar <strong>{way} {way === 1 ? "pedido como entregado" : "pedidos como entregados"}</strong>. El correo le dice al cliente que quedó entregado y le pide la reseña.
+              {n > way ? ` ${n - way === 1 ? "El otro marcado no cambia: no va" : `Los otros ${n - way} marcados no cambian: no van`} en camino.` : ""}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Submit formAction={deliverAction} label="Sí, y avisar por correo" working="Guardando…" className={`${btnPrimary} !px-4 !py-2`} />
+              <Submit formAction={deliverQuietAction} label="Sí, sin avisar" working="Guardando…" className={`${btnGhost} !px-4 !py-2`} />
+              <Back onClick={() => setMode("")} />
+            </div>
+          </div>
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
             <p>
@@ -151,12 +168,17 @@ export default function OrderBulkBar({
             </p>
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={() => setAll(false)} className={`${btnGhost} !px-3 !py-1.5`}>Quitar la selección</button>
-              {guidesAction ? (
+              {way > 0 ? (
+                <button type="button" onClick={() => setMode("entregados")} className={`${btnPrimary} !px-4 !py-2`}>
+                  {way === 1 ? "Marcar entregado" : `Marcar ${way} entregados`}
+                </button>
+              ) : null}
+              {guidesAction && (ready > 0 || way === 0) ? (
                 <button type="button" onClick={() => setMode("guias")} disabled={ready === 0} className={`${btnPrimary} !px-4 !py-2`}>
                   {ready <= 1 ? "Generar guía" : `Generar ${ready} guías`}
                 </button>
               ) : null}
-              <button type="button" onClick={downloadGuides} disabled={guides === 0} className={`${btnPrimary} !px-4 !py-2`}>
+              <button type="button" onClick={downloadGuides} disabled={guides === 0} className={`${way > 0 ? btnGhost : btnPrimary} !px-4 !py-2`}>
                 {guides <= 1 ? "Descargar guía (PDF)" : `Descargar ${guides} guías (PDF)`}
               </button>
               <button type="button" onClick={() => setMode("eliminar")} className={dangerCls}>Eliminar seleccionados</button>

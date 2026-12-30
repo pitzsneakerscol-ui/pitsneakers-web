@@ -17,7 +17,8 @@ import { siteConfig } from "@/config/site";
 import { btnGhost, btnPrimary, cardCls, inputCls, selectAutoCls } from "@/components/reseller/ui";
 import { CARRIERS, COURIER_NEAR, DIRECT_CARRIER, FULFILLMENT_CLS, FULFILLMENT_LABEL, FULFILLMENT_STEPS, LATE_HOURS, isMessenger, isToShip } from "@/lib/fulfillment-shared";
 import { CARRIER_LABEL, getCredits, isSkydropxConfigured } from "@/lib/skydropx";
-import { cancelOrderGuide, copyShipping, deleteArchivedOrders, deleteOrder, deleteSelectedOrders, generateGuide, generateSelectedGuides, notifyArriving, readyForPickup, refreshGuide, removePhoto, resendOrderMail, saveFulfillment, savePayoutStatus, saveShipping, confirmSellerOrder, verifyOrder } from "./actions";
+import { cancelOrderGuide, copyShipping, deleteArchivedOrders, deleteOrder, deleteSelectedOrders, deliverAndNotify, deliverQuietly, generateGuide, generateSelectedGuides, notifyArriving, readyForPickup, refreshGuide, removePhoto, resendOrderMail, saveFulfillment, savePayoutStatus, saveShipping, confirmSellerOrder, verifyOrder } from "./actions";
+import DeliveredButton from "@/components/admin/DeliveredButton";
 import ShippingFields from "@/components/ShippingFields";
 import OrderEmailForm from "@/components/admin/OrderEmailForm";
 import OrderBulkBar from "@/components/admin/OrderBulkBar";
@@ -60,7 +61,7 @@ const isArchived = (o: { status: OrderStatus; fulfillment: string; sellerId: num
 /** Texto para comparar sin tildes ni mayúsculas. */
 const fold = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
-type SP = { f?: string; e?: string; ok?: string; m?: string; g?: string; s?: string; ag?: string; ae?: string; del?: string; ref?: string; nb?: string; gg?: string; gi?: string; ge?: string; gr?: string; cp?: string; q?: string; p?: string };
+type SP = { f?: string; e?: string; ok?: string; m?: string; g?: string; s?: string; ag?: string; ae?: string; del?: string; ref?: string; nb?: string; gg?: string; gi?: string; ge?: string; gr?: string; cp?: string; q?: string; p?: string; de?: string; dm?: string; dx?: string };
 
 // Comprar varias guías de una vez tarda más que una acción normal.
 export const maxDuration = 300;
@@ -72,7 +73,7 @@ async function skySaldo(): Promise<{ balance: number; currency: string } | null>
 }
 
 export default async function PedidosPage({ searchParams }: { searchParams: Promise<SP> }) {
-  const { f, e, ok, m, g, s, ag, ae, del, ref, nb, gg, gi, ge, gr, cp, q, p } = await searchParams;
+  const { f, e, ok, m, g, s, ag, ae, del, ref, nb, gg, gi, ge, gr, cp, q, p, de, dm, dx } = await searchParams;
   const sky = isSkydropxConfigured();
   // Pone al día el rastreo de los pedidos en camino sin hacer esperar la página (se ve al recargar).
   if (sky) after(() => syncTracking({ staleMs: 10 * 60_000, limit: 10 }).catch(() => undefined));
@@ -169,6 +170,11 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
           {ref ? <>Pedido <span className="font-mono">{ref}</span> eliminado para siempre.</> : `${del} pedido${del === "1" ? "" : "s"} eliminado${del === "1" ? "" : "s"} para siempre.`}
         </p>
       ) : null}
+      {de && de !== "0" ? (
+        <p role="status" className="rounded-xl bg-emerald-100 px-4 py-3 text-sm font-semibold text-emerald-800">
+          {de === "1" ? "Pedido marcado como entregado." : `${de} pedidos marcados como entregados.`} {dm ? (dm === "1" ? "Le avisamos a 1 cliente por correo." : `Les avisamos a ${dm} clientes por correo.`) : dx ? "" : "No se le avisó nada al cliente."}{dx ? ` No salió el correo de ${dx} (sin correo registrado o falló el envío).` : ""} Quedan en “Archivados”, o en “Pagar a vendedores” si aún le debes al vendedor.
+        </p>
+      ) : null}
       {gg ? (
         <p role="status" className={`rounded-xl px-4 py-3 text-sm font-semibold ${gg === "0" ? "bg-amber-100 text-amber-900" : "bg-emerald-100 text-emerald-800"}`}>
           {gg === "0" ? "No se generó ninguna guía." : gg === "1" ? "Se generó 1 guía." : `Se generaron ${gg} guías.`}
@@ -234,7 +240,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
       ) : (
         <>
         {/* La clave cambia cuando cambia la lista: así la cuenta de marcados arranca limpia después de eliminar. */}
-        <OrderBulkBar key={`${rows.length}:${rows[0]?.id ?? 0}:${rows[rows.length - 1]?.id ?? 0}`} deleteAction={deleteSelectedOrders} guidesAction={sky ? generateSelectedGuides : null} formId="borrar-seleccion" total={rows.length} carrier={CARRIER_LABEL} credits={credits?.balance ?? null} />
+        <OrderBulkBar key={`${rows.length}:${rows[0]?.id ?? 0}:${rows[rows.length - 1]?.id ?? 0}`} deleteAction={deleteSelectedOrders} guidesAction={sky ? generateSelectedGuides : null} deliverAction={deliverAndNotify} deliverQuietAction={deliverQuietly} formId="borrar-seleccion" total={rows.length} carrier={CARRIER_LABEL} credits={credits?.balance ?? null} />
         <ul className="space-y-2">
           {rows.map((o) => {
             const step = nextStep(o);
@@ -242,12 +248,12 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
             const isPaid = o.status === "pagado";
             const resendKind = currentMailKind(o);
             const late48 = isPaid && isLateOrder(o);
-            const pickBox = <input type="checkbox" name="ids" value={o.id} form="borrar-seleccion" data-paid={isPaid ? "1" : "0"} data-guide={o.skyShipmentId && o.skyShipmentId !== "pending" && o.labelUrl ? "1" : "0"} data-ready={sky && !guideBlock(o) ? "1" : "0"} aria-label={`Seleccionar el pedido ${o.reference}`} title="Seleccionar (generar o descargar guías, o eliminar)" className="mt-1 h-4 w-4 shrink-0 accent-accent" />;
+            const pickBox = <input type="checkbox" name="ids" value={o.id} form="borrar-seleccion" data-paid={isPaid ? "1" : "0"} data-guide={o.skyShipmentId && o.skyShipmentId !== "pending" && o.labelUrl ? "1" : "0"} data-ready={sky && !guideBlock(o) ? "1" : "0"} data-way={isPaid && o.fulfillment === "despachado" ? "1" : "0"} aria-label={`Seleccionar el pedido ${o.reference}`} title="Seleccionar (generar o descargar guías, o eliminar)" className="mt-1 h-4 w-4 shrink-0 accent-accent" />;
             if (o !== opened) {
               return (
-                <li key={o.id} id={o.reference} className={`${cardCls} flex min-w-0 scroll-mt-36 items-center gap-3 pl-3.5 transition hover:border-muted sm:pl-4`}>
+                <li key={o.id} id={o.reference} className={`${cardCls} flex min-w-0 scroll-mt-36 flex-wrap items-center gap-x-3 pl-3.5 transition hover:border-muted sm:pl-4`}>
                   {pickBox}
-                  <Link href={`${viewHref}&p=${o.reference}#${o.reference}`} className="flex min-w-0 flex-1 items-center gap-3 py-3 pr-4 sm:gap-4">
+                  <Link href={`${viewHref}&p=${o.reference}#${o.reference}`} className={`flex min-w-0 flex-1 items-center gap-3 py-3 pr-4 sm:gap-4 ${isPaid && o.fulfillment === "despachado" ? "max-sm:min-w-[80%]" : ""}`}>
                     {o.image ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={o.image} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded-lg bg-paper object-contain p-1" />
@@ -260,14 +266,16 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                       <span className={`w-fit shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${step.mine ? "bg-amber-100 text-amber-900" : "bg-line text-muted"}`}>{step.text}</span>
                     </span>
                   </Link>
+                  {isPaid && o.fulfillment === "despachado" ? <DeliveredButton row id={o.id} pickup={o.delivery === "recogida"} buyer={o.buyerName.split(" ")[0]} hasEmail={Boolean(o.buyerEmail)} notifyAction={deliverAndNotify} quietAction={deliverQuietly} /> : null}
                 </li>
               );
             }
             return (
               <li key={o.id} id={o.reference} className={`${cardCls} min-w-0 scroll-mt-36 p-4 ring-1 ring-ink/40 sm:p-5`}>
-                <div className="mb-4 flex items-center justify-between gap-3 rounded-lg bg-paper px-3.5 py-2.5">
-                  <p className="text-sm"><span className="text-muted">Lo que sigue: </span><strong>{step.text}</strong></p>
+                <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg bg-paper px-3.5 py-2.5">
+                  <p className="mr-auto text-sm"><span className="text-muted">Lo que sigue: </span><strong>{step.text}</strong></p>
                   <Link href={`${viewHref}#${o.reference}`} className="shrink-0 text-sm font-semibold text-muted underline hover:text-ink">Cerrar</Link>
+                  {isPaid && o.fulfillment === "despachado" ? <DeliveredButton id={o.id} pickup={o.delivery === "recogida"} buyer={o.buyerName.split(" ")[0]} hasEmail={Boolean(o.buyerEmail)} notifyAction={deliverAndNotify} quietAction={deliverQuietly} /> : null}
                 </div>
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="flex min-w-0 items-start gap-3">

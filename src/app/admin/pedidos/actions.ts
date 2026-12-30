@@ -482,6 +482,52 @@ export async function saveFulfillment(fd: FormData): Promise<void> {
   redirect(`/admin/pedidos?ok=${encodeURIComponent(res.order.reference)}${res.order.fulfillment === "entregado" ? "&g=5" : ""}${emailed ? `&m=${emailed}` : ""}`);
 }
 
+/** Marca como entregados los pedidos en camino que lleguen en `ids` (uno desde su fila, o varios marcados en la lista). */
+async function deliver(fd: FormData, notify: boolean): Promise<void> {
+  await requireAdmin();
+  const ids = [...new Set(fd.getAll("ids").map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 300);
+  const found = (await Promise.all(ids.map((id) => getOrderById(id)))).filter((o): o is CatalogOrder => Boolean(o));
+  const onTheWay = found.filter((o) => o.status === "pagado" && o.fulfillment === "despachado");
+  if (onTheWay.length === 0) back("Ninguno de esos pedidos está en camino: quizá ya los marcaste como entregados.");
+
+  const done: CatalogOrder[] = [];
+  const fails: string[] = [];
+  const unsent: string[] = [];
+  let sent = 0;
+  for (const before of onTheWay) {
+    const res = await updateFulfillment(before.id, { step: "entregado", carrier: before.carrier, tracking: before.tracking, note: before.shipNote });
+    if (!res.ok) {
+      fails.push(`${before.reference}: ${res.error}`);
+      continue;
+    }
+    const o = res.order;
+    done.push(o);
+    revalidatePath(`/pedido/${o.reference}`);
+    if (notify && res.justDelivered) {
+      if ((await sendOrderEmail(o, "entregado", buyerDeliveredEmail(o))).ok) sent += 1;
+      else unsent.push(o.reference);
+      after(() => pushOrderStep(o, "entregado"));
+    }
+  }
+  console.log(`[pedidos] entregados desde la lista: ${done.map((o) => o.reference).join(", ")} (${sent} con correo)`);
+  revalidatePath("/admin/pedidos");
+  const sp = new URLSearchParams({ f: "despachado", de: String(done.length) });
+  if (sent) sp.set("dm", String(sent));
+  if (unsent.length) sp.set("dx", unsent.join(", "));
+  if (fails.length) sp.set("e", fails.join(" · ").slice(0, 1200));
+  redirect(`/admin/pedidos?${sp}`);
+}
+
+/** Entregados, con el correo al cliente que pide la reseña. */
+export async function deliverAndNotify(fd: FormData): Promise<void> {
+  await deliver(fd, true);
+}
+
+/** Entregados, sin avisarle nada al cliente. */
+export async function deliverQuietly(fd: FormData): Promise<void> {
+  await deliver(fd, false);
+}
+
 /**
  * El cliente va a pasar por su par al punto en vez de recibirlo en casa: el pedido queda como "recoge en el punto",
  * pasa a "listo para recoger" y le llega el correo con la dirección. Para pedidos que ya eran de recogida solo da el aviso.
