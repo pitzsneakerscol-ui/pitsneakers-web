@@ -22,6 +22,7 @@ import ShippingFields from "@/components/ShippingFields";
 import OrderEmailForm from "@/components/admin/OrderEmailForm";
 import OrderBulkBar from "@/components/admin/OrderBulkBar";
 import { guideBlock } from "@/lib/order-guide-shared";
+import { nextStep, payoutDue } from "@/lib/order-next";
 import PhotoPicker from "@/components/admin/PhotoPicker";
 import { MAX_PHOTOS, REQUIRED_CHECKS, VERIF_CHECKS, VERIF_RESULTS, isVerified } from "@/lib/verification-shared";
 import { sourceKey, sourceLabel } from "@/lib/attribution-shared";
@@ -29,7 +30,7 @@ import { copySources, manualChannel, sameBuyer } from "@/lib/sale-shared";
 import EncargoPanel from "@/components/admin/EncargoPanel";
 import { ENCARGO_CLS, ENCARGO_LABEL, collectedAmount, encargoBalance, encargoOpen, isLateOrder, needsShipping } from "@/lib/encargo-shared";
 
-export const metadata: Metadata = { title: "Pedidos web" };
+export const metadata: Metadata = { title: "Pedidos" };
 
 const STATUS: Record<OrderStatus, { label: string; cls: string }> = {
   pagado: { label: "Pagado", cls: "bg-emerald-100 text-emerald-800" },
@@ -40,13 +41,13 @@ const STATUS: Record<OrderStatus, { label: string; cls: string }> = {
 };
 
 const FILTERS = [
-  ["todos", "Todos"],
   ["por-despachar", "Por despachar"],
   ["encargos", "Encargos"],
   ["despachado", "En camino"],
-  ["incidencia", "Incidencias"],
+  ["incidencia", "Con problema"],
+  ["por-pagar", "Pagar a vendedores"],
   ["pendiente", "Sin pagar"],
-  ["por-pagar", "Pagos a revendedores"],
+  ["todos", "Todos"],
   ["archivados", "Archivados"],
 ] as const;
 
@@ -59,7 +60,7 @@ const isArchived = (o: { status: OrderStatus; fulfillment: string; sellerId: num
 /** Texto para comparar sin tildes ni mayúsculas. */
 const fold = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
-type SP = { f?: string; e?: string; ok?: string; m?: string; g?: string; s?: string; ag?: string; ae?: string; del?: string; ref?: string; nb?: string; gg?: string; gi?: string; ge?: string; gr?: string; cp?: string; q?: string };
+type SP = { f?: string; e?: string; ok?: string; m?: string; g?: string; s?: string; ag?: string; ae?: string; del?: string; ref?: string; nb?: string; gg?: string; gi?: string; ge?: string; gr?: string; cp?: string; q?: string; p?: string };
 
 // Comprar varias guías de una vez tarda más que una acción normal.
 export const maxDuration = 300;
@@ -71,14 +72,16 @@ async function skySaldo(): Promise<{ balance: number; currency: string } | null>
 }
 
 export default async function PedidosPage({ searchParams }: { searchParams: Promise<SP> }) {
-  const { f, e, ok, m, g, s, ag, ae, del, ref, nb, gg, gi, ge, gr, cp, q } = await searchParams;
+  const { f, e, ok, m, g, s, ag, ae, del, ref, nb, gg, gi, ge, gr, cp, q, p } = await searchParams;
   const sky = isSkydropxConfigured();
   // Pone al día el rastreo de los pedidos en camino sin hacer esperar la página (se ve al recargar).
   if (sky) after(() => syncTracking({ staleMs: 10 * 60_000, limit: 10 }).catch(() => undefined));
   // Hoja de ventas: manda las ventas que falten (nuevas o con cambios). Sin hoja conectada o sin pendientes no hace nada.
   after(() => syncSalesSheet().catch(() => undefined));
   const credits = await skySaldo();
-  const filter = FILTERS.some(([k]) => k === f) ? (f as (typeof FILTERS)[number][0]) : "todos";
+  type Filter = (typeof FILTERS)[number][0];
+  // Al entrar se ve lo que falta por enviar; al buscar, todos los pedidos.
+  const filter: Filter = FILTERS.some(([k]) => k === f) ? (f as Filter) : String(q ?? "").trim() ? "todos" : "por-despachar";
   await backfillSellers().catch(() => undefined);
   const all = await listOrders();
   // Buscador: cada palabra tiene que estar en el pedido (par, talla, cliente, celular, ciudad, dirección, referencia, guía…).
@@ -93,8 +96,8 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
     const whole = new Set(hay.replace(/,/g, ".").split(/[^a-z0-9.]+/));
     return words.every((w) => (/^\d+([.,]\d+)?$/.test(w) ? (w.length >= 4 ? hay.includes(w) || phone.includes(w) : whole.has(w.replace(",", "."))) : hay.includes(w)));
   };
-  const rows = all.filter(found).filter((o) => {
-    switch (filter) {
+  const inFilter = (o: (typeof all)[number], view: Filter) => {
+    switch (view) {
       case "por-despachar": return o.status === "pagado" && needsShipping(o);
       case "encargos": return o.encStep !== "" && !isArchived(o);
       case "despachado": return o.status === "pagado" && o.fulfillment === "despachado";
@@ -104,24 +107,30 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
       case "por-pagar": return owesSeller(o);
       default: return words.length > 0 || !isArchived(o);
     }
-  });
-  const filterHref = (k: string) => {
-    const p = new URLSearchParams();
-    if (k !== "todos") p.set("f", k);
-    if (query) p.set("q", query);
-    const qs = p.toString();
-    return qs ? `/admin/pedidos?${qs}` : "/admin/pedidos";
   };
+  const listed = all.filter(found).filter((o) => inFilter(o, filter));
+  // Solo se abre un pedido a la vez: el que se tocó, el que se acaba de cambiar, el del aviso de error o el único encontrado.
+  const wanted = p ?? ok ?? /PITS-[A-Z0-9]{7}/.exec(e ?? "")?.[0] ?? "";
+  const opened = all.find((o) => o.reference === wanted) ?? (words.length > 0 && listed.length === 1 ? listed[0] : undefined);
+  // Si el pedido abierto ya no es de esta lista (se acaba de despachar, por ejemplo), sale de primero para no perderlo de vista.
+  const rows = opened && !listed.includes(opened) ? [opened, ...listed] : listed;
+  const filterHref = (k: string) => {
+    const sp = new URLSearchParams({ f: k });
+    if (query) sp.set("q", query);
+    return `/admin/pedidos?${sp}`;
+  };
+  const viewHref = filterHref(filter);
   // Pedidos de los que se pueden copiar los datos de envío a otro (mismo cliente que repite, o varios pares a una dirección).
   const shipSources = copySources(all).slice(0, 120);
   const archivedCount = all.filter(isArchived).length;
   const owed = all.filter(owesSeller);
   const owedTotal = owed.reduce((sum, o) => sum + o.payoutAmount, 0);
-  const sellerIds = [...new Set(rows.map((o) => o.sellerId).filter((id): id is number => Boolean(id)))];
+  const sellerIds = [...new Set((opened ? [opened] : []).map((o) => o.sellerId).filter((id): id is number => Boolean(id)))];
   const [names, payInfos] = await Promise.all([sellerNames(sellerIds), getPayoutInfos(sellerIds)]);
-  const photos = await listOrderPhotos(rows.filter((o) => o.status === "pagado").map((o) => o.id));
-  const usaPhotos = await listOrderPhotos(rows.filter((o) => o.encStep).map((o) => o.id), "usa");
-  const mails = await listOrderMails(rows.filter((o) => o.status === "pagado").map((o) => o.id));
+  const openIds = opened ? [opened.id] : [];
+  const photos = await listOrderPhotos(openIds);
+  const usaPhotos = await listOrderPhotos(openIds, "usa");
+  const mails = await listOrderMails(openIds);
   const mailWhen = (ms: number) => new Date(ms).toLocaleString("es-CO", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "America/Bogota" });
   const paid = all.filter((o) => o.status === "pagado");
   const total = paid.reduce((s, o) => s + collectedAmount(o), 0);
@@ -147,18 +156,9 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
     <div className="space-y-6">
       <header>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="font-display text-4xl tracking-wide sm:text-5xl">Pedidos web</h1>
-          <div className="flex flex-wrap gap-2">
-            <Link href="/admin/verificaciones" className={btnGhost}>Verificar pares</Link>
-            <a href="#buscar" className={btnGhost}>Buscar un pedido</a>
-            <Link href="/admin/pedidos/hoja" className={btnGhost}>Hoja de ventas</Link>
-            <Link href="/admin/pedidos/nuevo?tipo=encargo" className={btnGhost}>Crear encargo</Link>
-            <Link href="/admin/pedidos/nuevo" className={btnPrimary}>Crear pedido de WhatsApp o Instagram</Link>
-          </div>
+          <h1 className="font-display text-4xl tracking-wide sm:text-5xl">Pedidos</h1>
+          <Link href="/admin/pedidos/nuevo?tipo=encargo" className={btnGhost}>Crear encargo</Link>
         </div>
-        <p className="mt-2 max-w-2xl text-sm text-muted">
-          Compras que los clientes pagaron en la página con Wompi. Confirma el stock, devuelve el pago desde el panel de Wompi si ya no hay y lleva aquí el envío: al despachar con guía, el cliente recibe el correo y puede ver en qué va su pedido.
-        </p>
       </header>
 
       {ag === "1" ? <p role="status" className="rounded-xl bg-emerald-100 px-4 py-3 text-sm font-semibold text-emerald-800">La guía se compró sola al verificar el par: descarga la etiqueta en el pedido y pégala al paquete.</p> : null}
@@ -184,103 +184,35 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
       ) : null}
       {ok ? (
         <p role="status" className="rounded-xl bg-emerald-100 px-4 py-3 text-sm font-semibold text-emerald-800">
-          Pedido <span className="font-mono">{ok}</span> {g === "1" ? "con guía generada: descarga la etiqueta, pégala al paquete y luego márcalo como despachado." : g === "2" ? "con la guía actualizada." : g === "3" ? "con la verificación guardada." : g === "4" ? "creado. Ya aparece abajo: los siguientes pasos y avisos los manejas desde ahí." : g === "20" ? "creado como encargo. Cuando el par llegue a Estados Unidos, sube ahí mismo las fotos." : g === "21" ? "en Estados Unidos, con sus fotos." : g === "22" ? "en camino a Colombia (aduana)." : g === "23" ? "en Colombia, con sus fotos." : g === "24" ? "con las fotos guardadas." : g === "25" ? "pagado completo: ya puedes generar la guía o entregarlo." : g === "26" ? "de vuelta en el paso anterior. No se le avisó nada al cliente." : g === "9" && cp ? `con los datos de envío copiados de ${cp}. Revísalos en el pedido; si ya tiene el código postal, abajo te sale el botón para generar la guía.` : g === "9" ? "con los datos de envío guardados. Si ya tienes el código postal, abajo te sale el botón para generar la guía." : g === "8" ? "con la guía cancelada en Skydropx: ya puedes generarla de nuevo." : g === "5" ? "entregado: se archivó solo. Lo encuentras en “Archivados”." : g === "10" ? "con el correo del cliente guardado. Todavía no se le mandó nada: los avisos salen al verificar, enviar fotos o despachar. Si ese paso ya pasó, ábrelo y usa “¿No le llegó? Reenviar el aviso”." : g === "13" ? "con el aviso de «está por llegar» enviado al cliente." : g === "11" ? "con el aviso reenviado al correo del cliente." : g === "12" ? "con las fotos de la verificación enviadas al correo del cliente." : g === "6" ? "con el pago al revendedor actualizado." : g === "7" ? "confirmado al revendedor: le llegó el aviso al panel y al celular con la dirección del punto de verificación." : "actualizado."}
+          Pedido <span className="font-mono">{ok}</span> {g === "1" ? "con guía generada: descarga la etiqueta, pégala al paquete y luego márcalo como despachado." : g === "2" ? "con la guía actualizada." : g === "3" ? "con la verificación guardada." : g === "4" ? "creado. Ya aparece abajo: los siguientes pasos y avisos los manejas desde ahí." : g === "20" ? "creado como encargo. Cuando el par llegue a Estados Unidos, sube ahí mismo las fotos." : g === "21" ? "en Estados Unidos, con sus fotos." : g === "22" ? "enviado a nuestro punto." : g === "23" ? "en Colombia, con sus fotos." : g === "24" ? "con las fotos guardadas." : g === "25" ? "pagado completo: ya puedes generar la guía o entregarlo." : g === "26" ? "de vuelta en el paso anterior. No se le avisó nada al cliente." : g === "9" && cp ? `con los datos de envío copiados de ${cp}. Revísalos en el pedido; si ya tiene el código postal, abajo te sale el botón para generar la guía.` : g === "9" ? "con los datos de envío guardados. Si ya tienes el código postal, abajo te sale el botón para generar la guía." : g === "8" ? "con la guía cancelada en Skydropx: ya puedes generarla de nuevo." : g === "5" ? "entregado: se archivó solo. Lo encuentras en “Archivados”." : g === "10" ? "con el correo del cliente guardado. Todavía no se le mandó nada: los avisos salen al verificar, enviar fotos o despachar. Si ese paso ya pasó, ábrelo y usa “¿No le llegó? Reenviar el aviso”." : g === "13" ? "con el aviso de «está por llegar» enviado al cliente." : g === "11" ? "con el aviso reenviado al correo del cliente." : g === "12" ? "con las fotos de la verificación enviadas al correo del cliente." : g === "6" ? "con el pago al revendedor actualizado." : g === "7" ? "confirmado al revendedor: le llegó el aviso al panel y al celular con la dirección del punto de verificación." : "actualizado."}
           {s === "1" ? (m === "1" ? " También le mandamos el correo." : " No se pudo mandar el correo (sin correo registrado o sin configurar): el aviso del panel sí le llegó.") : m === "1" ? " Le avisamos al cliente por correo." : m === "0" ? " No se pudo enviar el correo al cliente: avísale por WhatsApp." : m === "sin" ? " Quedó sin correo del cliente: no se le mandó aviso. Pásale el enlace de seguimiento por el chat." : ""}
         </p>
       ) : null}
 
-      <section className={`${cardCls} p-4 text-sm sm:p-5`}>
-        <p className="font-semibold">
-          Wompi: {configured ? (isWompiTest() ? "conectado en modo de PRUEBAS (no cobra dinero real)" : "conectado en producción") : "sin configurar (el botón “Comprar ahora” está oculto)"}
+      {!configured || (credits && credits.balance < 60000) ? (
+        <p role="status" className="rounded-xl bg-amber-100 px-4 py-3 text-sm font-semibold text-amber-900">
+          {!configured ? "Los pagos en línea no están conectados. " : ""}{credits && credits.balance < 60000 ? `Quedan ${formatPrice(credits.balance)} en Skydropx: recarga antes de generar más guías.` : ""}
         </p>
-        {!configured && <p className="mt-1 text-muted">Faltan las variables WOMPI_PUBLIC_KEY, WOMPI_INTEGRITY_SECRET y WOMPI_EVENTS_SECRET en Vercel.</p>}
-        <p className="mt-2 text-muted">
-          URL de eventos para el panel de Wompi: <code className="break-all rounded bg-paper px-1.5 py-0.5 text-xs text-ink">{base}/api/wompi/eventos</code>
-        </p>
-      </section>
-
-      <section className={`${cardCls} p-4 text-sm sm:p-5`}>
-        <p className="font-semibold">
-          Skydropx ({CARRIER_LABEL}):{" "}
-          {!sky ? "sin conectar" : credits ? (
-            <>
-              créditos disponibles <span className={credits.balance < 60000 ? "text-accent" : ""}>{formatPrice(credits.balance)}</span>
-            </>
-          ) : "conectado, pero no pude leer el saldo"}
-        </p>
-        {!sky ? (
-          <p className="mt-1 text-muted">Faltan las variables SKYDROPX_CLIENT_ID y SKYDROPX_CLIENT_SECRET en Vercel (las sacas en Skydropx → Conexiones → API). Mientras tanto puedes pegar la guía a mano.</p>
-        ) : (
-          <p className="mt-1 text-muted">Cada guía se paga con estos créditos al generarla. Si se acaban, recarga en Skydropx.</p>
-        )}
-      </section>
-
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <div className={`${cardCls} p-4`}>
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">Por despachar</p>
-          <p className="font-display text-4xl tracking-wide text-accent">{toShip.length}</p>
-          {late.length > 0 ? <p className="mt-1 text-xs font-semibold text-accent">{late.length} con más de {LATE_HOURS} h</p> : <p className="mt-1 text-xs text-muted">Al día</p>}
-          {encargos.length > 0 ? <p className="mt-1 text-xs text-muted"><Link href="/admin/pedidos?f=encargos" className="underline">{encargos.length} {encargos.length === 1 ? "encargo" : "encargos"} en proceso</Link> · por cobrar {formatPrice(encargosOwed)}</p> : null}
-        </div>
-        <div className={`${cardCls} p-4`}>
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">En camino</p>
-          <p className="font-display text-4xl tracking-wide">{inTransit}</p>
-          {incidents > 0 ? <p className="mt-1 text-xs font-semibold text-accent">{incidents} con incidencia</p> : null}
-        </div>
-        <div className={`${cardCls} p-4`}>
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">Pagados · total cobrado</p>
-          <p className="font-display text-4xl tracking-wide">{paid.length}</p>
-          <p className="mt-1 text-xs text-muted">{formatPrice(total)}</p>
-        </div>
-        <div className={`${cardCls} p-4`}>
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">Sin pagar</p>
-          <p className="font-display text-4xl tracking-wide">{all.filter((o) => o.status === "pendiente").length}</p>
-        </div>
-        <div className={`${cardCls} p-4`}>
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">Por pagar a revendedores</p>
-          <p className="font-display text-4xl tracking-wide">{owed.length}</p>
-          <p className="mt-1 text-xs text-muted">{formatPrice(owedTotal)}</p>
-        </div>
-      </div>
-
-      {bySource.length > 0 ? (
-        <section className={`${cardCls} p-4 text-sm sm:p-5`}>
-          <p className="font-semibold">Ventas pagadas por anuncio o campaña</p>
-          <p className="mt-1 text-xs text-muted">Cuenta a quien entró por un enlace etiquetado (anuncios de Meta, correos) y pagó en la página en los 30 días siguientes. Las ventas cerradas por WhatsApp o Instagram entran si, al crearlas en “Crear pedido de WhatsApp o Instagram”, escribes la “Ref. anuncio” que traía su mensaje.</p>
-          <ul className="mt-3 space-y-1.5">
-            {bySource.map((r) => (
-              <li key={r.src} className="flex flex-wrap items-baseline justify-between gap-2 border-t border-line pt-1.5 first:border-t-0 first:pt-0">
-                <span>{sourceLabel(r.src)}</span>
-                <span className="tabular-nums text-muted">
-                  <strong className="text-ink">{r.n}</strong> {r.n === 1 ? "venta" : "ventas"} · {formatPrice(r.total)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
       ) : null}
 
-      <form id="buscar" action="/admin/pedidos#buscar" role="search" className={`${cardCls} scroll-mt-24 p-4 sm:p-5`}>
-        {filter !== "todos" ? <input type="hidden" name="f" value={filter} /> : null}
-        <label htmlFor="buscar-pedido" className="text-[11px] font-semibold uppercase tracking-wider text-muted">Buscar un pedido</label>
-        <div className="mt-1 flex flex-wrap gap-2">
-          <input id="buscar-pedido" name="q" type="search" defaultValue={query} enterKeyHint="search" autoComplete="off" maxLength={80} placeholder="Par, cliente, celular, ciudad o referencia" className={`${inputCls} min-w-0 flex-1 basis-56`} />
+      <form id="buscar" action="/admin/pedidos#buscar" role="search" className="scroll-mt-36">
+        <label htmlFor="buscar-pedido" className="sr-only">Buscar un pedido</label>
+        <div className="flex gap-2">
+          <input id="buscar-pedido" name="q" type="search" defaultValue={query} enterKeyHint="search" autoComplete="off" maxLength={80} placeholder="Par, cliente, celular, ciudad o referencia" className={`${inputCls} min-w-0 flex-1`} />
           <button type="submit" className={btnPrimary}>Buscar</button>
         </div>
         {query ? (
           <p className="mt-2 text-sm">
             <strong>{rows.length}</strong> {rows.length === 1 ? "pedido" : "pedidos"} con “{query}”{filter === "todos" ? ", contando los archivados" : ` en “${FILTERS.find(([k]) => k === filter)?.[1]}”`}.{" "}
-            <Link href={filter === "todos" ? "/admin/pedidos" : `/admin/pedidos?f=${filter}`} className="font-semibold underline">Quitar la búsqueda</Link>
+            <Link href="/admin/pedidos" className="font-semibold underline">Quitar la búsqueda</Link>
           </p>
-        ) : (
-          <p className="mt-2 text-xs text-muted">Escribe una o varias palabras, sin importar tildes ni mayúsculas: “jordan 4”, “dunk talla 9”, el nombre o el celular del cliente, la ciudad, la referencia PITS o el número de guía.</p>
-        )}
+        ) : null}
       </form>
 
-      <nav aria-label="Filtrar" className="flex flex-wrap gap-2 text-xs font-semibold uppercase tracking-wide">
-        {FILTERS.map(([k, label]) => (
-          <Link key={k} href={filterHref(k)} className={`rounded-full px-4 py-2 ${filter === k ? "bg-ink text-white" : "border border-line hover:border-ink"}`}>
-            {label}{k === "archivados" ? ` (${archivedCount})` : ""}
+      <nav aria-label="Filtrar" className="-mx-4 flex gap-2 overflow-x-auto px-4 text-sm font-semibold [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden">
+        {FILTERS.map(([k, label]) => ({ k, label, n: all.filter((o) => (k === "todos" ? !isArchived(o) : inFilter(o, k))).length })).filter(({ k, n }) => n > 0 || k === filter || k === "por-despachar" || k === "todos").map(({ k, label, n }) => (
+          <Link key={k} href={filterHref(k)} aria-current={filter === k ? "true" : undefined} className={`shrink-0 rounded-full px-4 py-2.5 ${filter === k ? "bg-ink text-white" : "border border-line hover:border-ink"}`}>
+            {label} <span className={filter === k ? "" : "text-muted"}>{n}</span>
           </Link>
         ))}
       </nav>
@@ -303,17 +235,43 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
         <>
         {/* La clave cambia cuando cambia la lista: así la cuenta de marcados arranca limpia después de eliminar. */}
         <OrderBulkBar key={`${rows.length}:${rows[0]?.id ?? 0}:${rows[rows.length - 1]?.id ?? 0}`} deleteAction={deleteSelectedOrders} guidesAction={sky ? generateSelectedGuides : null} formId="borrar-seleccion" total={rows.length} carrier={CARRIER_LABEL} credits={credits?.balance ?? null} />
-        <ul className="space-y-3">
+        <ul className="space-y-2">
           {rows.map((o) => {
+            const step = nextStep(o);
             const st = STATUS[o.status];
             const isPaid = o.status === "pagado";
             const resendKind = currentMailKind(o);
             const late48 = isPaid && isLateOrder(o);
+            const pickBox = <input type="checkbox" name="ids" value={o.id} form="borrar-seleccion" data-paid={isPaid ? "1" : "0"} data-guide={o.skyShipmentId && o.skyShipmentId !== "pending" && o.labelUrl ? "1" : "0"} data-ready={sky && !guideBlock(o) ? "1" : "0"} aria-label={`Seleccionar el pedido ${o.reference}`} title="Seleccionar (generar o descargar guías, o eliminar)" className="mt-1 h-4 w-4 shrink-0 accent-accent" />;
+            if (o !== opened) {
+              return (
+                <li key={o.id} id={o.reference} className={`${cardCls} flex min-w-0 scroll-mt-36 items-center gap-3 pl-3.5 transition hover:border-muted sm:pl-4`}>
+                  {pickBox}
+                  <Link href={`${viewHref}&p=${o.reference}#${o.reference}`} className="flex min-w-0 flex-1 items-center gap-3 py-3 pr-4 sm:gap-4">
+                    {o.image ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={o.image} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded-lg bg-paper object-contain p-1" />
+                    ) : <span className="h-12 w-12 shrink-0 rounded-lg bg-line" aria-hidden="true" />}
+                    <span className="flex min-w-0 flex-1 flex-col gap-x-4 gap-y-1.5 sm:flex-row sm:items-center sm:justify-between">
+                      <span className="min-w-0">
+                        <span className="block truncate font-semibold">{o.brand} {o.productName}{o.size && o.size !== "Única" ? ` · ${o.size}` : ""}</span>
+                        <span className="block truncate text-sm text-muted">{[o.buyerName, o.buyerCity].filter(Boolean).join(" · ")} · <span className={late48 ? "font-semibold text-accent" : ""}>{ago(o.encBalanceAt ?? o.paidAt ?? o.createdAt)}</span></span>
+                      </span>
+                      <span className={`w-fit shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${step.mine ? "bg-amber-100 text-amber-900" : "bg-line text-muted"}`}>{step.text}</span>
+                    </span>
+                  </Link>
+                </li>
+              );
+            }
             return (
-              <li key={o.id} id={o.reference} className={`${cardCls} min-w-0 p-4 sm:p-5 ${late48 ? "ring-1 ring-accent/60" : ""}`}>
+              <li key={o.id} id={o.reference} className={`${cardCls} min-w-0 scroll-mt-36 p-4 ring-1 ring-ink/40 sm:p-5`}>
+                <div className="mb-4 flex items-center justify-between gap-3 rounded-lg bg-paper px-3.5 py-2.5">
+                  <p className="text-sm"><span className="text-muted">Lo que sigue: </span><strong>{step.text}</strong></p>
+                  <Link href={`${viewHref}#${o.reference}`} className="shrink-0 text-sm font-semibold text-muted underline hover:text-ink">Cerrar</Link>
+                </div>
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="flex min-w-0 items-start gap-3">
-                    <input type="checkbox" name="ids" value={o.id} form="borrar-seleccion" data-paid={isPaid ? "1" : "0"} data-guide={o.skyShipmentId && o.skyShipmentId !== "pending" && o.labelUrl ? "1" : "0"} data-ready={sky && !guideBlock(o) ? "1" : "0"} aria-label={`Seleccionar el pedido ${o.reference}`} title="Seleccionar (generar o descargar guías, o eliminar)" className="mt-1 h-4 w-4 shrink-0 accent-accent" />
+                    {pickBox}
                     <div className="min-w-0">
                       <p className="font-semibold">{o.brand} {o.productName}</p>
                       <p className="text-xs text-muted">
@@ -326,7 +284,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                     <span className={`rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-wider ${encargoOpen(o) ? STATUS.pendiente.cls : st.cls}`}>{encargoOpen(o) ? "Abonado" : st.label}</span>
                     {isPaid && o.encStep ? <span className={`rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-wider ${ENCARGO_CLS[o.encStep]}`}>{ENCARGO_LABEL[o.encStep]}</span> : null}
                     {isPaid && !encargoOpen(o) ? <span className={`rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-wider ${FULFILLMENT_CLS[o.fulfillment]}`}>{FULFILLMENT_LABEL[o.fulfillment]}</span> : null}
-                    {manualChannel(o.paymentMethod) ? <span className={`rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white ${manualChannel(o.paymentMethod) === "Instagram" ? "bg-fuchsia-600" : "bg-emerald-600"}`}>{manualChannel(o.paymentMethod)}</span> : null}
+                    {manualChannel(o.paymentMethod) ? <span className={`rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white ${manualChannel(o.paymentMethod) === "Instagram" ? "bg-fuchsia-600" : "bg-emerald-700"}`}>{manualChannel(o.paymentMethod)}</span> : null}
                     {isPaid && manualChannel(o.paymentMethod) && o.sellerId === 0 ? <span className="rounded-full bg-paper px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-muted ring-1 ring-line">Sin vendedor</span> : null}
                     {late48 ? <span className="rounded-full bg-accent px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white">Atrasado</span> : null}
                     {isPaid && o.sellerDroppedAt && ["", "por_preparar", "hacia_verificacion"].includes(o.fulfillment) ? <span className="rounded-full bg-emerald-600 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white">Vendedor ya lo dejó · {ago(o.sellerDroppedAt)}</span> : null}
@@ -549,13 +507,13 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                 {isPaid && o.sellerId ? (() => {
                   const info = payInfos.get(o.sellerId);
                   return (
-                    <div className="mt-3 rounded-lg border border-line p-3">
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <details open={!o.sellerConfirmedAt || payoutDue(o)} className="mt-3 rounded-lg border border-line p-3">
+                      <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1">
                         <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">Revendedor</span>
                         <strong>{names.get(o.sellerId) ?? `Revendedor #${o.sellerId}`}</strong>
                         <span>recibe <strong>{formatPrice(o.payoutAmount)}</strong></span>
                         <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${PAYOUT_CLS[o.payoutStatus]}`}>{PAYOUT_LABEL[o.payoutStatus]}{o.payoutPaidAt ? ` · ${ago(o.payoutPaidAt)}` : o.payoutStartedAt ? ` · desde ${ago(o.payoutStartedAt)}` : ""}</span>
-                      </div>
+                      </summary>
                       <form action={confirmSellerOrder} className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-paper px-3 py-2 text-sm">
                         <input type="hidden" name="id" value={o.id} />
                         <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">Confirmación</span>
@@ -597,7 +555,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                         <button type="submit" className={btnPrimary}>Guardar pago</button>
                         <p className="basis-full text-xs text-muted">Pasa a “en proceso” al empezar la consignación y a “pagado” cuando ya la hiciste. El revendedor ve cada cambio en su panel; el pago tarda {PAYOUT_WINDOW}.</p>
                       </form>
-                    </div>
+                    </details>
                   );
                 })() : null}
 
@@ -681,7 +639,9 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                 ) : null}
 
                 {isPaid && !encargoOpen(o) ? (
-                  <form action={saveFulfillment} className="mt-3 grid grid-cols-1 gap-2 rounded-lg border border-line p-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.2fr_1.4fr_auto] lg:items-end">
+                  <details open={o.fulfillment === "incidencia" || (isToShip(o.fulfillment) && Boolean(o.tracking))} className="mt-3 rounded-lg border border-line">
+                  <summary className="cursor-pointer px-3 py-2.5 text-xs font-semibold uppercase tracking-wider text-muted">Cambiar el envío a mano (paso, transportadora, guía o nota)</summary>
+                  <form action={saveFulfillment} className="grid grid-cols-1 gap-2 border-t border-line p-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.2fr_1.4fr_auto] lg:items-end">
                     <input type="hidden" name="id" value={o.id} />
                     <label className="text-[11px] font-semibold uppercase tracking-wider text-muted">
                       Paso del envío
@@ -723,11 +683,12 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                       {o.shippedAt ? <span> · salió {ago(o.shippedAt)}</span> : null}
                     </p>
                   </form>
+                  </details>
                 ) : null}
 
                 {isPaid ? (
-                  <div className="mt-3 rounded-lg border border-line p-3 text-sm">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">Correos enviados al cliente</span>
+                  <details className="mt-3 rounded-lg border border-line p-3 text-sm">
+                    <summary className="cursor-pointer text-xs font-semibold uppercase tracking-wider text-muted">Correos enviados al cliente ({(mails.get(o.id) ?? []).length})</summary>
                     {(mails.get(o.id) ?? []).length > 0 ? (
                       <ul className="mt-1.5 space-y-1">
                         {(mails.get(o.id) ?? []).map((m, i) => (
@@ -762,7 +723,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                         ) : null}
                       </details>
                     ) : null}
-                  </div>
+                  </details>
                 ) : null}
 
                 <details className="mt-3 rounded-lg border border-line">
@@ -782,6 +743,83 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
         </ul>
         </>
       )}
+
+      <details className="border-t border-line pt-5">
+        <summary className="cursor-pointer text-sm font-semibold text-muted hover:text-ink">Números, créditos de guías y conexiones</summary>
+        <div className="mt-5 space-y-4">
+      <section className={`${cardCls} p-4 text-sm sm:p-5`}>
+        <p className="font-semibold">
+          Wompi: {configured ? (isWompiTest() ? "conectado en modo de PRUEBAS (no cobra dinero real)" : "conectado en producción") : "sin configurar (el botón “Comprar ahora” está oculto)"}
+        </p>
+        {!configured && <p className="mt-1 text-muted">Faltan las variables WOMPI_PUBLIC_KEY, WOMPI_INTEGRITY_SECRET y WOMPI_EVENTS_SECRET en Vercel.</p>}
+        <p className="mt-2 text-muted">
+          URL de eventos para el panel de Wompi: <code className="break-all rounded bg-paper px-1.5 py-0.5 text-xs text-ink">{base}/api/wompi/eventos</code>
+        </p>
+      </section>
+
+      <section className={`${cardCls} p-4 text-sm sm:p-5`}>
+        <p className="font-semibold">
+          Skydropx ({CARRIER_LABEL}):{" "}
+          {!sky ? "sin conectar" : credits ? (
+            <>
+              créditos disponibles <span className={credits.balance < 60000 ? "text-accent" : ""}>{formatPrice(credits.balance)}</span>
+            </>
+          ) : "conectado, pero no pude leer el saldo"}
+        </p>
+        {!sky ? (
+          <p className="mt-1 text-muted">Faltan las variables SKYDROPX_CLIENT_ID y SKYDROPX_CLIENT_SECRET en Vercel (las sacas en Skydropx → Conexiones → API). Mientras tanto puedes pegar la guía a mano.</p>
+        ) : (
+          <p className="mt-1 text-muted">Cada guía se paga con estos créditos al generarla. Si se acaban, recarga en Skydropx.</p>
+        )}
+      </section>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className={`${cardCls} p-4`}>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">Por despachar</p>
+          <p className="font-display text-4xl tracking-wide text-accent">{toShip.length}</p>
+          {late.length > 0 ? <p className="mt-1 text-xs font-semibold text-accent">{late.length} con más de {LATE_HOURS} h</p> : <p className="mt-1 text-xs text-muted">Al día</p>}
+          {encargos.length > 0 ? <p className="mt-1 text-xs text-muted"><Link href="/admin/pedidos?f=encargos" className="underline">{encargos.length} {encargos.length === 1 ? "encargo" : "encargos"} en proceso</Link> · por cobrar {formatPrice(encargosOwed)}</p> : null}
+        </div>
+        <div className={`${cardCls} p-4`}>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">En camino</p>
+          <p className="font-display text-4xl tracking-wide">{inTransit}</p>
+          {incidents > 0 ? <p className="mt-1 text-xs font-semibold text-accent">{incidents} con incidencia</p> : null}
+        </div>
+        <div className={`${cardCls} p-4`}>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">Pagados · total cobrado</p>
+          <p className="font-display text-4xl tracking-wide">{paid.length}</p>
+          <p className="mt-1 text-xs text-muted">{formatPrice(total)}</p>
+        </div>
+        <div className={`${cardCls} p-4`}>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">Sin pagar</p>
+          <p className="font-display text-4xl tracking-wide">{all.filter((o) => o.status === "pendiente").length}</p>
+        </div>
+        <div className={`${cardCls} p-4`}>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">Por pagar a revendedores</p>
+          <p className="font-display text-4xl tracking-wide">{owed.length}</p>
+          <p className="mt-1 text-xs text-muted">{formatPrice(owedTotal)}</p>
+        </div>
+      </div>
+
+      {bySource.length > 0 ? (
+        <section className={`${cardCls} p-4 text-sm sm:p-5`}>
+          <p className="font-semibold">Ventas pagadas por anuncio o campaña</p>
+          <p className="mt-1 text-xs text-muted">Cuenta a quien entró por un enlace etiquetado (anuncios de Meta, correos) y pagó en la página en los 30 días siguientes. Las ventas cerradas por WhatsApp o Instagram entran si, al crearlas en “Crear pedido de WhatsApp o Instagram”, escribes la “Ref. anuncio” que traía su mensaje.</p>
+          <ul className="mt-3 space-y-1.5">
+            {bySource.map((r) => (
+              <li key={r.src} className="flex flex-wrap items-baseline justify-between gap-2 border-t border-line pt-1.5 first:border-t-0 first:pt-0">
+                <span>{sourceLabel(r.src)}</span>
+                <span className="tabular-nums text-muted">
+                  <strong className="text-ink">{r.n}</strong> {r.n === 1 ? "venta" : "ventas"} · {formatPrice(r.total)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+        </div>
+      </details>
     </div>
   );
 }

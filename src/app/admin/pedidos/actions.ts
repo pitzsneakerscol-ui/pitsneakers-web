@@ -172,7 +172,7 @@ export async function removePhoto(fd: FormData): Promise<void> {
   const id = Number(fd.get("photo"));
   if (Number.isInteger(id) && id > 0) await deleteOrderPhoto(id);
   revalidatePath("/admin", "layout");
-  redirect(`${fd.get("from") === "verificaciones" ? "/admin/verificaciones" : "/admin/pedidos"}#${encodeURIComponent(text(fd, "ref"))}`);
+  redirect(`${fd.get("from") === "verificaciones" ? "/admin/verificaciones" : `/admin/pedidos?p=${encodeURIComponent(text(fd, "ref"))}`}#${encodeURIComponent(text(fd, "ref"))}`);
 }
 
 /**

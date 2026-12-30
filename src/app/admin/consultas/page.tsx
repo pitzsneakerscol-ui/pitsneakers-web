@@ -17,7 +17,7 @@ export default async function ConsultasAdminPage({ searchParams }: { searchParam
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="font-display text-4xl tracking-wide sm:text-5xl">Consultas de mercado</h1>
+        <h1 className="font-display text-4xl tracking-wide sm:text-5xl">Consultas</h1>
         <p className="mt-2 text-sm text-muted">Los revendedores preguntan si les recomiendas comprar un par. Tu respuesta les llega al panel, a la campana y por correo.</p>
       </header>
 

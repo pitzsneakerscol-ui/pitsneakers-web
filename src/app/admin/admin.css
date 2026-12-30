@@ -1,0 +1,18 @@
+/* Panel del dueño: fondo blanco siempre, aunque la página pública esté en modo noche. */
+.theme-admin {
+  --color-ink: #141416;
+  --color-paper: #f5f5f6;
+  --color-paper-raised: #ffffff;
+  --color-line: #e4e4e7;
+  --color-muted: #5f5f68;
+  --color-accent: #b83415;
+  color-scheme: light;
+  background: #ffffff;
+  color: var(--color-ink);
+}
+.theme-admin input,
+.theme-admin select,
+.theme-admin textarea { color-scheme: light; }
+/* El modo noche del sitio voltea los botones oscuros: aquí se quedan oscuros con letra blanca. */
+html.site-dark .theme-admin .bg-ink { background-color: #141416 !important; color: #ffffff !important; }
+html.site-dark .theme-admin .bg-white { color: var(--color-ink) !important; }

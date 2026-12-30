@@ -50,7 +50,7 @@ export default async function MailPage({
   return (
     <div className="space-y-8">
       <header>
-        <h1 className="font-display text-4xl tracking-wide sm:text-5xl">Correos</h1>
+        <h1 className="font-display text-4xl tracking-wide sm:text-5xl">Correo a una persona</h1>
         <p className="mt-2 text-sm text-muted">Escribe a compradores y revendedores con plantillas. Cada mensaje sale con la marca de Pitsneakers.</p>
       </header>
 

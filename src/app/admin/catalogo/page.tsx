@@ -55,7 +55,7 @@ export default async function CatalogSyncPage({ searchParams }: { searchParams: 
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="font-display text-4xl tracking-wide sm:text-5xl">Actualizar catálogo</h1>
+        <h1 className="font-display text-4xl tracking-wide sm:text-5xl">Por publicar</h1>
         <p className="mt-2 max-w-2xl text-sm text-muted">
           Deja la página igual al stock de los revendedores: publica los pares que cargaron (con modelo, foto y precio) y quita los que ya vendieron. Los pares sin foto o sin modelo quedan abajo para que los completes tú. Los pares reservados no se muestran.
         </p>

@@ -75,7 +75,7 @@ export default async function VerificacionesPage({ searchParams }: { searchParam
     <div className="space-y-6">
       <header>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="font-display text-4xl tracking-wide sm:text-5xl">Verificaciones</h1>
+          <h1 className="font-display text-4xl tracking-wide sm:text-5xl">Verificar pares</h1>
           <Link href="/admin/pedidos" className={btnGhost}>Ir a pedidos</Link>
         </div>
         <p className="mt-2 max-w-2xl text-sm text-muted">

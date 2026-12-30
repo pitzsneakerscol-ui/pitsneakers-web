@@ -14,7 +14,7 @@ export default async function ResellersPage() {
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="font-display text-4xl tracking-wide sm:text-5xl">Revendedores</h1>
+        <h1 className="font-display text-4xl tracking-wide sm:text-5xl">Vendedores</h1>
         <p className="mt-2 text-sm text-muted">{rows.length} cuenta{rows.length === 1 ? "" : "s"} registrada{rows.length === 1 ? "" : "s"}.</p>
         <a
           href="/admin/stock-faltante"

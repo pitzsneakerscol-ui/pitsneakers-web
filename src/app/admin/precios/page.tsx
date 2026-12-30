@@ -55,7 +55,7 @@ export default async function PreciosPage({ searchParams }: { searchParams: Prom
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="font-display text-4xl tracking-wide sm:text-5xl">Catálogo y precios</h1>
+        <h1 className="font-display text-4xl tracking-wide sm:text-5xl">Publicados y precios</h1>
         <p className="mt-2 max-w-2xl text-sm text-muted">
           Cambia el precio de un par, pon un “precio antes” para mostrarlo en promo, u ocúltalo si ya se vendió. El cambio se ve al instante en la página, en el pago, las ofertas y la subasta. No hace falta tocar el código.
         </p>

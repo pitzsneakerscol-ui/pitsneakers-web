@@ -27,7 +27,7 @@ export default async function AdminInventory({
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="font-display text-4xl tracking-wide sm:text-5xl">Inventario global</h1>
+        <h1 className="font-display text-4xl tracking-wide sm:text-5xl">Inventario</h1>
         <p className="mt-2 text-sm text-muted">Los pares de todos los revendedores, en un solo lugar (solo lectura).</p>
       </header>
 

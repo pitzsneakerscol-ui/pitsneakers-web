@@ -1,6 +1,8 @@
 import "server-only";
 import { listOrders, pendingPaidCount } from "@/lib/catalog-orders";
-import { isLateOrder, needsShipping } from "@/lib/encargo-shared";
+import { encargoOpen, isLateOrder, needsShipping } from "@/lib/encargo-shared";
+import { nextStep, payoutDue } from "@/lib/order-next";
+import { isVerified } from "@/lib/verification-shared";
 import { listAllBuyerOffers, pendingOfferCount } from "@/lib/buyer-offers";
 import { listAllQuestions } from "@/lib/market";
 import { listReviews } from "@/lib/reviews";
@@ -19,6 +21,8 @@ export interface QueueItem {
   href: string;
   /** "bad" = ya pasó el plazo o está por vencer; "warn" = conviene hacerlo hoy */
   tone?: "bad" | "warn";
+  /** lo que sigue, en pocas palabras */
+  action?: string;
   /** enlace de WhatsApp al cliente, si aplica */
   whatsapp?: string;
 }
@@ -75,32 +79,41 @@ export async function getTodayQueue(): Promise<{ sections: QueueSection[]; urgen
 
   const sections: QueueSection[] = [];
 
-  // 1. Pedidos pagados que todavía no salen (los más viejos primero).
-  const toShip = orders
-    .filter((o) => o.status === "pagado" && needsShipping(o))
-    .sort((a, b) => (a.paidAt ?? a.createdAt) - (b.paidAt ?? b.createdAt));
-  if (toShip.length) {
-    const late = toShip.filter((o) => isLateOrder(o));
+  // 1. Pedidos: cada uno sale una sola vez, según lo que le falta (los más viejos primero).
+  const age = (o: (typeof orders)[number]) => o.encBalanceAt ?? o.paidAt ?? o.createdAt;
+  const paid = orders.filter((o) => o.status === "pagado").sort((a, b) => age(a) - age(b));
+  const toShip = paid.filter(needsShipping);
+  const orderSection = (id: string, title: string, list: typeof orders, href: string, hrefLabel: string, urgent: boolean, when = "pagado") => {
+    if (list.length === 0) return;
     sections.push({
-      id: "pedidos",
-      title: "Pedidos por despachar",
-      count: toShip.length,
-      urgent: late.length > 0,
-      href: "/admin/pedidos?f=por-despachar",
-      hrefLabel: "Ir a pedidos",
-      items: toShip.slice(0, SHOW).map((o) => {
+      id,
+      title,
+      count: list.length,
+      urgent,
+      href,
+      hrefLabel,
+      items: list.slice(0, SHOW).map((o) => {
         const isOld = isLateOrder(o);
         return {
           key: o.reference,
           title: `${cleanName(o.brand, o.productName)}${o.size && o.size !== "Única" ? ` · talla ${o.size}` : ""}`,
-          detail: `${o.buyerName} · ${o.buyerCity || "—"} · pagado ${since(o.paidAt ?? o.createdAt, now)}${isOld ? " · ATRASADO" : ""}`,
-          href: `/admin/pedidos?f=por-despachar#${o.reference}`,
-          tone: isOld ? "bad" : undefined,
+          detail: `${[o.buyerName, o.buyerCity].filter(Boolean).join(" · ")} · ${when} ${since(age(o), now)}`,
+          href: `/admin/pedidos?p=${o.reference}#${o.reference}`,
+          tone: isOld ? ("bad" as const) : undefined,
+          action: nextStep(o).text,
           whatsapp: wa(o.buyerPhone),
         };
       }),
     });
-  }
+  };
+  const toVerify = toShip.filter((o) => !isVerified(o.verifChecks));
+  const ready = toShip.filter((o) => isVerified(o.verifChecks));
+  orderSection("enviar", "Listos para enviar", ready, "/admin/pedidos", "Ver todos los pedidos", ready.some(isLateOrder));
+  orderSection("verificar", "Por verificar", toVerify, "/admin/verificaciones", "Verificar pares", toVerify.some(isLateOrder));
+  orderSection("incidencias", "Con problema", paid.filter((o) => o.fulfillment === "incidencia"), "/admin/pedidos?f=incidencia", "Ver todos", true);
+  const encTodo = paid.filter((o) => encargoOpen(o) && nextStep(o).mine);
+  orderSection("encargos", "Encargos", encTodo, "/admin/pedidos?f=encargos", "Ver encargos", false, "abonó");
+  orderSection("pagar", "Pagar a vendedores", paid.filter(payoutDue), "/admin/pedidos?f=por-pagar", "Ver todos los pagos", false);
 
   // 2. Ofertas de clientes sin responder: las de ligas altas primero, luego las que vencen antes.
   const pendingOffers = offers
@@ -109,7 +122,7 @@ export async function getTodayQueue(): Promise<{ sections: QueueSection[]; urgen
   if (pendingOffers.length) {
     sections.push({
       id: "ofertas",
-      title: "Ofertas de clientes por responder",
+      title: "Ofertas por responder",
       count: pendingOffers.length,
       urgent: pendingOffers.some((o) => o.expiresAt - now < 24 * HOUR),
       href: "/admin/ofertas-clientes",
@@ -169,7 +182,7 @@ export async function getTodayQueue(): Promise<{ sections: QueueSection[]; urgen
   if (questions.length) {
     sections.push({
       id: "consultas",
-      title: "Consultas de vendedores sin responder",
+      title: "Consultas de vendedores",
       count: questions.length,
       urgent: questions.some((q) => now - q.createdAt > 24 * HOUR),
       href: "/admin/consultas",
@@ -208,7 +221,7 @@ export async function getTodayQueue(): Promise<{ sections: QueueSection[]; urgen
   if (noPhoto.length) {
     sections.push({
       id: "sin-foto",
-      title: "Pares publicados sin foto",
+      title: "Pares sin foto",
       count: noPhoto.length,
       urgent: false,
       href: `/producto/${noPhoto[0].groupSlug}`,

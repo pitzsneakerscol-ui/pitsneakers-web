@@ -43,7 +43,7 @@ export default async function PaymentsPage({
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="font-display text-4xl tracking-wide sm:text-5xl">Pagos</h1>
+        <h1 className="font-display text-4xl tracking-wide sm:text-5xl">Cobros</h1>
         <p className="mt-2 text-sm text-muted">Lo que te deben compradores y revendedores, y lo que ya cobraste.</p>
       </header>
 

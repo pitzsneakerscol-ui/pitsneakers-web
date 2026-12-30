@@ -8,7 +8,14 @@ import { cardCls } from "@/components/reseller/ui";
 import Kpi from "@/components/admin/Kpi";
 import TodayQueue from "@/components/admin/TodayQueue";
 
-export const metadata: Metadata = { title: "Resumen del dueño" };
+export const metadata: Metadata = { title: "Hoy" };
+
+const SHORTCUTS = [
+  { href: "/admin/pedidos/nuevo", label: "Crear un pedido" },
+  { href: "/admin/pedidos/nuevo?tipo=encargo", label: "Crear un encargo" },
+  { href: "/admin/verificaciones", label: "Verificar un par" },
+  { href: "/admin/catalogo", label: "Publicar pares" },
+];
 
 export default async function AdminHome() {
   const [o, overdue, resellers, mails] = await Promise.all([
@@ -24,11 +31,6 @@ export default async function AdminHome() {
 
   return (
     <div className="space-y-8">
-      <header>
-        <h1 className="font-display text-4xl tracking-wide sm:text-5xl">Resumen</h1>
-        <p className="mt-2 text-sm text-muted">Todo lo que pasa en Pitsneakers y su red de revendedores.</p>
-      </header>
-
       {!isEmailConfigured() && (
         <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
           El envío de correos aún no está activo: faltan <code>RESEND_API_KEY</code> y <code>EMAIL_FROM</code>. Mira el README para activarlo.
@@ -36,6 +38,16 @@ export default async function AdminHome() {
       )}
 
       <TodayQueue />
+
+      <nav aria-label="Lo que más usas" className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+        {SHORTCUTS.map((x) => (
+          <Link key={x.href} href={x.href} className="rounded-2xl border border-line px-4 py-3.5 text-sm font-semibold transition hover:border-ink">{x.label}</Link>
+        ))}
+      </nav>
+
+      <details className="group border-t border-line pt-5">
+        <summary className="cursor-pointer text-sm font-semibold text-muted hover:text-ink">Ver los números del negocio</summary>
+        <div className="mt-6 space-y-8">
 
       <section aria-labelledby="k-pagos">
         <h2 id="k-pagos" className="mb-3 text-xs font-semibold uppercase tracking-[0.25em] text-muted">Pagos</h2>
@@ -126,6 +138,8 @@ export default async function AdminHome() {
           </ul>
         )}
       </section>
+        </div>
+      </details>
     </div>
   );
 }

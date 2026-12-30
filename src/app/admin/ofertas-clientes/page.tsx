@@ -27,7 +27,7 @@ export default async function OfertasClientesPage({ searchParams }: { searchPara
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="font-display text-4xl tracking-wide sm:text-5xl">Ofertas de compradores</h1>
+        <h1 className="font-display text-4xl tracking-wide sm:text-5xl">Ofertas recibidas</h1>
         <p className="mt-2 text-sm text-muted">
           Lo que los compradores ofrecen desde su cuenta. Si aceptas, ellos pagan al precio acordado desde su cuenta (24 a 72 h según su liga). Las ofertas con ⭐ son de ligas altas y salen primero. {buyers.count} cuentas creadas, {buyers.verified} con correo verificado.
         </p>

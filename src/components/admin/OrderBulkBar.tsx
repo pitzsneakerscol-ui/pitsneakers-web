@@ -103,7 +103,7 @@ export default function OrderBulkBar({
         <button type="button" onClick={() => setAll(n < total)} className={`${btnGhost} !px-3 !py-1.5`}>
           {n < total ? `Seleccionar los ${total} de esta lista` : "Quitar la selección"}
         </button>
-        <span>Marca la casilla de varios pedidos para generar sus guías, descargarlas en un solo PDF o eliminarlos de una vez.</span>
+        <span>Marca varios para generar o descargar sus guías juntas.</span>
       </div>
 
       <form

@@ -22,7 +22,7 @@ export default async function OfertasAdminPage({ searchParams }: { searchParams:
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="font-display text-4xl tracking-wide sm:text-5xl">Ofertas</h1>
+        <h1 className="font-display text-4xl tracking-wide sm:text-5xl">Descuentos</h1>
         <p className="mt-2 text-sm text-muted">Las ofertas que avisaste a tus vendedores y lo que respondieron. Para crear una, entra al vendedor y pulsa “Avisar oferta” en su par.</p>
       </header>
 

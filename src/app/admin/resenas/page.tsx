@@ -90,12 +90,12 @@ export default async function ResenasPage({ searchParams }: { searchParams: Prom
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold">{r.name}</span>
-                  {r.orderRef && <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-400">✓ Compra verificada</span>}
+                  {r.orderRef && <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-800">✓ Compra verificada</span>}
                   {r.vip && <span className="rounded-full bg-[#ffd23f] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-black">★ VIP</span>}
                   <span className="text-accent" aria-label={`${r.rating} de 5 estrellas`}>{"★".repeat(r.rating)}{"☆".repeat(5 - r.rating)}</span>
                   <span
                     className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
-                      r.status === "pending" ? "bg-accent text-white" : r.status === "approved" ? "bg-emerald-500/20 text-emerald-400" : "bg-white/10 text-muted"
+                      r.status === "pending" ? "bg-accent text-white" : r.status === "approved" ? "bg-emerald-500/20 text-emerald-800" : "bg-line text-muted"
                     }`}
                   >
                     {LABEL[r.status]}

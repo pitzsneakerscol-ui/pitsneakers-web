@@ -48,7 +48,7 @@ export default async function StockNewsPage({ searchParams }: { searchParams: Pr
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="font-display text-4xl tracking-wide sm:text-5xl">Novedades de inventario</h1>
+        <h1 className="font-display text-4xl tracking-wide sm:text-5xl">Movimientos de stock</h1>
         <p className="mt-2 max-w-2xl text-sm text-muted">
           Quién actualizó su stock, qué es lo nuevo y qué falta: lo que tienen asignado en el catálogo y aún no cargaron, y lo que cargaron y todavía no está publicado en el catálogo.
         </p>
