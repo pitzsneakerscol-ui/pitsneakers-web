@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { META_PIXEL_ID, trackMeta } from "@/lib/meta-client";
 
 /** Rutas del equipo: no se miden para no contaminar las audiencias con las visitas internas. */
-const INTERNAL = /^\/(admin|revendedores\/panel)(\/|$)/;
+const INTERNAL = /^\/(admin|cobro|revendedores\/panel)(\/|$)/;
 
 /**
  * Píxel de Meta. Solo se carga si existe NEXT_PUBLIC_META_PIXEL_ID (Vercel → Settings → Environment Variables).

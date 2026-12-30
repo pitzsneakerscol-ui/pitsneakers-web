@@ -6,9 +6,9 @@ import { ACCOUNT_TYPES, PAYOUT_METHODS, PAYOUT_WINDOW, isPayoutMethod, isWallet,
 import { btnPrimary, cardCls, inputCls, labelCls, submitWith } from "@/components/reseller/ui";
 
 /** Dónde le consignamos al revendedor lo que vendió. Se llena una vez; sin esto los pagos quedan pendientes. */
-export default function PayoutForm({ initial, formId = "pago" }: { initial: PayoutInfo | null; formId?: string }) {
+export default function PayoutForm({ initial, formId = "pago", action: custom, saved = false }: { initial: PayoutInfo | null; formId?: string; /** Guardar desde el enlace de cobro (sin cuenta). */ action?: typeof savePayout; saved?: boolean }) {
   const [method, setMethod] = useState<PayoutMethod>(initial?.method ?? "Bancolombia");
-  const [state, action, pending] = useActionState(savePayout, undefined);
+  const [state, action, pending] = useActionState(custom ?? savePayout, undefined);
   const wallet = isWallet(method);
 
   return (
@@ -16,9 +16,9 @@ export default function PayoutForm({ initial, formId = "pago" }: { initial: Payo
       <div>
         <h2 className="font-display text-2xl tracking-wide">Datos de pago</h2>
         <p className="mt-1 text-sm text-muted">
-          Aquí te consignamos lo que vendas, una vez entregado el pedido. El pago tarda {PAYOUT_WINDOW}. Solo los ves tú y el equipo de Pitsneakers.
+          {custom ? "Ojalá Nequi o Bancolombia." : "Aquí te consignamos lo que vendas, una vez entregado el pedido."} El pago tarda {PAYOUT_WINDOW}. Solo los ves tú y el equipo de Pitsneakers.
         </p>
-        {initial ? null : (
+        {initial || saved ? null : (
           <p className="mt-3 rounded-lg bg-amber-100 px-4 py-3 text-sm font-semibold text-amber-800">
             Todavía no nos das tus datos: sin ellos no podemos pagarte.
           </p>

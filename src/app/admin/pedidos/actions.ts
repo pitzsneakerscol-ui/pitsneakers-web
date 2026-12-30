@@ -19,6 +19,7 @@ import { isPayoutStatus, type PayoutStatus } from "@/lib/payout-shared";
 import { confirmOrderToSeller } from "@/lib/seller-confirm";
 import { owesSeller } from "@/lib/order-next";
 import { assignOrderSeller, parseOrderSeller } from "@/lib/order-seller";
+import { afterSellerSaved } from "@/lib/pay-link";
 import { manualChannel } from "@/lib/sale-shared";
 import { encargoOpen, type EncargoStep } from "@/lib/encargo-shared";
 import { parseShipping } from "@/lib/shipping-shared";
@@ -579,6 +580,7 @@ export async function saveOrderSeller(fd: FormData): Promise<void> {
   const s = await parseOrderSeller(fd, o!.amount);
   const why = "error" in s ? s.error : await assignOrderSeller(o!.id, s);
   if (why) back(why.includes(o!.reference) ? why : `${o!.reference}: ${why}`);
+  await afterSellerSaved(o!.id, fd);
   revalidatePath("/admin/pedidos");
   revalidatePath("/revendedores/pedidos");
   redirect(`/admin/pedidos?ok=${encodeURIComponent(o!.reference)}&g=27#${o!.reference}`);

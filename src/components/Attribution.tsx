@@ -6,7 +6,7 @@ import { siteConfig } from "@/config/site";
 import { SRC_COOKIE, SRC_MAX_AGE, cleanSource, sourceFromParams, sourceTag } from "@/lib/attribution-shared";
 
 /** Rutas del equipo: ahí no se etiqueta nada. */
-const INTERNAL = /^\/(admin|revendedores\/panel)(\/|$)/;
+const INTERNAL = /^\/(admin|cobro|revendedores\/panel)(\/|$)/;
 
 const readCookie = () => {
   const m = document.cookie.match(new RegExp(`(?:^|; )${SRC_COOKIE}=([^;]*)`));

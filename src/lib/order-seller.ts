@@ -3,6 +3,9 @@ import { listResellers } from "@/lib/admin";
 import { getDb } from "@/lib/db";
 import { getOrderById, type CatalogOrder } from "@/lib/catalog-orders";
 import type { SellerOptions } from "@/lib/sale-shared";
+import { getPayoutInfos } from "@/lib/seller-payout";
+import { payInfoByPhone } from "@/lib/pay-link";
+import { payoutDestination } from "@/lib/payout-shared";
 
 /**
  * Quién vendió un pedido. No tiene que ver con quién publicó el par: la mayoría de las ventas las cierra alguien de la
@@ -58,16 +61,19 @@ export async function assignOrderSeller(id: number, s: OrderSeller): Promise<str
 
 /** Cuentas de vendedores y gente de la comunidad que ya vendió (sus datos salen de los pedidos anteriores). */
 export async function sellerOptions(orders: CatalogOrder[]): Promise<SellerOptions> {
-  const accounts = (await listResellers())
-    .filter((r) => !r.suspended)
-    .map((r) => ({ id: r.id, name: r.displayName && r.displayName.toLowerCase() !== r.username.toLowerCase() ? `${r.displayName} (${r.username})` : r.username }))
+  const resellers = (await listResellers()).filter((r) => !r.suspended);
+  const [byUser, byPhone] = await Promise.all([getPayoutInfos(resellers.map((r) => r.id)), payInfoByPhone()]);
+  const accounts = resellers
+    .map((r) => ({ id: r.id, name: r.displayName && r.displayName.toLowerCase() !== r.username.toLowerCase() ? `${r.displayName} (${r.username})` : r.username, payTo: byUser.has(r.id) ? payoutDestination(byUser.get(r.id)!) : "" }))
     .sort((a, b) => a.name.localeCompare(b.name, "es"));
   const known = new Map<string, SellerOptions["known"][number]>();
   for (const o of orders) {
     if (o.ownerKind !== "vendedor" || !o.ownerName) continue;
     const key = o.ownerName.toLowerCase();
-    const k = known.get(key) ?? { name: o.ownerName, phone: "", document: "" };
-    known.set(key, { name: k.name, phone: k.phone || o.ownerPhone, document: k.document || o.ownerDocument });
+    const k = known.get(key) ?? { name: o.ownerName, phone: "", document: "", payTo: "" };
+    const phone = k.phone || o.ownerPhone;
+    const info = byPhone.get(phone);
+    known.set(key, { name: k.name, phone, document: k.document || o.ownerDocument, payTo: info ? payoutDestination(info) : "" });
   }
   return { accounts, known: [...known.values()].sort((a, b) => a.name.localeCompare(b.name, "es")) };
 }

@@ -88,6 +88,7 @@ export type SellerChoice = "" | "vendedor" | "cuenta" | "casa" | "revendedor";
 
 /** Para elegir al vendedor sin volver a escribirlo: cuentas de la página y gente de la comunidad que ya vendió. */
 export interface SellerOptions {
-  accounts: { id: number; name: string }[];
-  known: { name: string; phone: string; document: string }[];
+  /** `payTo`: dónde consignarle ("Nequi ···· 1234"), o "" si todavía no lo ha dicho. */
+  accounts: { id: number; name: string; payTo: string }[];
+  known: { name: string; phone: string; document: string; payTo: string }[];
 }

@@ -6,6 +6,7 @@ import { rateLimitHit, requireAdmin } from "@/lib/auth";
 import { createOrder, getOrderById, markEmailed, markManualPaid, startEncargo, saveVerification, updateFulfillment } from "@/lib/catalog-orders";
 import { syncSalesSheet } from "@/lib/sales-sheet";
 import { assignOrderSeller, parseOrderSeller } from "@/lib/order-seller";
+import { afterSellerSaved } from "@/lib/pay-link";
 import { addOrderContact } from "@/lib/order-contacts";
 import { getAllProducts } from "@/lib/products";
 import { isEmail } from "@/lib/reseller-shared";
@@ -132,7 +133,10 @@ export async function registerSale(_prev: SaleState, fd: FormData): Promise<Sale
     // Sin vendedor: par que no está en la página, o del catálogo cuando el dueño lo vende por su cuenta.
     noSeller: seller !== null,
   });
-  if (seller) await assignOrderSeller(created.id, seller);
+  if (seller) {
+    await assignOrderSeller(created.id, seller);
+    await afterSellerSaved(created.id, fd);
+  }
 
   // Deja el pedido en el paso del mensaje, para que el seguimiento y el correo muestren lo mismo.
   const start = type === "en_camino" ? "hacia_verificacion" : type === "recibido" || type === "verificado" ? "preparando" : "por_preparar";
