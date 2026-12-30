@@ -17,6 +17,8 @@ import { after } from "next/server";
 import { notifySellerPayout, pushOrderStep, type OrderPushStep } from "@/lib/push-events";
 import { isPayoutStatus, type PayoutStatus } from "@/lib/payout-shared";
 import { confirmOrderToSeller } from "@/lib/seller-confirm";
+import { owesSeller } from "@/lib/order-next";
+import { assignOrderSeller, parseOrderSeller } from "@/lib/order-seller";
 import { manualChannel } from "@/lib/sale-shared";
 import { encargoOpen, type EncargoStep } from "@/lib/encargo-shared";
 import { parseShipping } from "@/lib/shipping-shared";
@@ -352,7 +354,7 @@ export async function generateSelectedGuides(fd: FormData): Promise<void> {
 
 /** Motivo por el que un pedido no se puede eliminar todavía (vacío si se puede). */
 function deleteBlock(o: CatalogOrder): string {
-  if (o.status === "pagado" && o.sellerId && o.payoutStatus !== "pagado") return "todavía le debes el pago al revendedor: márcalo como pagado primero";
+  if (owesSeller(o)) return "todavía le debes el pago al vendedor: márcalo como pagado primero";
   if (o.skyShipmentId && o.fulfillment !== "entregado") return "tiene una guía de Skydropx activa: cancélala primero";
   return "";
 }
@@ -561,12 +563,25 @@ export async function savePayoutStatus(fd: FormData): Promise<void> {
   const status = text(fd, "payout");
   if (!Number.isInteger(id) || id <= 0 || !isPayoutStatus(status)) back("Pedido o estado de pago no válido.");
   const res = await setPayoutStatus(id, status as PayoutStatus);
-  if (!res) back("Ese pedido no tiene un revendedor al que pagarle.");
+  if (!res) back("Ese pedido no tiene un vendedor al que pagarle.");
   const { order, changed } = res!;
   if (changed && fd.get("notify") === "on") after(() => notifySellerPayout(order, status as PayoutStatus));
   revalidatePath("/admin/pedidos");
   revalidatePath("/revendedores/pedidos");
   redirect(`/admin/pedidos?ok=${encodeURIComponent(order.reference)}&g=6#${order.reference}`);
+}
+
+/** Anota o corrige quién vendió el par (alguien de la comunidad, un vendedor con cuenta o la casa). No le avisa a nadie. */
+export async function saveOrderSeller(fd: FormData): Promise<void> {
+  await requireAdmin();
+  const o = await getOrderById(Number(fd.get("id")));
+  if (!o) back("No encontré ese pedido.");
+  const s = await parseOrderSeller(fd, o!.amount);
+  const why = "error" in s ? s.error : await assignOrderSeller(o!.id, s);
+  if (why) back(why.includes(o!.reference) ? why : `${o!.reference}: ${why}`);
+  revalidatePath("/admin/pedidos");
+  revalidatePath("/revendedores/pedidos");
+  redirect(`/admin/pedidos?ok=${encodeURIComponent(o!.reference)}&g=27#${o!.reference}`);
 }
 
 /**

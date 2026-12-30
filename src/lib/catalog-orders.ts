@@ -261,7 +261,7 @@ export async function listSellerOrders(userId: number): Promise<CatalogOrder[]> 
  */
 export async function setPayoutStatus(id: number, status: PayoutStatus): Promise<{ order: CatalogOrder; changed: boolean } | null> {
   const before = await getOrderById(id);
-  if (!before || !before.sellerId) return null;
+  if (!before || (!before.sellerId && !(before.ownerKind === "vendedor" && before.ownerPayout > 0))) return null;
   if (before.payoutStatus === status) return { order: before, changed: false };
   const now = Date.now();
   const started = status === "pendiente" ? null : (before.payoutStartedAt ?? now);
@@ -491,15 +491,6 @@ export async function saveOrderShipping(
     args: [s.phone, s.city, s.department, s.address, s.complement, s.document, s.notes, s.postal, id],
   });
   return r.rowsAffected > 0;
-}
-
-/** Hoja de ventas: guarda de quién es el par de un pedido creado a mano (de la casa, o un vendedor con sus datos y lo que se le consigna). */
-export async function saveOrderOwner(id: number, o: { kind: "casa" | "vendedor"; name: string; phone: string; document: string; payout: number }): Promise<void> {
-  const db = await getDb();
-  await db.execute({
-    sql: "UPDATE catalog_orders SET owner_kind = ?, owner_name = ?, owner_phone = ?, owner_document = ?, owner_payout = ?, sheet_sent_at = NULL WHERE id = ?",
-    args: [o.kind, o.name.slice(0, 80), o.phone.slice(0, 20), o.document.slice(0, 14), Math.max(0, Math.round(o.payout)), id],
-  });
 }
 
 /** Hoja de ventas: ventas pagadas que falta mandar (nuevas, o con un cambio que la hoja muestra), de la más vieja a la más nueva. Un encargo entra cuando está pagado completo. */

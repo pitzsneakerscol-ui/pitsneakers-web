@@ -82,3 +82,12 @@ export function copySources<T extends { delivery: string; buyerName: string; buy
 
 /** Cookie que recuerda que el visitante ya dejó su correo para entrar a Black Friday (un año). */
 export const BF_COOKIE = "pit_bf";
+
+/** Quién vendió el par: alguien de la comunidad (sus datos escritos), un vendedor con cuenta, la casa, o el que lo publicó en la página. */
+export type SellerChoice = "" | "vendedor" | "cuenta" | "casa" | "revendedor";
+
+/** Para elegir al vendedor sin volver a escribirlo: cuentas de la página y gente de la comunidad que ya vendió. */
+export interface SellerOptions {
+  accounts: { id: number; name: string }[];
+  known: { name: string; phone: string; document: string }[];
+}

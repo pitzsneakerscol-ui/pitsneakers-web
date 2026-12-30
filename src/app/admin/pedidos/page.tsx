@@ -3,7 +3,7 @@ import Link from "next/link";
 import { after } from "next/server";
 import { syncTracking, skyStatusLabel } from "@/lib/tracking-sync";
 import { syncSalesSheet } from "@/lib/sales-sheet";
-import { backfillSellers, listOrderPhotos, listOrders, type OrderStatus } from "@/lib/catalog-orders";
+import { backfillSellers, listOrderPhotos, listOrders, type CatalogOrder, type OrderStatus } from "@/lib/catalog-orders";
 import { ORDER_MAIL_LABEL, currentMailKind, listOrderMails, type OrderMailKind } from "@/lib/order-mail-log";
 import { getPayoutInfos, sellerNames } from "@/lib/seller-payout";
 import { verificationPointLines } from "@/lib/seller-confirm-shared";
@@ -17,13 +17,16 @@ import { siteConfig } from "@/config/site";
 import { btnGhost, btnPrimary, cardCls, inputCls, selectAutoCls } from "@/components/reseller/ui";
 import { CARRIERS, COURIER_NEAR, DIRECT_CARRIER, FULFILLMENT_CLS, FULFILLMENT_LABEL, FULFILLMENT_STEPS, LATE_HOURS, isMessenger, isToShip } from "@/lib/fulfillment-shared";
 import { CARRIER_LABEL, getCredits, isSkydropxConfigured } from "@/lib/skydropx";
-import { cancelOrderGuide, copyShipping, deleteArchivedOrders, deleteOrder, deleteSelectedOrders, deliverAndNotify, deliverQuietly, generateGuide, generateSelectedGuides, notifyArriving, readyForPickup, refreshGuide, removePhoto, resendOrderMail, saveFulfillment, savePayoutStatus, saveShipping, confirmSellerOrder, verifyOrder } from "./actions";
+import { cancelOrderGuide, copyShipping, deleteArchivedOrders, deleteOrder, deleteSelectedOrders, deliverAndNotify, deliverQuietly, generateGuide, generateSelectedGuides, notifyArriving, readyForPickup, refreshGuide, removePhoto, resendOrderMail, saveFulfillment, saveOrderSeller, savePayoutStatus, saveShipping, confirmSellerOrder, verifyOrder } from "./actions";
 import DeliveredButton from "@/components/admin/DeliveredButton";
 import ShippingFields from "@/components/ShippingFields";
 import OrderEmailForm from "@/components/admin/OrderEmailForm";
 import OrderBulkBar from "@/components/admin/OrderBulkBar";
 import { guideBlock } from "@/lib/order-guide-shared";
-import { nextStep, payoutDue } from "@/lib/order-next";
+import OrderSellerForm from "@/components/admin/OrderSellerForm";
+import { sellerOptions } from "@/lib/order-seller";
+import { waNumber } from "@/lib/admin-shared";
+import { nextStep, owesSeller, payoutDue, sellerMissing, sellerReceives } from "@/lib/order-next";
 import PhotoPicker from "@/components/admin/PhotoPicker";
 import { MAX_PHOTOS, REQUIRED_CHECKS, VERIF_CHECKS, VERIF_RESULTS, isVerified } from "@/lib/verification-shared";
 import { sourceKey, sourceLabel } from "@/lib/attribution-shared";
@@ -52,16 +55,17 @@ const FILTERS = [
   ["archivados", "Archivados"],
 ] as const;
 
-/** Pedido de un par de revendedor cuyo pago todavía no se le hace completo. */
-const owesSeller = (o: { status: OrderStatus; sellerId: number | null; payoutStatus: string }) => o.status === "pagado" && Boolean(o.sellerId) && o.payoutStatus !== "pagado";
-
 /** Un pedido pagado y entregado se archiva solo (si era de un revendedor, cuando ya se le pagó): sale de la lista principal y queda en el filtro "Archivados". */
-const isArchived = (o: { status: OrderStatus; fulfillment: string; sellerId: number | null; payoutStatus: string }) => o.status === "pagado" && o.fulfillment === "entregado" && !owesSeller(o);
+const isArchived = (o: CatalogOrder) => o.status === "pagado" && o.fulfillment === "entregado" && !owesSeller(o);
 
 /** Texto para comparar sin tildes ni mayúsculas. */
 const fold = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 type SP = { f?: string; e?: string; ok?: string; m?: string; g?: string; s?: string; ag?: string; ae?: string; del?: string; ref?: string; nb?: string; gg?: string; gi?: string; ge?: string; gr?: string; cp?: string; q?: string; p?: string; de?: string; dm?: string; dx?: string };
+
+/** Mensaje para pedirle el par a quien lo vendió por WhatsApp: dónde dejarlo y cuánto se le consigna. */
+const sellerDropText = (o: CatalogOrder) =>
+  `Hola ${o.ownerName.split(" ")[0]} 👋 Quedó confirmada la venta de tu ${`${o.brand} ${o.productName}`.replace(/^(\S+) \1 /i, "$1 ")}${o.size && o.size !== "Única" ? ` talla ${o.size}` : ""}.\n\nEl par va a nuestro punto de verificación:\n${verificationPointLines().join("\n")}\n\nEl envío tiene que llegar pago. Cuando el par pase la verificación y se entregue, te consignamos ${formatPrice(o.ownerPayout)}. ¿Cuándo lo puedes dejar o enviar?`;
 
 // Comprar varias guías de una vez tarda más que una acción normal.
 export const maxDuration = 300;
@@ -91,7 +95,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
   const allSellerNames = words.length > 0 ? await sellerNames([...new Set(all.map((o) => o.sellerId).filter((id): id is number => Boolean(id)))]) : new Map<number, string>();
   const found = (o: (typeof all)[number]) => {
     if (words.length === 0) return true;
-    const hay = fold([o.brand, o.productName, o.productId, o.size ? `talla ${o.size}` : "", o.condition, o.reference, o.buyerName, o.buyerEmail, o.buyerCity, o.shipDepartment, o.shipAddress, o.shipComplement, o.shipDocument, o.carrier, o.tracking, o.paymentMethod, o.sellerId ? allSellerNames.get(o.sellerId) ?? "" : ""].join(" · "));
+    const hay = fold([o.brand, o.productName, o.productId, o.size ? `talla ${o.size}` : "", o.condition, o.reference, o.buyerName, o.buyerEmail, o.buyerCity, o.shipDepartment, o.shipAddress, o.shipComplement, o.shipDocument, o.carrier, o.tracking, o.paymentMethod, o.ownerName, o.sellerId ? allSellerNames.get(o.sellerId) ?? "" : ""].join(" · "));
     const phone = o.buyerPhone.replace(/\D/g, "");
     // Un número corto ("4", "9.5") tiene que estar como palabra completa: si no, "talla 6" saldría en cualquier referencia que tenga un 6.
     const whole = new Set(hay.replace(/,/g, ".").split(/[^a-z0-9.]+/));
@@ -125,9 +129,10 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
   const shipSources = copySources(all).slice(0, 120);
   const archivedCount = all.filter(isArchived).length;
   const owed = all.filter(owesSeller);
-  const owedTotal = owed.reduce((sum, o) => sum + o.payoutAmount, 0);
+  const owedTotal = owed.reduce((sum, o) => sum + sellerReceives(o), 0);
   const sellerIds = [...new Set((opened ? [opened] : []).map((o) => o.sellerId).filter((id): id is number => Boolean(id)))];
   const [names, payInfos] = await Promise.all([sellerNames(sellerIds), getPayoutInfos(sellerIds)]);
+  const sellers = opened?.status === "pagado" ? await sellerOptions(all) : { accounts: [], known: [] };
   const openIds = opened ? [opened.id] : [];
   const photos = await listOrderPhotos(openIds);
   const usaPhotos = await listOrderPhotos(openIds, "usa");
@@ -190,7 +195,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
       ) : null}
       {ok ? (
         <p role="status" className="rounded-xl bg-emerald-100 px-4 py-3 text-sm font-semibold text-emerald-800">
-          Pedido <span className="font-mono">{ok}</span> {g === "1" ? "con guía generada: descarga la etiqueta, pégala al paquete y luego márcalo como despachado." : g === "2" ? "con la guía actualizada." : g === "3" ? "con la verificación guardada." : g === "4" ? "creado. Ya aparece abajo: los siguientes pasos y avisos los manejas desde ahí." : g === "20" ? "creado como encargo. Cuando el par llegue a Estados Unidos, sube ahí mismo las fotos." : g === "21" ? "en Estados Unidos, con sus fotos." : g === "22" ? "enviado a nuestro punto." : g === "23" ? "en Colombia, con sus fotos." : g === "24" ? "con las fotos guardadas." : g === "25" ? "pagado completo: ya puedes generar la guía o entregarlo." : g === "26" ? "de vuelta en el paso anterior. No se le avisó nada al cliente." : g === "9" && cp ? `con los datos de envío copiados de ${cp}. Revísalos en el pedido; si ya tiene el código postal, abajo te sale el botón para generar la guía.` : g === "9" ? "con los datos de envío guardados. Si ya tienes el código postal, abajo te sale el botón para generar la guía." : g === "8" ? "con la guía cancelada en Skydropx: ya puedes generarla de nuevo." : g === "5" ? "entregado: se archivó solo. Lo encuentras en “Archivados”." : g === "10" ? "con el correo del cliente guardado. Todavía no se le mandó nada: los avisos salen al verificar, enviar fotos o despachar. Si ese paso ya pasó, ábrelo y usa “¿No le llegó? Reenviar el aviso”." : g === "13" ? "con el aviso de «está por llegar» enviado al cliente." : g === "11" ? "con el aviso reenviado al correo del cliente." : g === "12" ? "con las fotos de la verificación enviadas al correo del cliente." : g === "6" ? "con el pago al revendedor actualizado." : g === "7" ? "confirmado al revendedor: le llegó el aviso al panel y al celular con la dirección del punto de verificación." : "actualizado."}
+          Pedido <span className="font-mono">{ok}</span> {g === "1" ? "con guía generada: descarga la etiqueta, pégala al paquete y luego márcalo como despachado." : g === "2" ? "con la guía actualizada." : g === "3" ? "con la verificación guardada." : g === "4" ? "creado. Ya aparece abajo: los siguientes pasos y avisos los manejas desde ahí." : g === "20" ? "creado como encargo. Cuando el par llegue a Estados Unidos, sube ahí mismo las fotos." : g === "21" ? "en Estados Unidos, con sus fotos." : g === "22" ? "enviado a nuestro punto." : g === "23" ? "en Colombia, con sus fotos." : g === "24" ? "con las fotos guardadas." : g === "25" ? "pagado completo: ya puedes generar la guía o entregarlo." : g === "27" ? "con quién lo vendió guardado." : g === "26" ? "de vuelta en el paso anterior. No se le avisó nada al cliente." : g === "9" && cp ? `con los datos de envío copiados de ${cp}. Revísalos en el pedido; si ya tiene el código postal, abajo te sale el botón para generar la guía.` : g === "9" ? "con los datos de envío guardados. Si ya tienes el código postal, abajo te sale el botón para generar la guía." : g === "8" ? "con la guía cancelada en Skydropx: ya puedes generarla de nuevo." : g === "5" ? (opened && payoutDue(opened) ? "entregado. Falta pagarle a quien lo vendió: queda en “Pagar a vendedores”." : "entregado: se archivó solo. Lo encuentras en “Archivados”.") : g === "10" ? "con el correo del cliente guardado. Todavía no se le mandó nada: los avisos salen al verificar, enviar fotos o despachar. Si ese paso ya pasó, ábrelo y usa “¿No le llegó? Reenviar el aviso”." : g === "13" ? "con el aviso de «está por llegar» enviado al cliente." : g === "11" ? "con el aviso reenviado al correo del cliente." : g === "12" ? "con las fotos de la verificación enviadas al correo del cliente." : g === "6" ? "con el pago al vendedor actualizado." : g === "7" ? "confirmado al revendedor: le llegó el aviso al panel y al celular con la dirección del punto de verificación." : "actualizado."}
           {s === "1" ? (m === "1" ? " También le mandamos el correo." : " No se pudo mandar el correo (sin correo registrado o sin configurar): el aviso del panel sí le llegó.") : m === "1" ? " Le avisamos al cliente por correo." : m === "0" ? " No se pudo enviar el correo al cliente: avísale por WhatsApp." : m === "sin" ? " Quedó sin correo del cliente: no se le mandó aviso. Pásale el enlace de seguimiento por el chat." : ""}
         </p>
       ) : null}
@@ -293,10 +298,10 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                     {isPaid && o.encStep ? <span className={`rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-wider ${ENCARGO_CLS[o.encStep]}`}>{ENCARGO_LABEL[o.encStep]}</span> : null}
                     {isPaid && !encargoOpen(o) ? <span className={`rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-wider ${FULFILLMENT_CLS[o.fulfillment]}`}>{FULFILLMENT_LABEL[o.fulfillment]}</span> : null}
                     {manualChannel(o.paymentMethod) ? <span className={`rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white ${manualChannel(o.paymentMethod) === "Instagram" ? "bg-fuchsia-600" : "bg-emerald-700"}`}>{manualChannel(o.paymentMethod)}</span> : null}
-                    {isPaid && manualChannel(o.paymentMethod) && o.sellerId === 0 ? <span className="rounded-full bg-paper px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-muted ring-1 ring-line">Sin vendedor</span> : null}
+                    {sellerMissing(o) ? <span className="rounded-full bg-paper px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-muted ring-1 ring-line">Falta anotar quién vendió</span> : null}
                     {late48 ? <span className="rounded-full bg-accent px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white">Atrasado</span> : null}
                     {isPaid && o.sellerDroppedAt && ["", "por_preparar", "hacia_verificacion"].includes(o.fulfillment) ? <span className="rounded-full bg-emerald-600 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white">Vendedor ya lo dejó · {ago(o.sellerDroppedAt)}</span> : null}
-                    {isPaid && o.sellerId && !o.sellerConfirmedAt ? <span className="rounded-full bg-amber-500 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white">Sin confirmar al revendedor</span> : null}
+                    {isPaid && o.sellerId && !o.sellerConfirmedAt && !manualChannel(o.paymentMethod) ? <span className="rounded-full bg-amber-500 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white">Sin confirmar al revendedor</span> : null}
                   </div>
                 </div>
                 <p className="mt-2 break-words text-sm">
@@ -512,16 +517,56 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                   </details>
                 ) : null}
 
+                {isPaid && !o.sellerId ? (
+                  <details open={payoutDue(o) || sellerMissing(o)} className="mt-3 rounded-lg border border-line p-3">
+                    <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1">
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">Lo vendió</span>
+                      <strong>{o.ownerKind === "vendedor" ? o.ownerName : sellerMissing(o) ? "Sin anotar todavía" : "La casa"}</strong>
+                      {o.ownerKind === "vendedor" ? (
+                        <>
+                          <span>recibe <strong>{formatPrice(o.ownerPayout)}</strong></span>
+                          <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${PAYOUT_CLS[o.payoutStatus]}`}>{PAYOUT_LABEL[o.payoutStatus]}{o.payoutPaidAt ? ` · ${ago(o.payoutPaidAt)}` : ""}</span>
+                        </>
+                      ) : null}
+                    </summary>
+                    {o.ownerKind === "vendedor" ? (
+                      <div className="mt-3 space-y-3 text-sm">
+                        <p className="text-muted">Venta de la comunidad{o.ownerPhone ? ` · ${o.ownerPhone}` : " · sin celular anotado"}{o.ownerDocument ? ` · CC ${o.ownerDocument}` : ""}</p>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {waNumber(o.ownerPhone) && isToShip(o.fulfillment) ? <a className={btnGhost} target="_blank" rel="noreferrer" href={`https://wa.me/${waNumber(o.ownerPhone)}?text=${encodeURIComponent(sellerDropText(o))}`}>Pedirle el par por WhatsApp</a> : null}
+                          <form action={savePayoutStatus}>
+                            <input type="hidden" name="id" value={o.id} />
+                            <input type="hidden" name="payout" value={o.payoutStatus === "pagado" ? "pendiente" : "pagado"} />
+                            <button type="submit" className={payoutDue(o) ? btnPrimary : btnGhost}>{o.payoutStatus === "pagado" ? "Aún no le he pagado" : `Ya le pagué ${formatPrice(o.ownerPayout)}`}</button>
+                          </form>
+                        </div>
+                      </div>
+                    ) : null}
+                    {o.payoutStatus === "pendiente" ? (
+                      <details open={sellerMissing(o)} className="mt-3">
+                        <summary className="cursor-pointer text-sm font-semibold underline">{sellerMissing(o) ? "Anotar quién lo vendió" : "Corregir quién lo vendió"}</summary>
+                        <div className="mt-3"><OrderSellerForm key={`${o.id}:${o.ownerKind}:${o.ownerName}`} id={o.id} action={saveOrderSeller} options={sellers} price={o.amount} choice={o.ownerKind} start={{ name: o.ownerName, phone: o.ownerPhone, document: o.ownerDocument, payout: o.ownerPayout }} /></div>
+                      </details>
+                    ) : null}
+                  </details>
+                ) : null}
+
                 {isPaid && o.sellerId ? (() => {
                   const info = payInfos.get(o.sellerId);
                   return (
-                    <details open={!o.sellerConfirmedAt || payoutDue(o)} className="mt-3 rounded-lg border border-line p-3">
+                    <details open={(!o.sellerConfirmedAt && !manualChannel(o.paymentMethod)) || payoutDue(o)} className="mt-3 rounded-lg border border-line p-3">
                       <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1">
-                        <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">Revendedor</span>
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">Lo vendió</span>
                         <strong>{names.get(o.sellerId) ?? `Revendedor #${o.sellerId}`}</strong>
                         <span>recibe <strong>{formatPrice(o.payoutAmount)}</strong></span>
                         <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${PAYOUT_CLS[o.payoutStatus]}`}>{PAYOUT_LABEL[o.payoutStatus]}{o.payoutPaidAt ? ` · ${ago(o.payoutPaidAt)}` : o.payoutStartedAt ? ` · desde ${ago(o.payoutStartedAt)}` : ""}</span>
                       </summary>
+                      {o.payoutStatus === "pendiente" ? (
+                        <details className="mt-3">
+                          <summary className="cursor-pointer text-sm font-semibold underline">¿Lo vendió otra persona? Cambiar</summary>
+                          <div className="mt-3"><OrderSellerForm key={`${o.id}:${o.sellerId}`} id={o.id} action={saveOrderSeller} options={sellers} price={o.amount} choice="" start={{ userId: o.sellerId, payout: o.payoutAmount }} /></div>
+                        </details>
+                      ) : null}
                       <form action={confirmSellerOrder} className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-paper px-3 py-2 text-sm">
                         <input type="hidden" name="id" value={o.id} />
                         <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">Confirmación</span>
@@ -534,7 +579,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                           <input type="checkbox" name="email" defaultChecked className="h-4 w-4 accent-accent" />
                           También por correo
                         </label>
-                        <button type="submit" className={btnPrimary}>{o.sellerConfirmedAt ? "Reenviar confirmación" : "Confirmar pedido al revendedor"}</button>
+                        <button type="submit" className={btnPrimary}>{o.sellerConfirmedAt ? "Reenviar confirmación" : manualChannel(o.paymentMethod) ? "Mandarle la confirmación (opcional)" : "Confirmar pedido al revendedor"}</button>
                         <p className="basis-full text-xs text-muted">Le dice dónde dejar el par ({verificationPointLines().slice(0, 4).join(" · ")}…) y las tres reglas: el envío llega pago, la comisión si no pasa la verificación y el pago solo tras verificar.</p>
                       </form>
                       {info ? (
@@ -803,7 +848,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
           <p className="font-display text-4xl tracking-wide">{all.filter((o) => o.status === "pendiente").length}</p>
         </div>
         <div className={`${cardCls} p-4`}>
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">Por pagar a revendedores</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">Por pagar a vendedores</p>
           <p className="font-display text-4xl tracking-wide">{owed.length}</p>
           <p className="mt-1 text-xs text-muted">{formatPrice(owedTotal)}</p>
         </div>

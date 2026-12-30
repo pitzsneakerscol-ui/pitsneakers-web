@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getAllProducts } from "@/lib/products";
 import SaleForm from "@/components/admin/SaleForm";
+import { sellerOptions } from "@/lib/order-seller";
 import { listOrders } from "@/lib/catalog-orders";
 import { copySources, type SaleCopy, type SaleProduct } from "@/lib/sale-shared";
 
@@ -49,7 +50,7 @@ export default async function NuevaVentaPage({ searchParams }: { searchParams: P
             : "Para ventas que cerraste por fuera de la página. Eliges el par del catálogo con su foto, o subes la foto de uno que no está publicado; pones el cliente, por dónde fue la venta y en qué paso va. El pedido queda en la lista con el mismo proceso de una compra de la web: verificación, fotos de recepción, despacho y entrega."}
         </p>
       </header>
-      <SaleForm products={products} previous={previous} startRef={startRef} startEncargo={tipo === "encargo"} />
+      <SaleForm products={products} sellers={await sellerOptions(orders)} previous={previous} startRef={startRef} startEncargo={tipo === "encargo"} />
     </div>
   );
 }

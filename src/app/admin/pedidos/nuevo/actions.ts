@@ -3,8 +3,9 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { rateLimitHit, requireAdmin } from "@/lib/auth";
-import { createOrder, getOrderById, markEmailed, markManualPaid, startEncargo, saveOrderOwner, saveVerification, updateFulfillment } from "@/lib/catalog-orders";
+import { createOrder, getOrderById, markEmailed, markManualPaid, startEncargo, saveVerification, updateFulfillment } from "@/lib/catalog-orders";
 import { syncSalesSheet } from "@/lib/sales-sheet";
+import { assignOrderSeller, parseOrderSeller } from "@/lib/order-seller";
 import { addOrderContact } from "@/lib/order-contacts";
 import { getAllProducts } from "@/lib/products";
 import { isEmail } from "@/lib/reseller-shared";
@@ -86,21 +87,11 @@ export async function registerSale(_prev: SaleState, fd: FormData): Promise<Sale
   if (ship && "error" in ship) return { error: ship.error };
   if (ship && !phone) return { error: "Para dejar listo el envío escribe también el celular de quien recibe: la transportadora lo exige." };
 
-  // Hoja de ventas: de quién es el par. "casa" = propio; "vendedor" = se escriben sus datos y lo que se le consigna; "revendedor" = el que lo publicó en la página (sus datos ya están en el panel).
+  // Quién lo vendió: alguien de la comunidad, un vendedor con cuenta, la casa, o (null) el que tiene el par publicado.
   const ownerChoice = clean(fd, "seller", 12);
-  if (!["casa", "vendedor", "revendedor"].includes(ownerChoice)) return { error: "Elige de quién es el par: de la casa o de un vendedor. Es para la hoja de ventas." };
-  if (encargo && ownerChoice === "revendedor") return { error: "En un encargo elige si el par es de la casa o escribe los datos de quien lo consigue." };
-  if (ownerChoice === "revendedor" && offCatalog) return { error: "Ese par no está en la página: elige si es de la casa o escribe los datos del vendedor." };
-  const ownerName = clean(fd, "ownerName", 80);
-  const ownerPhone = clean(fd, "ownerPhone", 20).replace(/\D/g, "").replace(/^57(?=\d{10}$)/, "");
-  const ownerDocument = clean(fd, "ownerDocument", 14).replace(/\D/g, "");
-  const ownerPayout = Number(clean(fd, "ownerPayout", 20).replace(/\D/g, ""));
-  if (ownerChoice === "vendedor") {
-    if (ownerName.length < 3) return { error: "Escribe el nombre completo del vendedor dueño del par." };
-    if (ownerPhone && !/^3\d{9}$/.test(ownerPhone)) return { error: "El celular del vendedor debe tener 10 números (empieza por 3) o déjalo vacío." };
-    if (ownerDocument && !/^\d{5,12}$/.test(ownerDocument)) return { error: "La cédula del vendedor debe tener entre 5 y 12 números, o déjala vacía." };
-    if (!(ownerPayout > 0 && ownerPayout <= amount)) return { error: "Escribe cuánto se le consigna al vendedor (en pesos, sin puntos). No puede ser más que el precio de la venta." };
-  }
+  if (ownerChoice === "revendedor" && (encargo || offCatalog)) return { error: "Elige quién vendió el par: ese no está publicado en la página." };
+  const seller = ownerChoice === "revendedor" ? null : await parseOrderSeller(fd, amount);
+  if (seller && "error" in seller) return { error: seller.error };
 
   const carrier = clean(fd, "carrier", 40);
   const tracking = clean(fd, "tracking", 60);
@@ -139,10 +130,9 @@ export async function registerSale(_prev: SaleState, fd: FormData): Promise<Sale
     // Venta por fuera de la página: el anuncio lo escribe el equipo, según la "Ref. anuncio" del mensaje del cliente.
     source: manualSource(clean(fd, "adref", 60)),
     // Sin vendedor: par que no está en la página, o del catálogo cuando el dueño lo vende por su cuenta.
-    noSeller: offCatalog || ownerChoice !== "revendedor",
+    noSeller: seller !== null,
   });
-  if (ownerChoice === "casa") await saveOrderOwner(created.id, { kind: "casa", name: "", phone: "", document: "", payout: 0 });
-  if (ownerChoice === "vendedor") await saveOrderOwner(created.id, { kind: "vendedor", name: ownerName, phone: ownerPhone, document: ownerDocument, payout: ownerPayout });
+  if (seller) await assignOrderSeller(created.id, seller);
 
   // Deja el pedido en el paso del mensaje, para que el seguimiento y el correo muestren lo mismo.
   const start = type === "en_camino" ? "hacia_verificacion" : type === "recibido" || type === "verificado" ? "preparando" : "por_preparar";

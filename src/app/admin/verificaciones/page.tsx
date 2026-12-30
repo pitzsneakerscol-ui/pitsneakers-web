@@ -12,6 +12,7 @@ import { btnGhost, btnPrimary, cardCls, inputCls } from "@/components/reseller/u
 import { removePhoto } from "@/app/admin/pedidos/actions";
 import QuickVerifyForm from "@/components/admin/QuickVerifyForm";
 import ItemVerifyAdmin from "@/components/admin/ItemVerifyAdmin";
+import { sellerMissing } from "@/lib/order-next";
 import OrderEmailForm from "@/components/admin/OrderEmailForm";
 
 export const metadata: Metadata = { title: "Verificaciones" };
@@ -28,7 +29,7 @@ const sizeOf = (o: Pick<CatalogOrder, "size">) => (o.size && o.size !== "Única"
 function whereIs(o: CatalogOrder): { here: boolean; label: string; cls: string } {
   if (o.fulfillment === "preparando") return { here: true, label: "Ya está en el punto", cls: "bg-sky-100 text-sky-800" };
   if (o.sellerDroppedAt) return { here: true, label: `El vendedor ya lo dejó · ${ago(o.sellerDroppedAt)}`, cls: "bg-emerald-100 text-emerald-800" };
-  if (o.sellerId === 0) return { here: true, label: "Par de la casa", cls: "bg-emerald-100 text-emerald-800" };
+  if (o.ownerKind === "casa" || (o.sellerId === 0 && !o.ownerKind && !sellerMissing(o))) return { here: true, label: "Par de la casa", cls: "bg-emerald-100 text-emerald-800" };
   if (o.fulfillment === "hacia_verificacion") return { here: false, label: "Viene en camino", cls: "bg-violet-100 text-violet-800" };
   return { here: false, label: "Aún no llega", cls: "bg-amber-100 text-amber-800" };
 }
@@ -57,7 +58,7 @@ export default async function VerificacionesPage({ searchParams }: { searchParam
   ]);
   const shown = pending.filter((o) => {
     if (words.length === 0) return true;
-    const hay = fold([parName(o), sizeOf(o), o.reference, o.buyerName, o.sellerId ? names.get(o.sellerId) ?? "" : ""].join(" · "));
+    const hay = fold([parName(o), sizeOf(o), o.reference, o.buyerName, o.ownerName, o.sellerId ? names.get(o.sellerId) ?? "" : ""].join(" · "));
     return words.every((w) => hay.includes(w));
   });
 
@@ -149,7 +150,7 @@ export default async function VerificacionesPage({ searchParams }: { searchParam
                       </p>
                       <p className="mt-0.5 break-words text-xs text-muted">
                         Cliente: <span className="text-ink">{o.buyerName || "sin nombre"}</span>
-                        {o.sellerId ? <> · Vendedor: <span className="text-ink">{names.get(o.sellerId) ?? `#${o.sellerId}`}</span></> : null}
+                        {o.sellerId ? <> · Vendedor: <span className="text-ink">{names.get(o.sellerId) ?? `#${o.sellerId}`}</span></> : o.ownerName ? <> · Vendedor: <span className="text-ink">{o.ownerName}</span></> : null}
                       </p>
                     </div>
                   </div>

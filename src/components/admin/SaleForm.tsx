@@ -3,7 +3,8 @@
 import { useActionState, useMemo, useRef, useState, useTransition, type FormEvent } from "react";
 import { registerSale } from "@/app/admin/pedidos/nuevo/actions";
 import { flipModelPhoto, uploadModelPhoto } from "@/app/admin/catalogo/actions";
-import { MESSAGE_TYPES, SALE_CHANNELS, type SaleCopy, type SaleProduct, type SaleState } from "@/lib/sale-shared";
+import { MESSAGE_TYPES, SALE_CHANNELS, type SaleCopy, type SaleProduct, type SaleState, type SellerChoice, type SellerOptions } from "@/lib/sale-shared";
+import SellerFields from "@/components/admin/SellerFields";
 import { CARRIERS, DIRECT_CARRIER } from "@/lib/fulfillment-shared";
 import { DEPARTMENTS } from "@/lib/shipping-shared";
 import { parsePastedBuyer } from "@/lib/paste-buyer";
@@ -24,7 +25,7 @@ const tabCls = (on: boolean) =>
 /** Campos del formulario que se llenan al copiar un pedido anterior (el nombre del campo es el mismo en los dos lados). */
 const COPY_FIELDS = ["name", "email", "phone", "document", "department", "city", "address", "complement", "postal", "notes"] as const;
 
-export default function SaleForm({ products, previous = [], startRef = "", startEncargo = false }: { products: SaleProduct[]; previous?: SaleCopy[]; startRef?: string; startEncargo?: boolean }) {
+export default function SaleForm({ products, sellers, previous = [], startRef = "", startEncargo = false }: { products: SaleProduct[]; sellers: SellerOptions; previous?: SaleCopy[]; startRef?: string; startEncargo?: boolean }) {
   // Pedido anterior del que se copian el cliente y el envío. Con el enlace "Crear otro pedido con estos datos" llega ya elegido.
   const start = previous.find((p) => p.ref === startRef);
   const formRef = useRef<HTMLFormElement>(null);
@@ -69,15 +70,12 @@ export default function SaleForm({ products, previous = [], startRef = "", start
   const [picked, setPicked] = useState<SaleProduct | null>(null);
   const [size, setSize] = useState("");
   const [price, setPrice] = useState("");
-  // Hoja de ventas: de quién es el par. Vacío = todavía no se eligió (hay que elegir para crear el pedido).
-  const [seller, setSeller] = useState<"" | "casa" | "vendedor" | "revendedor">("");
-  const [ownerPayout, setOwnerPayout] = useState("");
+  // Quién lo vendió. Vacío = todavía no se eligió (hay que elegir para crear el pedido).
+  const [seller, setSeller] = useState<SellerChoice>("");
   const [type, setType] = useState<string>("confirmada");
   // Encargo: el par se pide con un abono y el restante se cobra cuando llega a Colombia.
   const [encargo, setEncargo] = useState(startEncargo);
   const [deposit, setDeposit] = useState("");
-  // Lo de siempre con un vendedor: el precio de la venta menos $50.000 de comisión y $20.000 de envío.
-  const suggestedPayout = Math.max(0, (Number(price.replace(/\D/g, "")) || 0) - 70_000);
   const [carrier, setCarrier] = useState("");
 
   // Par que no está en la página: su foto se prepara igual que las del catálogo.
@@ -330,36 +328,8 @@ export default function SaleForm({ products, previous = [], startRef = "", start
 
         {mode === "nuevo" || picked ? (
           <fieldset className="rounded-lg border border-line p-3">
-            <legend className="px-1 text-[11px] font-semibold uppercase tracking-wider text-muted">¿De quién es el par? (va a la hoja de ventas)</legend>
-            <input type="hidden" name="seller" value={seller} />
-            <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => setSeller("casa")} aria-pressed={seller === "casa"} className={tabCls(seller === "casa")}>De la casa</button>
-              <button type="button" onClick={() => setSeller("vendedor")} aria-pressed={seller === "vendedor"} className={tabCls(seller === "vendedor")}>De un vendedor (escribo sus datos)</button>
-              {mode === "catalogo" && !encargo ? <button type="button" onClick={() => setSeller("revendedor")} aria-pressed={seller === "revendedor"} className={tabCls(seller === "revendedor")}>Del revendedor que lo publicó</button> : null}
-            </div>
-            <p className="mt-2 text-xs text-muted">
-              {seller === "casa"
-                ? "El par es de Pitsneakers: en la hoja sale a nombre de la casa y no se le debe pago a nadie."
-                : seller === "vendedor"
-                  ? "Escribe los datos del dueño del par y cuánto le consignas. Salen en la hoja de ventas tal cual; en el panel el pedido queda solo tuyo."
-                  : seller === "revendedor"
-                    ? "Si ese par está a nombre de un revendedor, el pedido queda a su nombre: lo confirmas y le pagas desde la lista de pedidos, y la hoja toma sus datos del panel."
-                    : "Elige una opción: con eso la hoja de ventas sabe a quién hay que consignarle."}
-            </p>
-            {seller === "vendedor" ? (
-              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div><label className={labelCls} htmlFor="ownerName">Nombre completo del vendedor</label><input id="ownerName" name="ownerName" maxLength={80} autoComplete="off" className={inputCls} required /></div>
-                <div><label className={labelCls} htmlFor="ownerPhone">Celular del vendedor</label><input id="ownerPhone" name="ownerPhone" inputMode="tel" autoComplete="off" placeholder="3001234567" className={inputCls} /></div>
-                <div><label className={labelCls} htmlFor="ownerDocument">Cédula del vendedor</label><input id="ownerDocument" name="ownerDocument" inputMode="numeric" maxLength={14} autoComplete="off" className={inputCls} /></div>
-                <div>
-                  <label className={labelCls} htmlFor="ownerPayout">¿Cuánto se le consigna?</label>
-                  <input id="ownerPayout" name="ownerPayout" value={ownerPayout} onChange={(e) => setOwnerPayout(e.target.value)} inputMode="numeric" autoComplete="off" placeholder="680000" className={inputCls} required />
-                  {suggestedPayout > 0 && String(suggestedPayout) !== ownerPayout.replace(/\D/g, "") ? (
-                    <button type="button" onClick={() => setOwnerPayout(String(suggestedPayout))} className="mt-1 text-[11px] font-semibold underline">Usar {formatPrice(suggestedPayout)} (el precio menos $70.000)</button>
-                  ) : null}
-                </div>
-              </div>
-            ) : null}
+            <legend className="px-1 text-[11px] font-semibold uppercase tracking-wider text-muted">¿Quién lo vendió?</legend>
+            <SellerFields value={seller} onChange={setSeller} options={sellers} price={Number(price.replace(/\D/g, "")) || 0} publisher={mode === "catalogo" && !encargo} />
           </fieldset>
         ) : null}
       </section>
